@@ -48,26 +48,26 @@ interface ClienteMonitorado extends Cliente {
 
 const STATUS_CONFIG: Record<SituacaoFiscal, { label: string; descricao: string; classe: string; ponto: string }> = {
   regular: {
-    label: 'Regular',
-    descricao: 'Nenhuma ocorrência fiscal identificada',
+    label: 'Enquadramento confirmado',
+    descricao: 'Optante pelo Simples/MEI, sem data de exclusão na fonte pública consultada',
     classe: 'border-emerald-200 bg-emerald-50 text-emerald-700',
     ponto: 'bg-emerald-500',
   },
   atencao: {
-    label: 'Atenção',
-    descricao: 'Existem itens que precisam de acompanhamento',
+    label: 'Requer atenção',
+    descricao: 'A fonte pública indica mudança ou inconsistência no enquadramento',
     classe: 'border-amber-200 bg-amber-50 text-amber-700',
     ponto: 'bg-amber-500',
   },
   critico: {
-    label: 'Crítico',
-    descricao: 'Há pendências fiscais prioritárias',
+    label: 'Exclusão/irregular',
+    descricao: 'A fonte pública indica exclusão ou irregularidade no enquadramento',
     classe: 'border-rose-200 bg-rose-50 text-rose-700',
     ponto: 'bg-rose-500',
   },
   nao_monitorado: {
     label: 'Não monitorado',
-    descricao: 'Aguardando a primeira consulta fiscal',
+    descricao: 'Aguardando a primeira consulta cadastral',
     classe: 'border-slate-200 bg-slate-50 text-slate-600',
     ponto: 'bg-slate-400',
   },
@@ -297,7 +297,7 @@ export default function MonitorFiscal() {
                 </span>
               </div>
               <p className="max-w-2xl text-sm leading-relaxed text-slate-500">
-                Visão consolidada da situação fiscal da sua carteira, usando os mesmos clientes e acessos do portal Calc.
+                Acompanhamento de dados públicos cadastrais e do enquadramento tributário da carteira Calc.
               </p>
             </div>
           </div>
@@ -313,7 +313,7 @@ export default function MonitorFiscal() {
                 className="inline-flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Play size={15} />
-                {execucao && ['pendente', 'processando'].includes(execucao.status) ? 'Monitorando...' : 'Monitorar carteira'}
+                {execucao && ['pendente', 'processando'].includes(execucao.status) ? 'Consultando...' : 'Consultar carteira'}
               </button>
             )}
             <button
@@ -325,6 +325,29 @@ export default function MonitorFiscal() {
               <RefreshCw size={15} className={atualizando ? 'animate-spin' : ''} />
               Atualizar painel
             </button>
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-blue-200 bg-blue-50/70 px-5 py-4">
+        <div className="flex items-start gap-3">
+          <ShieldCheck size={19} className="mt-0.5 shrink-0 text-blue-600" />
+          <div>
+            <h3 className="text-sm font-bold text-blue-950">Escopo atual da consulta</h3>
+            <p className="mt-1 text-xs leading-relaxed text-blue-900/75">
+              Fonte pública CNPJ.ws: verifica o enquadramento no Simples Nacional ou MEI e as datas de opção e exclusão.
+            </p>
+            <div className="mt-3 grid gap-2 text-[11px] sm:grid-cols-3">
+              <div className="rounded-lg border border-blue-100 bg-white/80 px-3 py-2 text-blue-900">
+                <strong>Consultado:</strong> situação cadastral e enquadramento tributário.
+              </div>
+              <div className="rounded-lg border border-blue-100 bg-white/80 px-3 py-2 text-blue-900">
+                <strong>Não consultado:</strong> débitos, certidões, e-CAC, PGFN, SEFAZ e obrigações.
+              </div>
+              <div className="rounded-lg border border-blue-100 bg-white/80 px-3 py-2 text-blue-900">
+                <strong>Certificado digital:</strong> não utilizado nesta etapa pública.
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -342,7 +365,7 @@ export default function MonitorFiscal() {
       {execucao && ['pendente', 'processando'].includes(execucao.status) && (
         <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3">
           <div className="flex items-center justify-between gap-4 text-xs">
-            <span className="font-bold text-blue-800">Monitoramento em andamento</span>
+            <span className="font-bold text-blue-800">Consulta pública em andamento</span>
             <span className="font-bold text-blue-700">{execucao.progresso}%</span>
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-blue-100">
@@ -354,10 +377,10 @@ export default function MonitorFiscal() {
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {([
-          ['regular', 'Regulares', totais.regular, CheckCircle2, 'text-emerald-600', 'bg-emerald-50'],
-          ['atencao', 'Em atenção', totais.atencao, Clock3, 'text-amber-600', 'bg-amber-50'],
-          ['critico', 'Críticos', totais.critico, AlertTriangle, 'text-rose-600', 'bg-rose-50'],
-          ['nao_monitorado', 'Não monitorados', totais.nao_monitorado, CircleDashed, 'text-slate-500', 'bg-slate-100'],
+          ['regular', 'Enquadramento confirmado', totais.regular, CheckCircle2, 'text-emerald-600', 'bg-emerald-50'],
+          ['atencao', 'Requer atenção', totais.atencao, Clock3, 'text-amber-600', 'bg-amber-50'],
+          ['critico', 'Exclusão/irregular', totais.critico, AlertTriangle, 'text-rose-600', 'bg-rose-50'],
+          ['nao_monitorado', 'Ainda não consultados', totais.nao_monitorado, CircleDashed, 'text-slate-500', 'bg-slate-100'],
         ] as const).map(([id, label, valor, Icon, cor, fundo]) => (
           <button
             key={id}
@@ -400,10 +423,10 @@ export default function MonitorFiscal() {
                 className="h-10 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-9 pr-8 text-xs font-bold text-slate-600 outline-none focus:border-blue-400 sm:w-44"
               >
                 <option value="todos">Todas as situações</option>
-                <option value="regular">Regulares</option>
-                <option value="atencao">Em atenção</option>
-                <option value="critico">Críticos</option>
-                <option value="nao_monitorado">Não monitorados</option>
+                <option value="regular">Enquadramento confirmado</option>
+                <option value="atencao">Requer atenção</option>
+                <option value="critico">Exclusão/irregular</option>
+                <option value="nao_monitorado">Ainda não consultados</option>
               </select>
               <ChevronRight size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rotate-90 text-slate-400" />
             </div>
@@ -454,7 +477,7 @@ export default function MonitorFiscal() {
                     </span>
                   </div>
                   <div className="hidden lg:block">
-                    <p className="text-xs font-bold text-slate-700">{pendencias} {pendencias === 1 ? 'pendência' : 'pendências'}</p>
+                    <p className="text-xs font-bold text-slate-700">{pendencias} {pendencias === 1 ? 'alteração detectada' : 'alterações detectadas'}</p>
                     <p className="mt-0.5 text-[10px] text-slate-400">{formatarData(dados?.ultimaConsulta)}</p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -493,9 +516,9 @@ function DetalhesCliente({ cliente, onClose }: { cliente: ClienteMonitorado; onC
   const situacao = normalizarStatus(dados);
   const status = STATUS_CONFIG[situacao];
   const indicadores = [
-    { label: 'Pendências encontradas', valor: Number(dados?.pendencias || 0), icon: AlertTriangle },
-    { label: 'Certidões a vencer', valor: Number(dados?.certidoesVencendo || 0), icon: FileCheck2 },
-    { label: 'Obrigações atrasadas', valor: Number(dados?.obrigacoesAtrasadas || 0), icon: Clock3 },
+    { label: 'Alterações detectadas', valor: Number(dados?.pendencias || 0), icon: AlertTriangle },
+    { label: 'Certidões consultadas', valor: 0, icon: FileCheck2 },
+    { label: 'Obrigações consultadas', valor: 0, icon: Clock3 },
   ];
 
   return (
@@ -508,7 +531,7 @@ function DetalhesCliente({ cliente, onClose }: { cliente: ClienteMonitorado; onC
     >
       <div className="flex items-start justify-between border-b border-slate-100 p-5">
         <div className="min-w-0 pr-4">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-blue-600">Detalhes fiscais</p>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-blue-600">Detalhes da consulta pública</p>
           <h3 className="mt-1 truncate text-lg font-bold text-slate-900">{cliente.nome_empresa}</h3>
           <p className="mt-1 text-xs text-slate-400">{formatarCnpj(cliente.cnpj)}</p>
         </div>
@@ -535,9 +558,10 @@ function DetalhesCliente({ cliente, onClose }: { cliente: ClienteMonitorado; onC
           <h4 className="text-xs font-bold uppercase tracking-wide text-slate-400">Cobertura do monitoramento</h4>
           <div className="mt-3 space-y-2">
             {[
-              ['Cadastro federal', situacao !== 'nao_monitorado'],
-              ['Certidões fiscais', situacao !== 'nao_monitorado'],
-              ['Obrigações da carteira', situacao !== 'nao_monitorado'],
+              ['Situação cadastral do CNPJ', situacao !== 'nao_monitorado'],
+              ['Enquadramento no Simples/MEI', situacao !== 'nao_monitorado'],
+              ['Datas de opção e exclusão', situacao !== 'nao_monitorado'],
+              ['Débitos, certidões e obrigações', false],
             ].map(([label, ativo]) => (
               <div key={String(label)} className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-3">
                 <span className="text-xs font-semibold text-slate-600">{label}</span>
@@ -551,7 +575,7 @@ function DetalhesCliente({ cliente, onClose }: { cliente: ClienteMonitorado; onC
           <p className="text-xs font-bold text-blue-800">{monitorFiscalConfigurado() ? 'Integração ativa' : 'Integração preparada'}</p>
           <p className="mt-1.5 text-[11px] leading-relaxed text-blue-700/80">
             {monitorFiscalConfigurado()
-              ? 'Os resultados são fornecidos pela API autenticada do Monitor Fiscal e permanecem separados por escritório.'
+              ? 'Fonte: CNPJ.ws (dados públicos). Esta etapa não consulta débitos, certidões ou obrigações e não utiliza certificado digital.'
               : 'Configure VITE_MONITOR_FISCAL_API_URL para ativar as consultas automáticas.'}
           </p>
         </div>
