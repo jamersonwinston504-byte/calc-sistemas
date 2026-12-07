@@ -1,0 +1,5938 @@
+// ============================================================
+// Obrigações — Fluxo Calendário Configurações
+// ============================================================
+
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import {
+  Plus, Search, X, Check, Trash2, Edit2, Edit3, AlertTriangle, HelpCircle,
+  Calendar, ChevronLeft, ChevronRight, Filter, ChevronUp, ChevronDown,
+  Clock, User, CheckSquare, Square, Circle, GripVertical, DollarSign, Paperclip,
+  Settings, Tag, FileText, Zap, RefreshCw, RefreshCcw, Users, Layout, List, Save, Link as LinkIcon, Download, Globe, CheckCircle, ArrowRight, Library, Layers, History as HistoryIcon, Info, ShieldCheck, AlertCircle, FileCheck, Upload, Eye, EyeOff, Flag, ArrowUpRight, Lock, Copy, CreditCard, MessageCircle, ClipboardList
+} from 'lucide-react';
+import { toast } from 'react-hot-toast';
+import {
+  collection, query, where, limit, onSnapshot,
+  addDoc, updateDoc, deleteDoc, doc, serverTimestamp, getDocs, writeBatch,
+} from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
+import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
+import { db, auth, functions, storage } from '../services/firebase';
+import { useAuth } from '../contexts/AuthContext';
+import { OBRIGACOES_SEED_VERSION, seedObrigacoesPadrao } from '../services/seedObrigacoes';
+import { seedProcessosPadrao } from '../services/seedProcessos';
+import { sendNotification } from '../services/notificationService';
+import EnviarParaPortalModal from '../components/EnviarParaPortalModal';
+import VinculosModeloDrawer from '../components/VinculosModeloDrawer';
+import {
+  Obrigacao, ObrigacaoStatus, ObrigacaoPrioridade, ObrigacaoRecorrencia,
+  ChecklistItem, TagObrigacao, ModeloObrigacao as ModeloObrigacaoType, Cliente, Funcionario, Page, Departamento,
+  TipoObrigacao, RegraExecucao, AjusteFDS, RegraDiaNaoUtil, ConfigVencimento, GrupoObrigacoes, VinculoObrigacao,
+} from '../types';
+import { gerarBibliotecaObrigacoesPDF, gerarProtocoloEntregaPDF, gerarRelatorioObrigacoesPDF } from '../services/pdfProtocoloService';
+import { cleanupRecurringDuplicateObrigacoes } from '../services/ObrigacaoAutomationService';
+
+function removeUndefinedFields<T extends Record<string, any>>(obj: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(obj).filter(([, value]) => value !== undefined)
+  ) as Partial<T>;
+}
+
+function getProtocolErrorMessage(error: unknown) {
+  const code = (error as { code?: string } | undefined)?.code;
+
+  if (code === 'storage/unauthorized' || code === 'permission-denied') {
+    return 'Sem permissão para enviar ou salvar este protocolo. Entre novamente e tente outra vez.';
+  }
+  if (code === 'storage/unauthenticated') {
+    return 'Sua sessão expirou. Entre novamente para concluir o protocolo.';
+  }
+  if (code === 'storage/quota-exceeded') {
+    return 'O espaço de arquivos do sistema atingiu o limite. Tente novamente mais tarde.';
+  }
+
+  return 'Não foi possível processar o protocolo. Tente novamente.';
+}
+
+function addMonthsToCompetencia(competencia: string | undefined, months = 1) {
+  if (!competencia || !/^\d{4}-\d{2}$/.test(competencia)) return null;
+  const [year, month] = competencia.split('-').map(Number);
+  const date = new Date(year, month - 1 + months, 1);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function formatCompetenciaLabel(competencia: string | null | undefined) {
+  if (!competencia || !/^\d{4}-\d{2}$/.test(competencia)) return '—';
+  const [year, month] = competencia.split('-').map(Number);
+  return new Date(year, month - 1, 1).toLocaleDateString('pt-BR', {
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+function formatCompetenciaMesAno(competencia: string | null | undefined) {
+  if (!competencia) return '--';
+  const match = competencia.match(/^(\d{4})-(\d{2})/);
+  if (match) return `${match[2]}/${match[1]}`;
+  const altMatch = competencia.match(/^(\d{2})\/(\d{4})$/);
+  if (altMatch) return competencia;
+  return competencia;
+}
+
+function isTipoDocumentoSemValorTributo(tipoDocumento: string | undefined) {
+  return ['recibo', 'declaracao', 'folha'].includes((tipoDocumento || '').toLowerCase());
+}
+
+function obrigacaoTemAnexo(t: Obrigacao) {
+  const anyT = t as any;
+  return Boolean(
+    anyT.comprovanteUrl ||
+    anyT.comprovantePath ||
+    anyT.linkDocumento ||
+    anyT.documentoUrl ||
+    anyT.arquivoUrl ||
+    (Array.isArray(anyT.anexos) && anyT.anexos.length > 0) ||
+    (Array.isArray(anyT.arquivos) && anyT.arquivos.length > 0) ||
+    (Array.isArray(anyT.documentos) && anyT.documentos.length > 0)
+  );
+}
+
+function getCompetenciaPreGeracaoFrontend(referencia = new Date(), antecedenciaDias = 10) {
+  const hoje = new Date(referencia.getFullYear(), referencia.getMonth(), referencia.getDate());
+  const inicioProximoMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1);
+  const diffMs = inicioProximoMes.getTime() - hoje.getTime();
+  const diasRestantes = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+  return diasRestantes <= antecedenciaDias
+    ? `${inicioProximoMes.getFullYear()}-${String(inicioProximoMes.getMonth() + 1).padStart(2, '0')}`
+    : null;
+}
+
+function getMaiorCompetenciaObrigacoesPorVinculo(obrigacoes: Obrigacao[], vinculoId?: string | null) {
+  if (!vinculoId) return null;
+
+  let maior: string | null = null;
+  for (const obrigacao of obrigacoes) {
+    if (obrigacao.vinculoId !== vinculoId || !obrigacao.mesCompetencia) continue;
+    if (!maior || obrigacao.mesCompetencia > maior) {
+      maior = obrigacao.mesCompetencia;
+    }
+  }
+
+  return maior;
+}
+
+// ── Paleta de cores para Tags ────────────────────────────────
+export const TAG_CORES: Record<string, { bg: string; text: string; border: string; dot: string }> = {
+  blue: { bg: 'bg-blue-100', text: 'text-blue-700', border: 'border-blue-200', dot: 'bg-blue-500' },
+  violet: { bg: 'bg-violet-100', text: 'text-violet-700', border: 'border-violet-200', dot: 'bg-violet-500' },
+  indigo: { bg: 'bg-blue-100', text: 'text-blue-700', border: 'border-blue-200', dot: 'bg-blue-500' },
+  amber: { bg: 'bg-amber-100', text: 'text-amber-700', border: 'border-amber-200', dot: 'bg-amber-500' },
+  rose: { bg: 'bg-rose-100', text: 'text-rose-700', border: 'border-rose-200', dot: 'bg-rose-500' },
+  slate: { bg: 'bg-slate-100', text: 'text-slate-600', border: 'border-slate-200', dot: 'bg-slate-400' },
+  orange: { bg: 'bg-orange-100', text: 'text-orange-700', border: 'border-orange-200', dot: 'bg-orange-500' },
+  sky: { bg: 'bg-sky-100', text: 'text-sky-700', border: 'border-sky-200', dot: 'bg-sky-500' },
+};
+
+// ── Dicionário de Obrigações Pré-configuradas ────────────────
+const OBRIGACOES_PADRAO = [
+  // Mensais
+  { titulo: 'FGTS Digital', apelido: 'FGTS', diaVenc: 20, tipo: 'mensal' as const, tipoObrigacao: 'Pagamento', regimes: ['Simples Nacional', 'Lucro Presumido', 'Lucro Real'], atividades: ['Comércio', 'Serviço', 'Indústria', 'Misto'], prioridade: 'alta' as ObrigacaoPrioridade, descricao: 'Guia de recolhimento do FGTS dos colaboradores.', checklist: [{ id: '1', texto: 'Conferir horas e rescisões', concluido: false }, { id: '2', texto: 'Gerar guia FGTS Digital', concluido: false }, { id: '3', texto: 'Enviar comprovante ao cliente', concluido: false }] },
+  { titulo: 'DAS-MEI', apelido: 'MEI', diaVenc: 20, tipo: 'mensal' as const, tipoObrigacao: 'Pagamento', regimes: ['MEI'], atividades: ['Comércio', 'Serviço', 'Indústria', 'Misto'], prioridade: 'alta' as ObrigacaoPrioridade, descricao: 'Pagamento do imposto mensal fixo do MEI.', checklist: [{ id: '1', texto: 'Acessar Portal do Empreendedor', concluido: false }, { id: '2', texto: 'Gerar DAS', concluido: false }, { id: '3', texto: 'Confirmar pagamento', concluido: false }] },
+  { titulo: 'PGDAS — Guia DAS', apelido: 'DAS', diaVenc: 20, tipo: 'mensal' as const, tipoObrigacao: 'Pagamento', regimes: ['Simples Nacional'], atividades: ['Comércio', 'Serviço', 'Indústria', 'Misto'], prioridade: 'alta' as ObrigacaoPrioridade, descricao: 'Apuração do faturamento e geração da guia DAS.', checklist: [{ id: '1', texto: 'Conferir notas fiscais emitidas', concluido: false }, { id: '2', texto: 'Apurar no PGDAS-D', concluido: false }, { id: '3', texto: 'Gerar e enviar guia DAS', concluido: false }] },
+  { titulo: 'DCTFWeb', apelido: 'DCTF', diaVenc: 15, tipo: 'mensal' as const, tipoObrigacao: 'Entrega', regimes: ['Lucro Presumido', 'Lucro Real'], atividades: ['Comércio', 'Serviço', 'Indústria', 'Misto'], prioridade: 'alta' as ObrigacaoPrioridade, descricao: 'Declaração de Débitos e Créditos Tributários Federais.', checklist: [{ id: '1', texto: 'Consolidar folha de pagamento', concluido: false }, { id: '2', texto: 'Transmitir DCTFWeb', concluido: false }] },
+  { titulo: 'PIS/COFINS', apelido: 'P/C', diaVenc: 25, tipo: 'mensal' as const, tipoObrigacao: 'Pagamento', regimes: ['Lucro Presumido', 'Lucro Real'], atividades: ['Comércio', 'Serviço', 'Indústria', 'Misto'], prioridade: 'media' as ObrigacaoPrioridade, descricao: 'Apuração das contribuições federais sobre a receita.', checklist: [{ id: '1', texto: 'Calcular base PIS/COFINS', concluido: false }, { id: '2', texto: 'Gerar DARF', concluido: false }] },
+  { titulo: 'ISSQN', apelido: 'ISS', diaVenc: 10, tipo: 'mensal' as const, tipoObrigacao: 'Pagamento', regimes: ['Simples Nacional', 'Lucro Presumido', 'Lucro Real'], atividades: ['Serviço', 'Misto'], prioridade: 'media' as ObrigacaoPrioridade, descricao: 'ISS — verificar data da prefeitura local.', checklist: [{ id: '1', texto: 'Conferir notas de serviço', concluido: false }, { id: '2', texto: 'Calcular ISS', concluido: false }, { id: '3', texto: 'Enviar guia ao cliente', concluido: false }] },
+  { titulo: 'ICMS (Apuração)', apelido: 'ICMS', diaVenc: 9, tipo: 'mensal' as const, tipoObrigacao: 'Pagamento', regimes: ['Simples Nacional', 'Lucro Presumido', 'Lucro Real'], atividades: ['Comércio', 'Indústria', 'Misto'], prioridade: 'media' as ObrigacaoPrioridade, descricao: 'Apuração de ICMS — verificar prazo do estado.', checklist: [{ id: '1', texto: 'Importar XMLs de entrada/saída', concluido: false }, { id: '2', texto: 'Conferir substituição tributária', concluido: false }, { id: '3', texto: 'Gerar guia ICMS', concluido: false }] },
+
+];
+
+// ── Constantes ───────────────────────────────────────────────
+type ViewMode = 'fluxo' | 'configuracoes' | 'matriz';
+
+export function useDepartamentosData() {
+  const { currentUser, userData } = useAuth();
+  const [departamentos, setDepartamentos] = useState<Departamento[]>([]);
+
+  useEffect(() => {
+    if (!currentUser?.uid) return;
+    const effectiveId = userData?.officeId || currentUser.uid;
+
+    return onSnapshot(query(collection(db, 'departamentos'), where('userId', '==', effectiveId)), snap => {
+      setDepartamentos(snap.docs.map(d => ({ id: d.id, ...d.data() } as Departamento)));
+    });
+  }, [currentUser?.uid, userData?.officeId]);
+
+  return departamentos;
+}
+
+const COLUNAS: { id: ObrigacaoStatus; label: string; cor: string; bg: string; border: string; dot: string }[] = [
+  { id: 'pendente', label: 'Pendente', cor: 'text-slate-700', bg: 'bg-slate-100', border: 'border-slate-300', dot: 'bg-slate-400' },
+  { id: 'em_andamento', label: 'Em andamento', cor: 'text-blue-700', bg: 'bg-blue-100', border: 'border-blue-300', dot: 'bg-blue-500' },
+  { id: 'aguardando_cliente', label: 'Aguardando cliente', cor: 'text-amber-700', bg: 'bg-amber-100', border: 'border-amber-300', dot: 'bg-amber-500' },
+  { id: 'concluido', label: 'Concluído', cor: 'text-blue-800', bg: 'bg-blue-100', border: 'border-blue-300', dot: 'bg-blue-600' },
+];
+
+const PRIORIDADES = [
+  { id: 'baixa', label: 'Baixa', cor: 'bg-slate-50 text-slate-600 border-slate-100', dot: 'bg-slate-400' },
+  { id: 'media', label: 'Média', cor: 'bg-blue-50 text-blue-600 border-blue-100', dot: 'bg-blue-500' },
+  { id: 'alta', label: 'Alta', cor: 'bg-amber-50 text-amber-600 border-amber-100', dot: 'bg-amber-500' },
+  { id: 'critico', label: 'Crítico', cor: 'bg-rose-50 text-rose-600 border-rose-100', dot: 'bg-rose-500' },
+];
+
+const RECORRENCIAS = [
+  { id: 'nenhuma', label: 'Única / Eventual' },
+  { id: 'decendial', label: 'Decendial' },
+  { id: 'quinzenal', label: 'Quinzenal' },
+  { id: 'mensal', label: 'Mensal' },
+  { id: 'bimestral', label: 'Bimestral' },
+  { id: 'trimestral', label: 'Trimestral' },
+  { id: 'quadrimestral', label: 'Quadrimestral' },
+  { id: 'semestral', label: 'Semestral' },
+  { id: 'anual', label: 'Anual' },
+] as const;
+
+const TIPOS_OBRIGACAO_OPCOES: { id: TipoObrigacao; label: string }[] = [
+  { id: 'Pagamento', label: 'Pagamento' },
+  { id: 'Cadastral', label: 'Cadastral' },
+  { id: 'Declaração', label: 'Declaração' },
+];
+
+const REGRAS_DIA_NAO_UTIL: { id: RegraDiaNaoUtil; label: string }[] = [
+  { id: 'corridos_nao_altera', label: 'Dias Corridos - Não Altera' },
+  { id: 'corridos_antecipa', label: 'Dias Corridos - Antecipa' },
+  { id: 'corridos_atrasa', label: 'Dias Corridos - Atrasa' },
+  { id: 'dias_uteis', label: 'Dias Úteis' },
+];
+
+const REGIMES_FILTER = ['MEI', 'Simples Nacional', 'Lucro Presumido', 'Lucro Real'];
+const ATIVIDADES_FILTER = ['Comércio', 'Serviço', 'Indústria', 'Misto'];
+
+// ── Feriados e Inteligência de Datas ───────────────────────────
+const FERIADOS_2026 = [
+  '2026-01-01', '2026-02-16', '2026-02-17', '2026-04-03', '2026-04-21',
+  '2026-05-01', '2026-06-04', '2026-09-07', '2026-10-12', '2026-11-02',
+  '2026-11-15', '2026-12-25'
+];
+
+let feriadosDinamicos: string[] = JSON.parse(localStorage.getItem('feriados_cache') || '[]');
+
+const fetchFeriadosNacionais = async () => {
+  try {
+    const ano = new Date().getFullYear();
+    const res = await fetch(`https://brasilapi.com.br/api/feriados/v1/${ano}`);
+    if (res.ok) {
+      const data = await res.json();
+      feriadosDinamicos = data.map((f: any) => f.date);
+      localStorage.setItem('feriados_cache', JSON.stringify(feriadosDinamicos));
+    }
+  } catch (e) {
+    console.warn('Usando feriados de fallback:', e);
+    feriadosDinamicos = FERIADOS_2026;
+  }
+};
+
+// Dispara busca inicial
+fetchFeriadosNacionais();
+
+const isFeriadoOuFDS = (date: Date, sabadoUtil?: boolean) => {
+  const ds = date.getDay();
+  if (ds === 0) return true;
+  if (ds === 6 && !sabadoUtil) return true;
+  const iso = date.toISOString().split('T')[0];
+  const lista = feriadosDinamicos.length > 0 ? feriadosDinamicos : FERIADOS_2026;
+  return lista.includes(iso);
+};
+
+// Função oficial de Inteligência de Datas (Sugerida pelo usuário)
+function ajustarDataFDS(data: Date, ajuste: AjusteFDS, sabadoUtil?: boolean) {
+  let dataAjustada = new Date(data);
+  // Garante que a data está no fuso local para evitar saltos de dia no ISO
+  dataAjustada.setHours(12, 0, 0, 0);
+
+  if (ajuste === 'antecipar') {
+    while (isFeriadoOuFDS(dataAjustada, sabadoUtil)) {
+      dataAjustada.setDate(dataAjustada.getDate() - 1);
+    }
+  } else if (ajuste === 'postergar') {
+    while (isFeriadoOuFDS(dataAjustada, sabadoUtil)) {
+      dataAjustada.setDate(dataAjustada.getDate() + 1);
+    }
+  }
+  return dataAjustada;
+}
+
+
+
+
+// ── Mini Calendário para Filtro ───────────────────────────────
+function MiniCalendarioFiltro({
+  valorInicio,
+  valorFim,
+  onChange,
+  obrigacoes,
+  mesReferencia,
+  onMesChange,
+}: {
+  valorInicio: string | null;
+  valorFim: string | null;
+  onChange: (ini: string | null, fim: string | null) => void;
+  obrigacoes: Obrigacao[];
+  mesReferencia?: string;
+  onMesChange?: (mes: string) => void;
+}) {
+  const [mes, setMes] = useState(() => {
+    const ref = valorInicio || (mesReferencia ? `${mesReferencia}-01` : new Date().toISOString().split('T')[0]);
+    const [y, m] = ref.split('-').map(Number);
+    return { year: y, month: m ? m - 1 : new Date().getMonth() };
+  });
+
+  useEffect(() => {
+    if (valorInicio) return;
+
+    const ref = mesReferencia ? `${mesReferencia}-01` : new Date().toISOString().split('T')[0];
+    const [y, m] = ref.split('-').map(Number);
+    setMes({ year: y, month: m ? m - 1 : new Date().getMonth() });
+  }, [valorInicio, mesReferencia]);
+
+  const [tipoSelecao, setTipoSelecao] = useState<'dia' | 'semana' | 'mes' | 'periodo'>('dia');
+
+  const diasNoMes = new Date(mes.year, mes.month + 1, 0).getDate();
+  const primeiroDia = new Date(mes.year, mes.month, 1).getDay();
+  const nomeMes = new Date(mes.year, mes.month, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const mesISO = `${mes.year}-${String(mes.month + 1).padStart(2, '0')}`;
+
+  const navMes = (d: -1 | 1) => {
+    setMes(m => {
+      let mo = m.month + d, y = m.year;
+      if (mo < 0) { mo = 11; y--; } if (mo > 11) { mo = 0; y++; }
+      const proximoMes = `${y}-${String(mo + 1).padStart(2, '0')}`;
+      onMesChange?.(proximoMes);
+      return { year: y, month: mo };
+    });
+  };
+
+  const hasItems = (d: number) => {
+    const ds = `${mesISO}-${String(d).padStart(2, '0')}`;
+    return obrigacoes.some(t => (t.dataVencimento === ds || t.dataMeta === ds) && t.status !== 'concluido');
+  };
+
+  const handleDateClick = (ds: string) => {
+    const date = new Date(ds + 'T12:00:00');
+
+    if (tipoSelecao === 'dia') {
+      onChange(ds, null);
+    } else if (tipoSelecao === 'semana') {
+      const day = date.getDay();
+      const diff = date.getDate() - day;
+      const start = new Date(date.setDate(diff));
+      const end = new Date(date.setDate(diff + 6));
+      onChange(start.toISOString().split('T')[0], end.toISOString().split('T')[0]);
+    } else if (tipoSelecao === 'mes') {
+      const first = new Date(date.getFullYear(), date.getMonth(), 1);
+      const last = new Date(date.getFullYear(), date.getMonth() + 1, 0);
+      onChange(first.toISOString().split('T')[0], last.toISOString().split('T')[0]);
+    } else {
+      if (!valorInicio || valorFim) {
+        onChange(ds, null);
+      } else {
+        if (ds < valorInicio) {
+          onChange(ds, valorInicio);
+        } else if (ds === valorInicio) {
+          onChange(null, null);
+        } else {
+          onChange(valorInicio, ds);
+        }
+      }
+    }
+  };
+
+  const hj = new Date().toISOString().split('T')[0];
+
+  return (
+    <div className="bg-white">
+      <div className="flex bg-slate-100 p-1 rounded-lg mb-4 border border-slate-200">
+        {[
+          { id: 'dia', label: 'Dia' },
+          { id: 'semana', label: 'Semana' },
+          { id: 'mes', label: 'Mês' },
+          { id: 'periodo', label: 'Período' },
+        ].map(opt => (
+          <button
+            key={opt.id}
+            onClick={() => {
+              setTipoSelecao(opt.id as any);
+              onChange(null, null);
+            }}
+            className={`flex-1 py-1.5 rounded-md text-[10px] font-bold transition-all ${tipoSelecao === opt.id ? 'bg-white text-blue-600 shadow-sm shadow-blue-100' : 'text-slate-500 hover:text-slate-700'}`}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex items-center justify-between mb-4">
+        <button onClick={() => navMes(-1)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-blue-600 transition-colors">
+          <ChevronLeft size={16} />
+        </button>
+
+        <span className="text-[11px] font-bold text-slate-700">{nomeMes}</span>
+
+        <button onClick={() => navMes(1)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-blue-600 transition-colors">
+          <ChevronRight size={16} />
+        </button>
+      </div>
+
+      <div className="grid grid-cols-7 gap-0.5 text-center">
+        {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(s => (
+          <div key={s} className="text-[9px] font-bold text-slate-400 h-6 flex items-center justify-center ">{s}</div>
+        ))}
+        {Array.from({ length: primeiroDia }).map((_, i) => <div key={i} className="h-7" />)}
+        {Array.from({ length: diasNoMes }).map((_, i) => {
+          const d = i + 1;
+          const ds = `${mesISO}-${String(d).padStart(2, '0')}`;
+
+          const isSelected = ds === valorInicio || ds === valorFim;
+          const inRange = valorInicio && valorFim && ds >= valorInicio && ds <= valorFim;
+
+          return (
+            <button
+              key={d}
+              onClick={() => handleDateClick(ds)}
+              className={`h-7 transition-all relative text-[10px] font-bold flex items-center justify-center rounded-lg
+                ${isSelected ? 'bg-blue-600 text-white z-10 shadow-md shadow-blue-200' : ''}
+                ${inRange && !isSelected ? 'bg-blue-50 text-blue-600' : ''}
+                ${!inRange && !isSelected ? 'hover:bg-slate-100 text-slate-600' : ''}
+                ${ds === hj && !isSelected && !inRange ? 'text-blue-600 border border-blue-200 bg-blue-50/50' : ''}
+              `}
+            >
+              {d}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ── Matriz de Pendências (Mapa de Guerra) ──────────────────────
+function MatrizView({ obrigacoes, clientes, onSelectObrigacao, userData, modelos, funcionarios, filtroRapido, competenciaAtiva }: {
+  obrigacoes: Obrigacao[]; clientes: Cliente[]; onSelectObrigacao: (t: Obrigacao) => void;
+  onAtivarCliente: (c: Cliente) => void; userData?: any; modelos: ModeloObrigacaoType[]; funcionarios: Funcionario[];
+  filtroRapido?: string | null;
+  competenciaAtiva?: string;
+}) {
+  const departamentos = useDepartamentosData();
+  const [mesMatriz, setMesMatriz] = useState(() => competenciaAtiva || new Date().toISOString().substring(0, 7));
+  const [visao, setVisao] = useState<'empresa' | 'regra'>('empresa');
+  const [filtroDept, setFiltroDept] = useState('');
+  const [filtroResp, setFiltroResp] = useState('');
+
+  useEffect(() => {
+    if (competenciaAtiva && competenciaAtiva !== mesMatriz) {
+      setMesMatriz(competenciaAtiva);
+    }
+  }, [competenciaAtiva, mesMatriz]);
+
+  const obrigacoesMes = useMemo(() => {
+    // Na visualização de Matriz, sempre filtramos pelo mês selecionado no topo da matriz
+    // para garantir que os itens se encaixem nas colunas de dias do mês.
+    let ts = obrigacoes.filter(t => (t.dataVencimento || '').startsWith(mesMatriz));
+
+    if (filtroDept) ts = ts.filter(t => (t.departamentoPrincipal || '').toLowerCase().trim() === filtroDept.toLowerCase().trim());
+    if (filtroResp) ts = ts.filter(t => t.responsavelId === filtroResp);
+    return ts;
+  }, [obrigacoes, mesMatriz, filtroDept, filtroResp]);
+
+  const colunas = useMemo(() =>
+    Array.from(new Set(obrigacoesMes.map(t => t.apelido || t.titulo.substring(0, 3).toUpperCase()))).sort(),
+    [obrigacoesMes]);
+
+  const obrigacoesAgrupadas = useMemo(() => {
+    const map = new Map<string, { label: string; dept: string; obrigacoes: Obrigacao[] }>();
+    obrigacoesMes.forEach(t => {
+      const key = t.apelido || t.titulo.substring(0, 4).toUpperCase();
+      if (!map.has(key)) map.set(key, { label: t.titulo, dept: t.departamentoPrincipal || '—', obrigacoes: [] });
+      map.get(key)!.obrigacoes.push(t);
+    });
+    return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b));
+  }, [obrigacoesMes]);
+
+  const clientesComObrigacoes = useMemo(() =>
+    clientes.filter(cliente => obrigacoesMes.some(t => t.clienteId === cliente.id)),
+    [clientes, obrigacoesMes],
+  );
+
+  const resumoMatriz = useMemo(() => {
+    const concluidas = obrigacoesMes.filter(t => t.status === 'concluido').length;
+    const atrasadas = obrigacoesMes.filter(t => isForaVenc(t)).length;
+    const abertas = obrigacoesMes.length - concluidas;
+    return {
+      obrigacoes: obrigacoesMes.length,
+      clientes: clientesComObrigacoes.length,
+      regras: obrigacoesAgrupadas.length,
+      concluidas,
+      atrasadas,
+      abertas,
+    };
+  }, [clientesComObrigacoes.length, obrigacoesAgrupadas.length, obrigacoesMes]);
+
+  const getStatusInfo = (t: Obrigacao) => {
+    if (t.status === 'concluido') return { label: 'Concluído', color: 'bg-emerald-500', text: 'text-emerald-700', bg: 'bg-emerald-50' };
+    if (isForaVenc(t)) return { label: 'Atrasado', color: 'bg-rose-500', text: 'text-rose-700', bg: 'bg-rose-50' };
+    if (t.status === 'em_andamento' || t.status === 'aguardando_cliente') return { label: 'Em Andamento', color: 'bg-amber-500', text: 'text-amber-700', bg: 'bg-amber-50' };
+    return { label: 'Pendente', color: 'bg-slate-300', text: 'text-slate-500', bg: 'bg-slate-50' };
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Header Estilizado */}
+      {/* header estilizado */}
+      <div className="bg-white border border-slate-200 p-5 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
+        <div className="flex items-center gap-4 flex-wrap">
+          <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
+            <button onClick={() => setVisao('empresa')} className={`px-4 py-1.5 rounded-md text-xs font-bold transition-all ${visao === 'empresa' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>Por Empresa</button>
+            <button onClick={() => setVisao('regra')} className={`px-4 py-1.5 rounded-md text-xs font-bold transition-all ${visao === 'regra' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>Por Regra</button>
+          </div>
+
+          <div className="h-6 w-px bg-slate-200 hidden md:block" />
+
+          <select value={filtroDept} onChange={e => setFiltroDept(e.target.value)} className="text-xs font-bold border-slate-200 rounded-lg py-2 focus:ring-blue-50 focus:border-blue-400">
+            <option value="">Departamento</option>
+            {departamentos.map(d => <option key={d.id} value={d.nome}>{d.nome}</option>)}
+          </select>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-100">
+            <span className="text-[10px] font-bold text-slate-400 ">Período:</span>
+            <input type="month" value={mesMatriz} onChange={e => setMesMatriz(e.target.value)} className="bg-transparent border-none p-0 text-xs font-bold text-slate-700 outline-none cursor-pointer" />
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm xl:col-span-2">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Leitura da Matriz</p>
+          <p className="mt-1 text-sm font-bold text-slate-900">{mesMatriz}</p>
+          <p className="mt-1 text-[11px] text-slate-500">A matriz cruza apenas obrigações já geradas no mês de vencimento selecionado.</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Obrigações</p>
+          <p className="mt-1 text-2xl font-bold text-slate-900">{resumoMatriz.obrigacoes}</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Clientes</p>
+          <p className="mt-1 text-2xl font-bold text-slate-900">{resumoMatriz.clientes}</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Regras</p>
+          <p className="mt-1 text-2xl font-bold text-slate-900">{resumoMatriz.regras}</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Atrasadas</p>
+          <p className="mt-1 text-2xl font-bold text-rose-600">{resumoMatriz.atrasadas}</p>
+        </div>
+      </div>
+
+      {/* Legenda */}
+      <div className="flex flex-wrap items-center gap-6 px-2 py-1">
+        {[
+          { color: 'text-emerald-500', label: 'Concluído' },
+          { color: 'text-rose-500', label: 'Atrasado' },
+          { color: 'text-amber-500', label: 'Em Andamento' },
+          { color: 'text-slate-300', label: 'Pendente' },
+        ].map(item => (
+          <div key={item.label} className="flex items-center gap-1.5 group cursor-default">
+            <div className={`w-1 h-3 rounded-full ${item.color.replace('text-', 'bg-')}`} />
+            <span className="text-[10px] font-bold text-slate-500 group-hover:text-slate-900 transition-colors">{item.label}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* Tabela Mapa de Guerra */}
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-lg">
+        <div className="overflow-x-auto custom-scrollbar">
+          {obrigacoesMes.length === 0 ? (
+            <div className="px-6 py-16 text-center">
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-300">
+                <Layers size={26} />
+              </div>
+              <p className="text-sm font-bold text-slate-700">Nenhuma obrigação gerada para {mesMatriz}</p>
+              <p className="mt-1 text-xs font-medium text-slate-400">Salve vínculos ou processe a competência para preencher a matriz.</p>
+            </div>
+          ) : visao === 'empresa' ? (
+            <table className="min-w-full text-left border-collapse table-fixed">
+              <thead className="sticky top-0 z-30">
+                <tr className="bg-slate-50 border-b border-slate-200">
+                  <th className="px-6 py-4 text-[10px] font-bold text-slate-500 sticky left-0 bg-slate-50 z-40 w-80 border-r border-slate-200 shadow-[2px_0_5px_rgba(0,0,0,0.02)]">Empresa / Cliente</th>
+                  {colunas.map(col => (
+                    <th
+                      key={col}
+                      title={col}
+                      className="h-32 w-12 min-w-12 px-1 py-2 text-[10px] font-bold text-slate-600 text-center align-bottom bg-slate-50"
+                    >
+                      <div className="mx-auto flex h-28 w-8 items-center justify-end rounded-md border border-slate-200 bg-white px-1 py-2 shadow-sm">
+                        <span className="matrix-vertical-header">{col}</span>
+                      </div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 italic">
+                {clientesComObrigacoes.map(cliente => (
+                  <tr key={cliente.id} className="hover:bg-slate-50/50 transition-colors">
+                    <td className="px-6 py-4 sticky left-0 bg-white z-20 border-r border-slate-200 shadow-[2px_0_5px_rgba(0,0,0,0.02)]">
+                      <div className="flex flex-col">
+                        <span className="text-sm font-bold text-slate-800 not-italic leading-tight">{cliente.nome_empresa}</span>
+                        <span className="text-[10px] text-slate-400 font-medium not-italic">{cliente.regime_tributario}</span>
+                      </div>
+                    </td>
+                    {colunas.map(col => {
+                      const t = obrigacoesMes.find(x => x.clienteId === cliente.id && (x.apelido === col || x.titulo.substring(0, 3).toUpperCase() === col));
+                      if (!t) return <td key={col} className="px-4 py-4 text-center text-slate-100 opacity-20">—</td>;
+
+                      const info = getStatusInfo(t);
+                      return (
+                        <td key={col} className="px-1 py-3">
+                          <motion.div
+                            whileHover={{ scale: 1.05 }}
+                            onClick={() => onSelectObrigacao(t)}
+                            className={`group relative mx-auto h-8 w-8 rounded-lg cursor-pointer transition-all border-2 border-transparent flex flex-col items-center justify-center gap-0.5 ${info.bg} hover:border-slate-300`}
+                          >
+
+                            {/* Tooltip Hover */}
+                            <div className="opacity-0 group-hover:opacity-100 pointer-events-none absolute -top-12 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[10px] px-3 py-2 rounded-lg shadow-xl z-50 whitespace-nowrap transition-all transition-transform translate-y-2 group-hover:translate-y-0">
+                              <p className="font-bold">{t.titulo}</p>
+                              <p className="text-slate-400">Vencimento: {formatDate(t.dataVencimento)}</p>
+                              <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-slate-900 rotate-45" />
+                            </div>
+                          </motion.div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200">
+                  <th className="px-6 py-4 text-[10px] font-bold text-slate-500 bg-slate-50">Regra / Origem</th>
+                  <th className="px-4 py-4 text-[10px] font-bold text-slate-500 text-center">Total</th>
+                  <th className="px-4 py-4 text-[10px] font-bold text-emerald-600 text-center">Concluído</th>
+                  <th className="px-4 py-4 text-[10px] font-bold text-rose-600 text-center">Atrasado</th>
+                  <th className="px-4 py-4 text-[10px] font-bold text-amber-600 text-center">Em Aberto</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {obrigacoesAgrupadas.map(([key, info]) => {
+                  const total = info.obrigacoes.length;
+                  const concluidas = info.obrigacoes.filter(t => t.status === 'concluido').length;
+                  const atrasadas = info.obrigacoes.filter(t => isForaVenc(t)).length;
+                  const pendentes = total - concluidas;
+                  const perc = (concluidas / total) * 100;
+
+                  return (
+                    <tr key={key} className="hover:bg-slate-50/50 transition-colors">
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-3">
+                          <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${getDeptoStylesV3(info.dept).bg} ${getDeptoStylesV3(info.dept).text} border ${getDeptoStylesV3(info.dept).border} shadow-sm group-hover:scale-110 transition-transform`}>
+                            <FileText size={18} />
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <p className="text-sm font-bold text-slate-800">{info.label}</p>
+                              {info.obrigacoes.some(t => t.foiReemitida) && (
+                                <span className="text-[8px] font-bold bg-amber-100/50 text-amber-700 px-2 py-0.5 rounded-full border border-amber-200 shadow-sm flex items-center gap-1 italic animate-pulse">
+                                  REEMITIDAS
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[10px] text-slate-400 font-bold ">{info.dept}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-4 text-center">
+                        <span className="text-sm font-bold text-slate-700 bg-slate-100 px-3 py-1 rounded-lg">{total}</span>
+                      </td>
+                      <td className="px-4 py-4 text-center">
+                        <div className="flex flex-col items-center">
+                          <span className="text-sm font-bold text-emerald-600">{concluidas}</span>
+                          <div className="w-16 h-1 mt-1 bg-slate-100 rounded-full overflow-hidden">
+                            <div className="h-full bg-emerald-500" style={{ width: `${perc}%` }} />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-4 text-center">
+                        <span className={`text-sm font-bold ${atrasadas > 0 ? 'text-rose-600 bg-rose-50 px-3 py-1 rounded-lg' : 'text-slate-300'}`}>
+                          {atrasadas}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4 text-center">
+                        <span className="text-sm font-bold text-amber-600">{pendentes}</span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Funções de Inteligência de Datas ───────────────────────────
+
+function calcularVencimentoInteligente(config: ConfigVencimento, mesReferencia: string, excecoes?: Record<number, number>, sabadoUtil?: boolean): string {
+  const [ano, mes] = mesReferencia.split('-').map(Number); // mesReferencia is YYYY-MM
+  const diaBase = excecoes?.[mes] || config.diaBase || 20;
+  const mesesOffset = Number.isFinite(config.mesesOffset as number) ? Number(config.mesesOffset) : null;
+
+  const criarDataBase = (year: number, monthIndex: number, day: number) => {
+    const ultimoDia = new Date(year, monthIndex + 1, 0).getDate();
+    return new Date(year, monthIndex, Math.min(day, ultimoDia));
+  };
+
+  const ajustarDiaNaoUtil = (baseDate: Date) => {
+    const regraDiaNaoUtil = config.regraDiaNaoUtil
+      || (config.ajusteFDS === 'antecipar'
+        ? 'corridos_antecipa'
+        : config.ajusteFDS === 'postergar'
+          ? 'corridos_atrasa'
+          : 'corridos_nao_altera');
+
+    if (regraDiaNaoUtil === 'corridos_nao_altera') {
+      const dataSemAjuste = new Date(baseDate);
+      dataSemAjuste.setHours(12, 0, 0, 0);
+      return dataSemAjuste;
+    }
+
+    if (regraDiaNaoUtil === 'corridos_antecipa') {
+      return ajustarDataFDS(baseDate, 'antecipar', sabadoUtil);
+    }
+
+    return ajustarDataFDS(baseDate, 'postergar', sabadoUtil);
+  };
+
+  if (mesesOffset !== null) {
+    const dataBase = criarDataBase(ano, (mes - 1) + mesesOffset, diaBase);
+    return ajustarDiaNaoUtil(dataBase).toISOString().split('T')[0];
+  }
+
+  // Regra de mês: atual ou subsequente
+  let mesAlvo = mes - 1; // 0-indexed
+  if (config.regra === 'mes_subsequente') mesAlvo = mes;
+  else if (config.regra === 'segundo_mes_subsequente') mesAlvo = mes + 1;
+
+  // Se for último dia do mês
+  if (config.regra === 'ultimo_dia_mes_atual') {
+    const dataFim = new Date(ano, mes, 0);
+    return ajustarDiaNaoUtil(dataFim).toISOString().split('T')[0];
+  }
+  if (config.regra === 'ultimo_dia_mes_subsequente') {
+    const dataFim = new Date(ano, mes + 1, 0);
+    return ajustarDiaNaoUtil(dataFim).toISOString().split('T')[0];
+  }
+
+  const dateObj = criarDataBase(ano, mesAlvo, diaBase);
+  return ajustarDiaNaoUtil(dateObj).toISOString().split('T')[0];
+}
+
+function calcularProximaData(
+  dataISO: string,
+  recorrencia: string,
+  ajusteOuConfig: string | Partial<ConfigVencimento> = 'antecipar',
+  sabadoUtil?: boolean,
+): string {
+  const [y, m, d] = dataISO.split('-').map(Number);
+  let novaData = new Date(y, m - 1, d);
+
+  if (recorrencia === 'decendial') novaData.setDate(novaData.getDate() + 10);
+  else if (recorrencia === 'quinzenal') novaData.setDate(novaData.getDate() + 15);
+  else if (recorrencia === 'mensal') novaData.setMonth(novaData.getMonth() + 1);
+  else if (recorrencia === 'bimestral') novaData.setMonth(novaData.getMonth() + 2);
+  else if (recorrencia === 'trimestral') novaData.setMonth(novaData.getMonth() + 3);
+  else if (recorrencia === 'quadrimestral') novaData.setMonth(novaData.getMonth() + 4);
+  else if (recorrencia === 'semestral') novaData.setMonth(novaData.getMonth() + 6);
+  else if (recorrencia === 'anual') novaData.setFullYear(novaData.getFullYear() + 1);
+  else return dataISO;
+
+  const ajuste = typeof ajusteOuConfig === 'string'
+    ? ajusteOuConfig
+    : ajusteOuConfig.regraDiaNaoUtil === 'corridos_antecipa'
+      ? 'antecipar'
+      : ajusteOuConfig.regraDiaNaoUtil === 'corridos_nao_altera'
+        ? 'manter'
+        : 'postergar';
+
+  novaData.setHours(12, 0, 0, 0);
+  if (ajuste !== 'manter') {
+    novaData = ajustarDataFDS(novaData, ajuste as AjusteFDS, sabadoUtil);
+  }
+  return novaData.toISOString().substring(0, 10);
+}
+
+function hoje() { return new Date().toISOString().split('T')[0]; }
+
+function isVencida(d?: string) { return !!d && d < hoje(); }
+function isVenceHoje(d?: string) { return d === hoje(); }
+function formatDate(d?: string) {
+  if (!d) return '';
+  const [y, m, day] = d.split('-');
+  return `${day}/${m}/${y}`;
+}
+function getPrioridade(id: ObrigacaoPrioridade) { return PRIORIDADES.find(p => p.id === id)!; }
+function isForaMeta(t: Obrigacao) {
+  return !!t.dataMeta && t.dataMeta < hoje() && t.status !== 'concluido' && !isVencida(t.dataVencimento);
+}
+function isForaVenc(t: Obrigacao) {
+  return isVencida(t.dataVencimento) && t.status !== 'concluido';
+}
+
+
+
+const getDeptoStylesV3 = (depto?: string) => {
+  const def = { bg: 'bg-slate-50', text: 'text-slate-600', dot: 'bg-slate-400', light: 'bg-slate-50', border: 'border-slate-100', solid: 'bg-slate-500', textSolid: 'text-white' };
+  if (!depto) return def;
+  const d = depto.toLowerCase();
+
+  if (d.includes('fiscal'))
+    return { bg: 'bg-blue-50', text: 'text-blue-600', dot: 'bg-blue-500', light: 'bg-blue-50', border: 'border-blue-100', solid: 'bg-blue-600', textSolid: 'text-white' };
+
+  if (d.includes('pessoal') || d.includes('dp'))
+    return { bg: 'bg-orange-50', text: 'text-orange-600', dot: 'bg-orange-500', light: 'bg-orange-50', border: 'border-orange-100', solid: 'bg-orange-500', textSolid: 'text-white' };
+
+  if (d.includes('contábil') || d.includes('contabil'))
+    return { bg: 'bg-emerald-50', text: 'text-emerald-600', dot: 'bg-emerald-500', light: 'bg-emerald-50', border: 'border-emerald-100', solid: 'bg-emerald-500', textSolid: 'text-white' };
+
+  if (d.includes('legal') || d.includes('societário'))
+    return { bg: 'bg-violet-50', text: 'text-violet-600', dot: 'bg-violet-500', light: 'bg-violet-50', border: 'border-violet-100', solid: 'bg-violet-500', textSolid: 'text-white' };
+
+  return { bg: 'bg-slate-50', text: 'text-slate-700', dot: 'bg-slate-400', light: 'bg-slate-50', border: 'border-slate-200', solid: 'bg-slate-600', textSolid: 'text-white' };
+
+  return def;
+};
+
+// ── Componente principal ─────────────────────────────────────
+
+export default function ObrigacoesPage({ initialAction, initialFilter, onNavigate }: { initialAction?: string, initialFilter?: string, onNavigate?: (p: Page) => void }) {
+  const { currentUser, userData, isModuloBloqueado } = useAuth();
+  const [obrigacoes, setObrigacoes] = useState<Obrigacao[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [statusFiltro, setStatusFiltro] = useState<ObrigacaoStatus | 'todos'>('todos');
+  const [prioridadeFiltro, setPrioridadeFiltro] = useState<ObrigacaoPrioridade | 'todos'>('todos');
+  const [responsavelFiltro, setResponsavelFiltro] = useState<string>('todos');
+  const [clienteFiltro, setClienteFiltro] = useState<string>('todos');
+  const departamentos = useDepartamentosData();
+
+  const [dataFiltroInicio, setDataFiltroInicio] = useState<string | null>(null);
+  const [dataFiltroFim, setDataFiltroFim] = useState<string | null>(null);
+
+  const [modalAberto, setModalAberto] = useState(false);
+  const [obrigacaoEditando, setObrigacaoEditando] = useState<Obrigacao | null>(null);
+  const [novaObrigacao, setNovaObrigacao] = useState(obrigacaoVazia());
+  const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [funcionarios, setFuncionarios] = useState<Funcionario[]>([]);
+  const [tags, setTags] = useState<TagObrigacao[]>([]);
+  const [modelos, setModelos] = useState<ModeloObrigacaoType[]>([]);
+  const [vinculos, setVinculos] = useState<VinculoObrigacao[]>([]);
+  const [view, setView] = useState<ViewMode>(() => {
+    const v = localStorage.getItem('obrigacoes_view');
+    if (v === 'matriz' || v === 'fluxo' || v === 'configuracoes') return v as ViewMode;
+    return 'fluxo';
+  });
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
+  const [showCalendarWidget, setShowCalendarWidget] = useState(false);
+  const [busca, setBusca] = useState('');
+  const [filtroCliente, setFiltroCliente] = useState('');
+  const [filtroDepartamento, setFiltroDepartamento] = useState('');
+  const [filtroPrioridade, setFiltroPrioridade] = useState('');
+  const [filtroTag, setFiltroTag] = useState('');
+  const [filtroStatusPainel, setFiltroStatusPainel] = useState('');
+  const [filtroForaMeta, setFiltroForaMeta] = useState(false);
+  const [filtroComprovante, setFiltroComprovante] = useState(false);
+  const [showModal, setShowModal] = useState(false);
+  const [showModeloModal, setShowModeloModal] = useState(false);
+  const [editando, setEditando] = useState<Obrigacao | null>(null);
+  const [dataInicialModal, setDataInicialModal] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState<Obrigacao | null>(null);
+  const [confirmBatchDeleteOpen, setConfirmBatchDeleteOpen] = useState(false);
+  const [modeloInicial, setModeloInicial] = useState<ModeloObrigacaoType | null>(null);
+  const [portalObrigacao, setPortalObrigacao] = useState<Obrigacao | null>(null);
+  const [clienteConfigurar, setClienteConfigurar] = useState<Cliente | null>(null);
+  const [vincularInitialKey, setVincularInitialKey] = useState('');
+  const [conclusaoModalOpen, setConclusaoModalOpen] = useState(false);
+  const [obrigacaoEmConclusao, setObrigacaoEmConclusao] = useState<Obrigacao | null>(null);
+  const [selecionadas, setSelecionadas] = useState<string[]>([]);
+  const [batchModalOpen, setBatchModalOpen] = useState(false);
+  const [selectedObrigacaoForDetail, setSelectedObrigacaoForDetail] = useState<Obrigacao | null>(null);
+  const [filtroRapido, setFiltroRapido] = useState<string | null>(null);
+  const [competenciaPainel, setCompetenciaPainel] = useState<string>(() => new Date().toISOString().slice(0, 7));
+
+  const handleFinalizarObrigacao = async (data: {
+    linkDocumento?: string;
+    semMovimento: boolean;
+    justificativaSemMovimento?: string;
+    tipoDocumento?: string;
+    valorTotal?: number;
+    infoAdicionalPortal?: string;
+    exibirPortalCliente?: boolean;
+    competencia?: string;
+  }, obrigacaoOverride?: Obrigacao) => {
+    const obrigacaoParaFinalizar = obrigacaoOverride || obrigacaoEmConclusao;
+    if (!obrigacaoParaFinalizar) return;
+    const user = currentUser;
+    if (!user) return;
+
+    const agora = new Date().toISOString();
+    const idProtocolo = `PROT-${Date.now()}-${obrigacaoParaFinalizar.id.substring(0, 4).toUpperCase()}`;
+
+    const responsavel = funcionarios.find(f => f.id === obrigacaoParaFinalizar.responsavelId);
+    const responsavelNome = responsavel ? responsavel.nome : 'Equipe Calc';
+    const { valorTotal, ...restData } = data;
+
+    const payload = removeUndefinedFields({
+      status: 'concluido' as ObrigacaoStatus,
+      updatedAt: serverTimestamp(),
+      concluidoEm: agora,
+      concluidoPor: user.displayName || user.email || '',
+      idProtocolo,
+      responsavelNome,
+      valorApurado: valorTotal,
+      ...(restData as any)
+    }) as Partial<Obrigacao>;
+
+    try {
+      await updateDoc(doc(db, 'obrigacoes', obrigacaoParaFinalizar.id), payload);
+
+      toast.success(`Protocolo ${idProtocolo} gerado com sucesso!`);
+
+      setConclusaoModalOpen(false);
+      setObrigacaoEmConclusao(null);
+    } catch (err: any) {
+      console.error('Erro ao finalizar obrigação:', err, payload);
+      toast.error('Ocorreu um erro ao finalizar a obrigação.');
+      throw err;
+    }
+  };
+
+  const handleBaixaJustificadaEmLote = async (justificativa: string) => {
+    const user = currentUser;
+    if (!user || selecionadas.length === 0) return;
+
+    setLoading(true);
+    const batch = writeBatch(db);
+    const agora = new Date().toISOString();
+    const protBase = `PROT-LOTE-${Date.now()}`;
+
+    for (const id of selecionadas) {
+      const obrigacao = obrigacoes.find(t => t.id === id);
+      if (!obrigacao) continue;
+
+      const idProtocolo = `${protBase}-${id.substring(0, 4).toUpperCase()}`;
+
+      const responsavel = funcionarios.find(f => f.id === obrigacao.responsavelId);
+      const responsavelNome = responsavel ? responsavel.nome : 'Equipe Calc';
+
+      const payload: Partial<Obrigacao> = {
+        status: 'concluido' as ObrigacaoStatus,
+        semMovimento: true,
+        justificativaSemMovimento: justificativa,
+        concluidoEm: agora,
+        concluidoPor: user.displayName || user.email || '',
+        idProtocolo,
+        responsavelNome,
+        updatedAt: serverTimestamp()
+      };
+
+      batch.update(doc(db, 'obrigacoes', id), payload);
+    }
+
+    try {
+      await batch.commit();
+      sendNotification(user.uid, 'Baixa em Lote', `${selecionadas.length} Obrigações concluídas com justificativa.`, 'success');
+      setSelecionadas([]);
+      setBatchModalOpen(false);
+    } catch (err) {
+      console.error(err);
+      sendNotification(user.uid, 'Erro', 'Falha ao processar baixa em lote.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const matrizBloqueada = isModuloBloqueado('matrizPendencias');
+
+  // ── Dados em tempo real ──
+  useEffect(() => {
+    if (!currentUser) return;
+
+    setLoading(true);
+    const safetyTimer = setTimeout(() => setLoading(false), 5000);
+
+    const effectiveId = userData?.officeId || currentUser.uid;
+    const q = query(collection(db, 'obrigacoes'), where('userId', '==', effectiveId));
+    const unsub = onSnapshot(q, snap => {
+      clearTimeout(safetyTimer);
+      setObrigacoes(
+        snap.docs
+          .map(d => ({ id: d.id, ...d.data() } as Obrigacao))
+      );
+      setLoading(false);
+    }, (err) => {
+      console.error("Erro no listener de obrigações (ObrigacoesPage):", err);
+      clearTimeout(safetyTimer);
+      setLoading(false);
+    });
+
+    return () => {
+      clearTimeout(safetyTimer);
+      unsub();
+    };
+  }, [currentUser?.uid, userData?.officeId]);
+
+  // O painel de detalhes mantém uma cópia da obrigação selecionada. Mantê-la
+  // sincronizada evita que campos alterados na lista fiquem visualmente antigos.
+  useEffect(() => {
+    setSelectedObrigacaoForDetail((atual) => {
+      if (!atual) return atual;
+      return obrigacoes.find((obrigacao) => obrigacao.id === atual.id) || atual;
+    });
+  }, [obrigacoes]);
+
+  useEffect(() => {
+    // Lógica Mobile-First: Força fluxo se a tela for pequena
+    const handleResize = () => {
+      if (window.innerWidth < 768 && view === 'matriz') {
+        setView('fluxo');
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    handleResize();
+
+    return () => window.removeEventListener('resize', handleResize);
+  }, [view]);
+
+  useEffect(() => {
+    if (!currentUser || !userData) return;
+
+    // Usar officeId se disponível para membros da equipe (manager/staff)
+    const effectiveId = userData.officeId || currentUser.uid;
+
+    const loaders = [
+      getDocs(query(collection(db, 'clientes'), where('userId', '==', effectiveId), limit(300))).then(s => setClientes(s.docs.map(d => ({ id: d.id, ...d.data() } as Cliente)))),
+      getDocs(query(collection(db, 'funcionarios'), where('userId', '==', effectiveId), limit(200))).then(s => setFuncionarios(s.docs.map(d => ({ id: d.id, ...d.data() } as Funcionario)))),
+    ];
+    Promise.all(loaders).catch(() => { });
+
+    const unsubTags = onSnapshot(query(collection(db, 'tags_obrigacoes'), where('userId', '==', effectiveId)), snap => {
+      setTags(snap.docs.map(d => ({ id: d.id, ...d.data() } as TagObrigacao)));
+    });
+    const unsubMod = onSnapshot(query(collection(db, 'modelos_obrigacoes'), where('userId', '==', effectiveId)), snap => {
+      const docs = snap.docs.map(d => ({ id: d.id, ...d.data() } as ModeloObrigacaoType));
+      setModelos(docs.sort((a, b) => (a.titulo || '').localeCompare(b.titulo || '')));
+
+      // Seed automático usando versão para migrar contas antigas para a biblioteca nova.
+      const seedVersionAtual = localStorage.getItem(`modelos_seeded_version_${effectiveId}`);
+      if (!localStorage.getItem(`modelos_seeded_${effectiveId}`)) {
+        seedObrigacoesPadrao(effectiveId).catch(console.error);
+      } else if (seedVersionAtual !== OBRIGACOES_SEED_VERSION) {
+        seedObrigacoesPadrao(effectiveId, true).catch(console.error);
+      }
+    });
+    const unsubVinculos = onSnapshot(query(collection(db, 'vinculos_obrigacoes'), where('userId', '==', effectiveId)), snap => {
+      setVinculos(snap.docs.map(d => ({ id: d.id, ...d.data() } as VinculoObrigacao)));
+    });
+    return () => { unsubTags(); unsubMod(); unsubVinculos(); };
+  }, [currentUser?.uid, userData?.officeId]);
+
+  useEffect(() => {
+    if (!currentUser || !userData) return;
+    const effectiveId = userData.officeId || currentUser.uid;
+    const cleanupKey = `obrigacoes_recurrence_cleanup_v1_${effectiveId}`;
+
+    if (localStorage.getItem(cleanupKey)) return;
+
+    cleanupRecurringDuplicateObrigacoes(effectiveId)
+      .then(removidas => {
+        if (removidas > 0) {
+          toast.success(`${removidas} obrigações duplicadas de recorrência foram limpas.`);
+        }
+        localStorage.setItem(cleanupKey, '1');
+      })
+      .catch(err => {
+        console.error('Erro ao limpar duplicadas de recorrência:', err);
+      });
+  }, [currentUser?.uid, userData?.officeId]);
+
+  useEffect(() => {
+    if (initialAction === 'new') {
+      setView('configuracoes');
+      localStorage.setItem('obrigacoes_view', 'configuracoes');
+      handleNova();
+    }
+  }, [initialAction]);
+
+  useEffect(() => {
+    if (initialFilter === 'pending' || initialFilter === 'vencidas') {
+      setView('fluxo');
+      setFiltroRapido(initialFilter === 'vencidas' ? 'vencidas' : initialFilter === 'pending' ? 'pendentes' : null);
+
+      if (initialFilter === 'vencidas' || initialFilter === 'pending') {
+        setDataFiltroInicio(null);
+        setDataFiltroFim(null);
+        setCompetenciaPainel('');
+      }
+    }
+  }, [initialFilter]);
+
+  const switchView = (v: ViewMode) => {
+    setVincularInitialKey('');
+    setView(v);
+    localStorage.setItem('obrigacoes_view', v);
+  };
+
+  const abrirPainelNaCompetencia = useCallback((competencia: string) => {
+    setCompetenciaPainel(competencia);
+    setFiltroRapido(null);
+    setDataFiltroInicio(null);
+    setDataFiltroFim(null);
+    setBusca('');
+    setView('fluxo');
+    localStorage.setItem('obrigacoes_view', 'fluxo');
+  }, []);
+
+  const mesPfx = useMemo(() => new Date().toISOString().slice(0, 7), []);
+  const hj = hoje();
+
+  // ── Filtragem e Dashboard Dinâmico ───────────────────────────
+  const obrigacoesBaseDashboard = useMemo(() => {
+    return obrigacoes.filter(t => {
+      // 1. Filtro Hierárquico (RBAC)
+      const isStaff = userData?.role === 'staff';
+      let matchRole = true;
+      if (isStaff) {
+        // Staff vê o que é dele OU o que está sem responsável (filtro de balcão)
+        matchRole = t.responsavelId === currentUser?.uid || !t.responsavelId;
+      }
+
+      const nomeC = clientes.find(c => c.id === t.clienteId)?.nome_empresa ?? '';
+      const matchBusca = !busca ||
+        (t.titulo || '').toLowerCase().includes(busca.toLowerCase()) ||
+        (t.apelido || '').toLowerCase().includes(busca.toLowerCase()) ||
+        nomeC.toLowerCase().includes(busca.toLowerCase());
+      const matchCliente = !filtroCliente || t.clienteId === filtroCliente;
+      const matchDepartamento = !filtroDepartamento || (t.departamentoPrincipal || '').toLowerCase().trim() === filtroDepartamento.toLowerCase().trim();
+      const matchPrio = !filtroPrioridade || t.prioridade === filtroPrioridade;
+      const matchTag = !filtroTag || (t.tagIds || []).includes(filtroTag);
+      const matchStatus = !filtroStatusPainel
+        || (filtroStatusPainel === 'pendentes' ? t.status !== 'concluido' : t.status === filtroStatusPainel);
+      const matchForaMeta = !filtroForaMeta || isForaMeta(t);
+      const matchComprovante = !filtroComprovante || obrigacaoTemAnexo(t);
+      const vencimentoMes = (t.dataVencimento || '').slice(0, 7);
+      const matchCompetencia = !competenciaPainel || vencimentoMes === competenciaPainel;
+
+      return matchRole && matchBusca && matchCliente && matchDepartamento && matchPrio && matchTag && matchStatus && matchForaMeta && matchComprovante && matchCompetencia;
+    });
+  }, [obrigacoes, userData, currentUser, clientes, busca, filtroCliente, filtroDepartamento, filtroPrioridade, filtroTag, filtroStatusPainel, filtroForaMeta, filtroComprovante, competenciaPainel]);
+
+  const obrigacoesFiltradas = useMemo(() => {
+    return obrigacoesBaseDashboard.filter(t => {
+      // 1. Filtros Rápidos (KPI Cards) - Agora operam de forma aditiva se houver filtro de data,
+      // mas mantêm sua lógica central.
+      if (filtroRapido) {
+        let matchRapido = true;
+        if (filtroRapido === 'hoje') matchRapido = (t.dataVencimento === hj && t.status !== 'concluido');
+        else if (filtroRapido === 'vencidas') matchRapido = isForaVenc(t);
+        else if (filtroRapido === 'pendentes') matchRapido = t.status !== 'concluido';
+        else if (filtroRapido === 'aguardando') matchRapido = t.status === 'aguardando_cliente';
+        else if (filtroRapido === 'concluidas') {
+          // Se houver filtro de data, respeita o período selecionado, senão usa o mês atual
+          if (dataFiltroInicio) {
+            matchRapido = t.status === 'concluido';
+          } else {
+            matchRapido = (t.status === 'concluido' && (t.concluidoEm || '').startsWith(mesPfx));
+          }
+        }
+        else if (filtroRapido === 'fora_meta') matchRapido = isForaMeta(t);
+
+        if (!matchRapido) return false;
+      }
+
+      // 2. Filtro de Data (Agenda Lateral)
+      if (dataFiltroInicio) {
+        const dVenc = t.dataVencimento || '';
+        const dConc = (t.concluidoEm || '').split('T')[0];
+
+        const isMatch = (d: string) => {
+          if (!d) return false;
+          if (dataFiltroFim) return d >= dataFiltroInicio && d <= dataFiltroFim;
+          return d.startsWith(dataFiltroInicio);
+        };
+
+        // Se estiver filtrando especificamente por concluídas, a data de referência deve ser a data de conclusão
+        if (filtroRapido === 'concluidas') {
+          return isMatch(dConc);
+        }
+
+        // Caso contrário, verifica vencimento ou meta
+        return isMatch(dVenc);
+      }
+
+      return true;
+    });
+  }, [obrigacoesBaseDashboard, filtroRapido, dataFiltroInicio, dataFiltroFim, hj, mesPfx]);
+
+  const matchesAgendaPeriodo = useCallback((t: Obrigacao, usarConclusao = false) => {
+    if (!dataFiltroInicio) return true;
+
+    const dVenc = t.dataVencimento || '';
+    const dConc = (t.concluidoEm || '').split('T')[0];
+
+    const isMatch = (d: string) => {
+      if (!d) return false;
+      if (dataFiltroFim) return d >= dataFiltroInicio && d <= dataFiltroFim;
+      return d.startsWith(dataFiltroInicio);
+    };
+
+    if (usarConclusao) return isMatch(dConc);
+    return isMatch(dVenc);
+  }, [dataFiltroInicio, dataFiltroFim]);
+
+  const handleNova = () => {
+    setEditando(null);
+    setDataInicialModal('');
+    setModeloInicial(null);
+    setShowModal(false);
+    setShowModeloModal(true);
+  };
+
+  const handleEditar = (t: Obrigacao) => { setEditando(t); setDataInicialModal(''); setModeloInicial(null); setShowModal(true); };
+  const handleDeletar = async () => {
+    if (!confirmDelete) return;
+
+    const isLocked = userData?.role === 'staff' && (confirmDelete.modeloId || modelos.some(m => m.titulo === confirmDelete.titulo));
+    if (isLocked) {
+      setConfirmDelete(null);
+      return;
+    }
+
+    await deleteDoc(doc(db, 'obrigacoes', confirmDelete.id));
+    setConfirmDelete(null);
+  };
+
+  const handleDeletarSelecionadas = async () => {
+    if (selecionadas.length === 0) return;
+
+    const selecionadasDocs = selecionadas
+      .map(id => obrigacoes.find(t => t.id === id))
+      .filter((t): t is Obrigacao => !!t);
+
+    const deletaveis = selecionadasDocs.filter(t => {
+      const isLocked = userData?.role === 'staff' && (t.modeloId || modelos.some(m => m.titulo === t.titulo));
+      return !isLocked;
+    });
+
+    if (deletaveis.length === 0) {
+      toast.error('Nenhuma das obrigações selecionadas pode ser excluída.');
+      setConfirmBatchDeleteOpen(false);
+      return;
+    }
+
+    const batch = writeBatch(db);
+    deletaveis.forEach(t => batch.delete(doc(db, 'obrigacoes', t.id)));
+    await batch.commit();
+
+    if (deletaveis.length < selecionadasDocs.length) {
+      toast.success(`${deletaveis.length} obrigações excluídas. Algumas bloqueadas foram mantidas.`);
+    } else {
+      toast.success(`${deletaveis.length} obrigações excluídas com sucesso.`);
+    }
+
+    setSelecionadas([]);
+    setConfirmBatchDeleteOpen(false);
+  };
+
+  const handleStatusChange = async (id: string, status: ObrigacaoStatus) => {
+    const user = currentUser;
+    if (!user) return;
+
+    const obrigacaoOriginal = obrigacoes.find(t => t.id === id);
+    if (!obrigacaoOriginal) return;
+
+    if (status === 'concluido') {
+      setObrigacaoEmConclusao(obrigacaoOriginal);
+      setConclusaoModalOpen(true);
+      return;
+    }
+
+    const payload: any = { status, updatedAt: serverTimestamp() };
+    await updateDoc(doc(db, 'obrigacoes', id), payload);
+
+    sendNotification(
+      user.uid,
+      'Status Atualizado',
+      `A obrigação "${obrigacaoOriginal.titulo}" foi marcada como ${status.replace('_', ' ')}.`,
+      'info'
+    );
+  };
+
+  const handleUpdateObrigacao = async (id: string, partial: Partial<Obrigacao>) => {
+    try {
+      await updateDoc(doc(db, 'obrigacoes', id), { ...partial, updatedAt: serverTimestamp() });
+      setSelectedObrigacaoForDetail((atual) => (
+        atual?.id === id ? { ...atual, ...partial } : atual
+      ));
+      toast.success('Informação atualizada!');
+    } catch (err) {
+      console.error(err);
+      toast.error('Erro ao atualizar obrigação.');
+    }
+  };
+
+  const nomeCliente = useCallback((id?: string) => clientes.find(c => c.id === id)?.nome_empresa ?? '', [clientes]);
+
+  const obrigacoesResumoAgenda = useMemo(
+    () => obrigacoesBaseDashboard.filter(t => matchesAgendaPeriodo(t, false)),
+    [obrigacoesBaseDashboard, matchesAgendaPeriodo]
+  );
+  const obrigacoesResumoConcluidas = useMemo(
+    () => obrigacoesBaseDashboard.filter(t => matchesAgendaPeriodo(t, true)),
+    [obrigacoesBaseDashboard, matchesAgendaPeriodo]
+  );
+
+  // Cards de resumo dinâmicos, acompanhando o período selecionado na agenda
+  const qtdHoje = useMemo(() => obrigacoesResumoAgenda.filter(t => t.dataVencimento === hj && t.status !== 'concluido').length, [obrigacoesResumoAgenda, hj]);
+  const qtdAtrasadas = useMemo(() => obrigacoesResumoAgenda.filter(t => isForaVenc(t)).length, [obrigacoesResumoAgenda]);
+  const qtdPendentes = useMemo(() => obrigacoesResumoAgenda.filter(t => t.status !== 'concluido').length, [obrigacoesResumoAgenda]);
+  const qtdConcluidas = useMemo(() => {
+    return obrigacoesResumoConcluidas.filter(t => {
+      if (dataFiltroInicio) return t.status === 'concluido';
+      return t.status === 'concluido' && (t.concluidoEm || '').startsWith(mesPfx);
+    }).length;
+  }, [obrigacoesResumoConcluidas, dataFiltroInicio, mesPfx]);
+
+  const handleExportarPDF = () => {
+    gerarRelatorioObrigacoesPDF(obrigacoesFiltradas, clientes);
+  };
+
+  const handleExportarPendenciasPDF = () => {
+    const pendencias = obrigacoesFiltradas.filter(t => t.status !== 'concluido');
+    gerarRelatorioObrigacoesPDF(pendencias, clientes);
+  };
+
+  const isPainelOperacional = view === 'fluxo' || view === 'matriz';
+  const viewMeta: Record<ViewMode, { title: string; description: string }> = {
+    fluxo: {
+      title: 'Obrigações',
+      description: `A agenda lateral define o mês de vencimento. O painel mostra as obrigações geradas pelos vínculos em ${competenciaPainel || 'selecionado'}.`,
+    },
+    matriz: {
+      title: 'Matriz de Obrigações',
+      description: `Cruze clientes e obrigações com vencimento em ${competenciaPainel || 'selecionado'} para enxergar volume, atraso e distribuição da operação.`,
+    },
+    configuracoes: {
+      title: 'Configurações de Obrigações',
+      description: 'Organize modelos, vínculos e regras de geração em um só lugar.',
+    },
+  };
+
+
+  return (
+    <div className="max-w-full space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+
+      {/* Cabeçalho Unificado */}
+      <div className="py-1">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+          <div className="space-y-4">
+            <div>
+              <h2 className="text-2xl font-bold text-slate-900">{viewMeta[view].title}</h2>
+              <p className="mt-1 max-w-2xl text-sm font-medium text-slate-500">{viewMeta[view].description}</p>
+            </div>
+
+          </div>
+
+          <div className="flex w-full flex-col gap-3 lg:w-auto">
+            <div className="w-full overflow-x-auto">
+              <div className="flex min-w-max flex-col gap-2 sm:flex-row sm:items-center">
+                  {([
+                    { id: 'fluxo', label: 'Painel', Icon: List, locked: false },
+                    { id: 'matriz', label: 'Matriz', Icon: Layers, locked: matrizBloqueada },
+                    { id: 'configuracoes', label: 'Configurações', Icon: Settings, locked: false },
+                  ] as const).map(({ id, label, Icon, locked }) => (
+                    <button
+                      key={id}
+                      onClick={() => locked ? null : switchView(id)}
+                      title={locked ? 'Disponível no Plano Escritório' : undefined}
+                      className={`flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold transition-all sm:w-auto ${view === id
+                        ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/10 hover:bg-blue-700'
+                        : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                        } ${locked ? 'cursor-not-allowed opacity-50' : ''}`}
+                    >
+                      <Icon size={16} />
+                      {label}
+                      {locked && <Lock size={11} className="shrink-0" />}
+                    </button>
+                  ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {isPainelOperacional && (
+        <div className="flex justify-end">
+          <button
+            onClick={handleExportarPendenciasPDF}
+            className="flex w-full sm:w-auto items-center justify-center gap-2 px-4 py-2 bg-white border border-slate-200 text-slate-600 rounded-xl hover:border-blue-300 hover:text-blue-600 hover:bg-blue-50/40 transition-all text-xs font-bold shadow-sm active:scale-95"
+          >
+            <Download size={15} />
+            Exportar obrigações pendentes
+          </button>
+        </div>
+      )}
+
+      {/* Cards de resumo */}
+      {isPainelOperacional && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            { id: 'hoje', label: 'Vencem hoje', value: qtdHoje, color: 'text-orange-500', barCol: 'bg-orange-500' },
+            { id: 'vencidas', label: 'Vencidas', value: qtdAtrasadas, color: 'text-rose-500', barCol: 'bg-rose-500' },
+            { id: 'pendentes', label: 'Pendentes', value: qtdPendentes, color: 'text-amber-500', barCol: 'bg-amber-500' },
+            { id: 'concluidas', label: 'Concluídas', value: qtdConcluidas, color: 'text-blue-500', barCol: 'bg-blue-500' },
+          ].map(({ id, label, value, color, barCol }) => {
+            const active = filtroRapido === id;
+            return (
+              <motion.div
+                key={id}
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={() => setFiltroRapido(active ? null : id)}
+                className={`bg-white border rounded-lg p-4 transition-all cursor-pointer select-none relative group overflow-hidden ${active
+                  ? 'border-blue-500 ring-4 ring-blue-50 shadow-sm'
+                  : 'border-slate-200 hover:border-slate-300'
+                  }`}
+              >
+                {/* Indicador de cor lateral sutil */}
+                <div className={`absolute top-0 left-0 bottom-0 w-1 ${barCol} opacity-50`} />
+
+                <div className="flex flex-col relative z-10">
+                  <span className="text-[11px] font-semibold text-slate-500 leading-none mb-2">{label}</span>
+                  <div className="flex items-baseline gap-1.5">
+                    <h4 className={`text-2xl font-bold ${color}`}>{value}</h4>
+                    <span className="text-[10px] text-slate-400 font-bold ">Itens</span>
+                  </div>
+                </div>
+                {active && <div className="absolute top-2 right-2 px-1.5 py-0.5 bg-blue-500 rounded text-[8px] font-bold text-white ">Ativo</div>}
+              </motion.div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Content Layout with Sidebar */}
+      <div className="flex flex-col lg:flex-row gap-6">
+        {/* Sidebar Lateral (Desktop) */}
+        {isPainelOperacional && (
+          <div className="hidden lg:flex w-80 flex-col gap-6 shrink-0">
+            {/* Bloco Agenda / Mini Calendário */}
+            <div className="bg-white border border-slate-200 rounded-lg p-5 shadow-sm">
+              <div className="flex items-center justify-between mb-4 px-1">
+                <div className="flex items-center gap-2">
+                  <h4 className="text-xs font-bold text-slate-800 ">Agenda</h4>
+                  <span className="text-[10px] font-medium text-slate-400">Por vencimento</span>
+                </div>
+              </div>
+
+              <div className="bg-slate-50 rounded-lg p-2 border border-slate-100">
+                <MiniCalendarioFiltro
+                  valorInicio={dataFiltroInicio}
+                  valorFim={dataFiltroFim}
+                  onChange={(ini, fim) => {
+                    setDataFiltroInicio(ini);
+                    setDataFiltroFim(fim);
+                  }}
+                  obrigacoes={obrigacoesBaseDashboard}
+                  mesReferencia={competenciaPainel}
+                  onMesChange={setCompetenciaPainel}
+                />
+              </div>
+
+              {(dataFiltroInicio || dataFiltroFim) && (
+                <button
+                  onClick={() => {
+                    setDataFiltroInicio(null);
+                    setDataFiltroFim(null);
+                  }}
+                  className="w-full mt-4 py-2.5 bg-white border border-slate-200 text-slate-500 rounded-lg text-xs font-bold hover:border-blue-400 hover:text-blue-600 transition-all flex items-center justify-center gap-2"
+                >
+                  <X size={12} /> Limpar Filtro
+                </button>
+              )}
+            </div>
+
+            {/* Filtros Persistentes */}
+            {tags.length > 0 && (
+              <div className="bg-white border border-slate-200 rounded-lg p-5 shadow-sm space-y-6">
+                <div className="space-y-2">
+                  <label className="flex items-center gap-2 text-[10px] font-bold text-slate-400 ml-1">
+                    Etiquetas
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {tags.map(tag => (
+                      <button key={tag.id} onClick={() => setFiltroTag(filtroTag === tag.id ? '' : tag.id)}
+                        className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition-all ${filtroTag === tag.id ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-slate-50 text-slate-500 border-slate-200 hover:border-slate-300'}`}>
+                        {tag.nome}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Área Principal */}
+        <div className="flex-1 min-w-0 space-y-6">
+          <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+            {isPainelOperacional && (
+              <div className="hidden md:flex flex-1 gap-3 items-center">
+                <div className="relative flex-1 group">
+                  <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
+                  <input type="text" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Pesquisar por obrigação, cliente ou descrição..."
+                    className="w-full pl-12 pr-4 py-2.5 border border-slate-200 rounded-lg text-sm text-slate-700 font-medium outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50 transition-all bg-white" />
+                </div>
+                <button
+                  onClick={() => setShowMobileFilters(true)}
+                  className="hidden lg:flex items-center gap-2 px-4 py-2.5 border border-slate-200 rounded-lg bg-white text-sm font-bold text-slate-600 hover:border-blue-300 hover:text-blue-600 hover:bg-blue-50/40 transition-all"
+                >
+                  <Filter size={15} />
+                  Filtro avançado
+                  {(filtroCliente || filtroDepartamento || filtroPrioridade || filtroTag || filtroStatusPainel || filtroComprovante || filtroForaMeta) && (
+                    <span className="size-2 rounded-full bg-blue-500" />
+                  )}
+                </button>
+              </div>
+            )}
+
+            {/* Seletores de Visão - Desktop (Removido daqui e movido para o Header principal) */}
+
+            {/* Mobile Navigation / Actions */}
+            <div className="flex md:hidden items-center gap-2">
+              <div className="relative flex-1">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input type="text" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar..." className="w-full pl-9 pr-3 py-2.5 border border-slate-200 rounded-lg text-xs bg-white outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50" />
+              </div>
+              <button onClick={() => setShowMobileFilters(true)} className="p-2.5 bg-white border border-slate-200 rounded-lg text-slate-600 shadow-sm active:scale-95 transition-all">
+                <Filter size={18} />
+              </button>
+              <button onClick={() => setShowCalendarWidget(!showCalendarWidget)} className={`p-2.5 rounded-lg border transition-all active:scale-95 ${dataFiltroInicio ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-200 text-slate-600'}`}>
+                <Calendar size={18} />
+              </button>
+            </div>
+          </div>
+
+          {/* Gaveta de Filtros Mobile */}
+          <AnimatePresence>
+            {showMobileFilters && (
+              <div className="fixed inset-0 z-[300]">
+                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowMobileFilters(false)}
+                  className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" />
+                <motion.div initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+                  className="absolute bottom-0 left-0 right-0 lg:left-1/2 lg:right-auto lg:bottom-auto lg:top-1/2 lg:-translate-x-1/2 lg:-translate-y-1/2 lg:w-full lg:max-w-2xl bg-white rounded-t-xl lg:rounded-xl p-6 space-y-6 shadow-2xl">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-base font-bold text-slate-900">Filtro avançado</h3>
+                    <button onClick={() => setShowMobileFilters(false)} className="p-2 rounded-lg bg-slate-100 text-slate-500"><X size={20} /></button>
+                  </div>
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 mb-2 ml-1">Cliente</label>
+                      <select value={filtroCliente} onChange={e => setFiltroCliente(e.target.value)}
+                        className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 outline-none focus:border-blue-500 bg-white">
+                        <option value="">Todos os clientes</option>
+                        {clientes.map(c => <option key={c.id} value={c.id}>{c.nome_empresa}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 mb-2 ml-1">Departamento</label>
+                      <select value={filtroDepartamento} onChange={e => setFiltroDepartamento(e.target.value)}
+                        className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 outline-none focus:border-blue-500 bg-white">
+                        <option value="">Todos os departamentos</option>
+                        {departamentos.map(d => <option key={d.id} value={d.nome}>{d.nome}</option>)}
+                      </select>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-400 mb-2 ml-1">Status</label>
+                        <select value={filtroStatusPainel} onChange={e => setFiltroStatusPainel(e.target.value)}
+                          className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 outline-none focus:border-blue-500 bg-white">
+                          <option value="">Todos</option>
+                          <option value="pendentes">Pendentes</option>
+                          <option value="concluido">Concluídos</option>
+                          <option value="em_andamento">Em andamento</option>
+                          <option value="aguardando_cliente">Aguardando cliente</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-400 mb-2 ml-1">Prioridade</label>
+                        <select value={filtroPrioridade} onChange={e => setFiltroPrioridade(e.target.value)}
+                          className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 outline-none focus:border-blue-500 bg-white">
+                          <option value="">Todas</option>
+                          {PRIORIDADES.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-400 mb-2 ml-1">Etiqueta</label>
+                        <select value={filtroTag} onChange={e => setFiltroTag(e.target.value)}
+                          className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 outline-none focus:border-blue-500 bg-white">
+                          <option value="">Todas</option>
+                          {tags.map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                        </select>
+                      </div>
+                    </div>
+                    <label className="flex items-center gap-3 p-3 bg-emerald-50/50 rounded-lg border border-emerald-100 cursor-pointer">
+                      <input type="checkbox" checked={filtroComprovante} onChange={e => setFiltroComprovante(e.target.checked)} className="w-4 h-4 accent-emerald-600" />
+                      <div className="flex-1">
+                        <p className="text-[11px] font-bold text-emerald-800 leading-tight">Mostrar apenas com anexo</p>
+                        <p className="text-[10px] text-emerald-700/70">Inclui comprovante, guia, documento ou arquivo vinculado.</p>
+                      </div>
+                    </label>
+                    <label className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg border border-slate-100 cursor-pointer">
+                      <input type="checkbox" checked={filtroForaMeta} onChange={e => setFiltroForaMeta(e.target.checked)} className="w-4 h-4 accent-slate-700" />
+                      <div className="flex-1">
+                        <p className="text-[11px] font-bold text-slate-700 leading-tight">Mostrar apenas fora da meta</p>
+                      </div>
+                    </label>
+
+                    <button onClick={() => setShowMobileFilters(false)} className="w-full py-3 bg-blue-600 text-white rounded-lg font-bold shadow-sm shadow-blue-500/20 transition-all active:scale-95">Ver resultados</button>
+                    <button onClick={() => { setFiltroCliente(''); setFiltroDepartamento(''); setFiltroPrioridade(''); setFiltroTag(''); setFiltroStatusPainel(''); setFiltroForaMeta(false); setFiltroComprovante(false); setDataFiltroInicio(null); setDataFiltroFim(null); setShowMobileFilters(false); }}
+                      className="w-full py-2 text-xs font-bold text-slate-400 hover:text-rose-500 transition-colors">Limpar todos os filtros</button>
+                  </div>
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>
+
+          {/* Barra de Ações em Massa */}
+          <AnimatePresence>
+            {selecionadas.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: 50 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 50 }}
+                className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] bg-slate-900 text-white px-8 py-4 rounded-xl shadow-2xl border border-slate-700 flex items-center gap-8 min-w-[400px]"
+              >
+                <div className="flex items-center gap-3 pr-8 border-r border-slate-700">
+                  <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center font-bold text-sm">
+                    {selecionadas.length}
+                  </div>
+                  <span className="text-sm font-bold ">Obrigações selecionadas</span>
+                </div>
+
+                <div className="flex items-center gap-4">
+                  <button
+                    onClick={() => setConfirmBatchDeleteOpen(true)}
+                    className="flex items-center gap-2 px-4 py-2 bg-rose-500/15 hover:bg-rose-500/25 rounded-lg text-xs font-bold text-rose-100 transition-all"
+                  >
+                    <Trash2 size={14} className="text-rose-300" />
+                    Excluir Selecionadas
+                  </button>
+
+                  <button
+                    onClick={() => setBatchModalOpen(true)}
+                    className="flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 rounded-lg text-xs font-bold transition-all"
+                  >
+                    <CheckCircle size={14} className="text-emerald-400" />
+                    Baixa Justificada (Sem Movimento)
+                  </button>
+
+                  <button
+                    onClick={() => setSelecionadas([])}
+                    className="text-xs font-bold text-slate-400 hover:text-white transition-colors"
+                  >
+                    Desmarcar Tudo
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Conteúdo principal */}
+          <AnimatePresence mode="wait">
+            <motion.div key={view} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.2 }}>
+              {loading ? (
+                <div className="flex justify-center items-center py-24">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+                </div>
+              ) : view === 'fluxo' ? (
+                <FluxoView
+                  obrigacoes={obrigacoesFiltradas}
+                  tags={tags}
+                  onEditar={handleEditar}
+                  onDeletar={setConfirmDelete}
+                  onStatusChange={handleStatusChange}
+                  nomeCliente={nomeCliente}
+                  clientes={clientes}
+                  onEnviarPortal={setPortalObrigacao}
+                  onSelectObrigacao={setSelectedObrigacaoForDetail}
+                  userData={userData}
+                  modelos={modelos}
+                  funcionarios={funcionarios}
+                  selecionadas={selecionadas}
+                  onToggleSelecao={(id) => setSelecionadas(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])}
+                  onToggleTodos={() => {
+                    if (selecionadas.length === obrigacoesFiltradas.length) setSelecionadas([]);
+                    else setSelecionadas(obrigacoesFiltradas.map(t => t.id));
+                  }}
+                />
+              ) : view === 'matriz' ? (
+                <MatrizView
+                  obrigacoes={obrigacoesFiltradas}
+                  clientes={clientes}
+                  onSelectObrigacao={setSelectedObrigacaoForDetail}
+                  onAtivarCliente={setClienteConfigurar}
+                  userData={userData}
+                  modelos={modelos}
+                  funcionarios={funcionarios}
+                  filtroRapido={filtroRapido}
+                  competenciaAtiva={competenciaPainel}
+                />
+              ) : (
+                <ConfiguracoesView
+                  tags={tags} modelos={modelos} clientes={clientes} obrigacoes={obrigacoes} funcionarios={funcionarios} vinculos={vinculos}
+                  onUsarModelo={(m) => { setVincularInitialKey(`modelo:${m.id}`); setView('configuracoes'); }}
+                  onVincularEmMassa={(key) => { setVincularInitialKey(key); setView('configuracoes'); }}
+                  onAbrirPainelNaCompetencia={abrirPainelNaCompetencia}
+                  userData={userData}
+                  vincularInitialKey={vincularInitialKey}
+                  onNovaModelo={() => handleNova()}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
+
+        </div> {/* Fim da Área Principal */}
+      </div> {/* Fim do Layout com Sidebar */}
+
+      {/* Modais Globais de Obrigações */}
+      <AnimatePresence>
+        {showModeloModal && (
+          <ModeloFormModal
+            modelo={null}
+            userData={userData}
+            onClose={() => setShowModeloModal(false)}
+          />
+        )}
+        {showModal && (
+          <ObrigacaoFormModal
+            obrigacao={editando}
+            dataInicial={dataInicialModal}
+            modeloInicial={modeloInicial}
+            clientes={clientes}
+            funcionarios={funcionarios}
+            tags={tags}
+            modelos={modelos}
+            userData={userData}
+            onClose={() => { setShowModal(false); setEditando(null); setModeloInicial(null); }}
+          />
+        )}
+        {clienteConfigurar && (
+          <ConfigObrigacoesEmpresaModal
+            cliente={clienteConfigurar}
+            modelos={modelos}
+            funcionarios={funcionarios}
+            userData={userData}
+            onClose={() => setClienteConfigurar(null)}
+          />
+        )}
+        {conclusaoModalOpen && obrigacaoEmConclusao && (
+          <ModalConclusaoObrigacao
+            obrigacao={obrigacaoEmConclusao}
+            onClose={() => { setConclusaoModalOpen(false); setObrigacaoEmConclusao(null); }}
+            onFinalizar={handleFinalizarObrigacao}
+          />
+        )}
+        {batchModalOpen && (
+          <ModalBaixaLote
+            count={selecionadas.length}
+            onClose={() => setBatchModalOpen(false)}
+            onConfirm={handleBaixaJustificadaEmLote}
+          />
+        )}
+        {confirmBatchDeleteOpen && (
+          <ModalExcluirLote
+            count={selecionadas.length}
+            onClose={() => setConfirmBatchDeleteOpen(false)}
+            onConfirm={handleDeletarSelecionadas}
+          />
+        )}
+
+        {selectedObrigacaoForDetail && (
+          <ModalObrigacaoDetalhes
+            obrigacao={selectedObrigacaoForDetail}
+            onClose={() => setSelectedObrigacaoForDetail(null)}
+            onEdit={() => {
+              setEditando(selectedObrigacaoForDetail);
+              setShowModal(true);
+              setSelectedObrigacaoForDetail(null);
+            }}
+            onUpdate={handleUpdateObrigacao}
+            onStatusChange={handleStatusChange}
+            onFinalizar={(data) => handleFinalizarObrigacao(data, selectedObrigacaoForDetail)}
+            clientes={clientes}
+            funcionarios={funcionarios}
+            tags={tags}
+            modelos={modelos}
+            userData={userData}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Confirmar exclusão */}
+      <AnimatePresence>
+        {confirmDelete && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[200] flex items-center justify-center p-4"
+            onClick={e => { if (e.target === e.currentTarget) setConfirmDelete(null); }}>
+            <motion.div initial={{ scale: 0.95, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, y: 20 }}
+              className="bg-white rounded-lg shadow-2xl w-full max-w-sm p-6 text-center space-y-4">
+              <div className="w-12 h-12 bg-rose-100 rounded-full flex items-center justify-center mx-auto">
+                <AlertTriangle size={22} className="text-rose-600" />
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-900">Excluir obrigação?</h3>
+                <p className="text-sm text-slate-500 mt-1"><strong>{confirmDelete.titulo}</strong> será removida permanentemente.</p>
+              </div>
+              <div className="flex gap-3">
+                <button onClick={() => setConfirmDelete(null)}
+                  className="flex-1 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors">Cancelar</button>
+                <button onClick={handleDeletar}
+                  className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold transition-colors">Excluir</button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Modal Enviar para Portal */}
+      {portalObrigacao && (() => {
+        const clienteSelecionado = clientes.find(c => c.id === portalObrigacao.clienteId) ?? null;
+        return (
+          <EnviarParaPortalModal
+            titulo={portalObrigacao.titulo}
+            valorApurado={0}
+            tipo="federal"
+            origemCalculadora="obrigacoes"
+            clienteSelecionado={clienteSelecionado}
+            diaVencimentoPadrao={portalObrigacao.dataVencimento ? Number(portalObrigacao.dataVencimento.split('-')[2]) : 20}
+            dataVencimentoInicial={portalObrigacao.dataVencimento}
+            obrigacaoId={portalObrigacao.id}
+            onClose={() => setPortalObrigacao(null)}
+          />
+        );
+      })()}
+    </div>
+  );
+}
+
+interface ObrigacaoViewProps {
+  obrigacoes: Obrigacao[]; tags: TagObrigacao[];
+  onEditar: (t: Obrigacao) => void; onDeletar: (t: Obrigacao) => void;
+  onStatusChange: (id: string, s: ObrigacaoStatus) => void;
+  nomeCliente: (id?: string) => string;
+  clientes?: Cliente[];
+  onEnviarPortal?: (t: Obrigacao) => void;
+  onSelectObrigacao: (t: Obrigacao) => void;
+  userData?: any;
+  modelos: ModeloObrigacaoType[];
+  funcionarios: Funcionario[];
+}
+
+type ObrigacaoSortKey = 'titulo' | 'status' | 'responsavel' | 'competencia' | 'vencimento' | 'meta' | 'prioridade';
+
+function FluxoView({
+  obrigacoes, tags, onEditar, onDeletar, onStatusChange, nomeCliente,
+  clientes, onEnviarPortal, onSelectObrigacao, userData, modelos, funcionarios, selecionadas, onToggleSelecao, onToggleTodos
+}: ObrigacaoViewProps & {
+  clientes: Cliente[];
+  selecionadas: string[];
+  onToggleSelecao: (id: string) => void;
+  onToggleTodos: () => void;
+}) {
+  // Removidos filtros locais pois agora são globais no Header
+  const [sortConfig, setSortConfig] = useState<{ key: ObrigacaoSortKey; direction: 'asc' | 'desc' }>({
+    key: 'vencimento',
+    direction: 'asc',
+  });
+
+  const toggleSort = (key: ObrigacaoSortKey) => {
+    setSortConfig(prev => ({
+      key,
+      direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc',
+    }));
+  };
+
+  const sortedObrigacoes = useMemo(() => {
+    const priorityOrder: Record<string, number> = { critico: 0, alta: 1, media: 2, baixa: 3 };
+    const statusOrder: Record<string, number> = { pendente: 0, em_andamento: 1, aguardando_cliente: 2, concluido: 3 };
+
+    const getValue = (t: Obrigacao) => {
+      switch (sortConfig.key) {
+        case 'titulo':
+          return `${t.titulo || ''} ${nomeCliente(t.clienteId)}`.toLowerCase();
+        case 'status':
+          return statusOrder[t.status || 'pendente'] ?? 99;
+        case 'responsavel':
+          return (funcionarios.find(f => f.id === t.responsavelId)?.nome || 'Equipe').toLowerCase();
+        case 'competencia':
+          return t.mesCompetencia || '';
+        case 'vencimento':
+          return t.dataVencimento || '';
+        case 'meta':
+          return t.dataMeta || '';
+        case 'prioridade':
+          return priorityOrder[t.prioridade || 'media'] ?? 99;
+        default:
+          return '';
+      }
+    };
+
+    return [...obrigacoes].sort((a, b) => {
+      const aValue = getValue(a);
+      const bValue = getValue(b);
+      const result = typeof aValue === 'number' && typeof bValue === 'number'
+        ? aValue - bValue
+        : String(aValue).localeCompare(String(bValue), 'pt-BR');
+      return sortConfig.direction === 'asc' ? result : -result;
+    });
+  }, [obrigacoes, sortConfig, nomeCliente, funcionarios]);
+
+  const SortHeader = ({ sortKey, children, className = 'px-6 py-4' }: { sortKey: ObrigacaoSortKey; children: React.ReactNode; className?: string }) => (
+    <th className={className}>
+      <button
+        type="button"
+        onClick={() => toggleSort(sortKey)}
+        className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-400 hover:text-blue-600 transition-colors"
+      >
+        {children}
+        {sortConfig.key === sortKey
+          ? (sortConfig.direction === 'asc' ? <ChevronUp size={12} /> : <ChevronDown size={12} />)
+          : <ChevronUp size={12} className="opacity-30" />}
+      </button>
+    </th>
+  );
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
+        <div className="lg:hidden">
+          {obrigacoes.length === 0 ? (
+            <div className="py-20 text-center">
+              <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-200"><ClipboardList size={24} /></div>
+              <p className="text-sm text-slate-400 font-bold italic">Nenhuma obrigação gerada para os filtros atuais.</p>
+              <p className="mt-1 text-[11px] font-medium text-slate-300">Ajuste a competência ou publique vínculos para gerar novos itens.</p>
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {sortedObrigacoes.map(t => {
+                const status = COLUNAS.find(s => s.id === t.status) || COLUNAS[0];
+                const prio = getPrioridade(t.prioridade);
+                const isVenc = isForaVenc(t);
+                const vHoje = isVenceHoje(t.dataVencimento);
+                return (
+                  <div key={t.id} onClick={() => onSelectObrigacao(t)} className={`p-4 space-y-4 active:bg-slate-50 ${selecionadas.includes(t.id) ? 'bg-blue-50/30' : ''}`}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <button onClick={(e) => { e.stopPropagation(); onToggleSelecao(t.id); }} className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${selecionadas.includes(t.id) ? 'bg-blue-600 border-blue-600' : 'border-slate-200 bg-white'}`}>
+                          {selecionadas.includes(t.id) && <Check size={12} className="text-white" />}
+                        </button>
+                        <div className="space-y-0.5">
+                          <p className={`text-sm font-bold text-slate-800 ${t.status === 'concluido' ? 'line-through text-slate-400' : ''}`}>{t.titulo}</p>
+                          <p className="text-[10px] font-medium text-slate-500">{nomeCliente(t.clienteId)}</p>
+                        </div>
+                      </div>
+                      <div className={`px-2 py-0.5 rounded text-[9px] font-bold border shrink-0 ${status.bg} ${status.cor} ${status.border}`}>
+                        {status.label}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="bg-slate-50/70 border border-slate-100 rounded-lg p-2.5">
+                        <p className="text-[9px] font-bold text-slate-400 uppercase tracking-tight mb-1">Competência</p>
+                        <div className="text-[11px] font-bold text-slate-700">{formatCompetenciaMesAno(t.mesCompetencia)}</div>
+                      </div>
+                      <div className="bg-slate-50/70 border border-slate-100 rounded-lg p-2.5">
+                        <p className="text-[9px] font-bold text-slate-400 uppercase tracking-tight mb-1">Vencimento</p>
+                        <div className={`flex items-center gap-1 text-[11px] font-bold ${isVenc ? 'text-rose-600' : vHoje ? 'text-orange-600' : 'text-slate-700'}`}>
+                          <Calendar size={10} />
+                          {formatDate(t.dataVencimento) || 's/ data'}
+                        </div>
+                      </div>
+                      <div className="bg-slate-50/70 border border-slate-100 rounded-lg p-2.5">
+                        <p className="text-[9px] font-bold text-slate-400 uppercase tracking-tight mb-1">meta interna</p>
+                        <div className="text-[11px] font-bold text-slate-700">{t.dataMeta ? formatDate(t.dataMeta) : 'n/a'}</div>
+                      </div>
+                      <div className="bg-slate-50/70 border border-slate-100 rounded-lg p-2.5">
+                        <p className="text-[9px] font-bold text-slate-400 uppercase tracking-tight mb-1">Prioridade</p>
+                        <div className={`flex items-center gap-1 text-[10px] font-bold ${prio.cor.replace('border-', 'text-')}`}>
+                          <div className={`w-1.5 h-1.5 rounded-full ${prio.cor.replace('text-', 'bg-').replace('border-', 'bg-')}`} />
+                          {prio.label}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <div className="flex gap-1.5">
+                        {t.idProtocolo && (
+                          <span className="text-[8px] font-bold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded border border-slate-200 ">
+                            id: {t.idProtocolo}
+                          </span>
+                        )}
+                        {t.foiReemitida && (
+                          <span className="text-[8px] font-bold bg-amber-50 text-amber-600 px-1.5 py-0.5 rounded border border-amber-100 italic">
+                            reemitida
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {t.status === 'concluido' && (
+                          <button onClick={(e) => { e.stopPropagation(); gerarProtocoloEntregaPDF(t, nomeCliente(t.clienteId)); }} className="p-2 bg-blue-50 text-blue-600 rounded-lg border border-blue-100">
+                            <ShieldCheck size={14} />
+                          </button>
+                        )}
+                        {((!t.modeloId && !modelos.some(m => m.titulo === t.titulo)) || userData?.role === 'admin') && (
+                          <button onClick={(e) => { e.stopPropagation(); onDeletar(t); }} className="p-2 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="hidden lg:block overflow-x-auto">
+          <table className="w-full text-left">
+            <thead className="bg-slate-50/50 border-b border-slate-100">
+              <tr>
+                <th className="px-6 py-4 w-10">
+                  <button onClick={onToggleTodos} className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${selecionadas.length > 0 && selecionadas.length === obrigacoes.length ? 'bg-blue-600 border-blue-600' : 'border-slate-300 bg-white'}`}>
+                    {selecionadas.length > 0 && <Check size={12} className={selecionadas.length === obrigacoes.length ? 'text-white' : 'text-blue-600'} />}
+                  </button>
+                </th>
+                <SortHeader sortKey="titulo" className="px-2 py-4">Obrigação / Cliente</SortHeader>
+                <SortHeader sortKey="status">Status</SortHeader>
+                <SortHeader sortKey="responsavel">Responsável</SortHeader>
+                <SortHeader sortKey="competencia">Competência</SortHeader>
+                <SortHeader sortKey="vencimento">Vencimento</SortHeader>
+                <SortHeader sortKey="meta">Meta interna</SortHeader>
+                <SortHeader sortKey="prioridade">Prioridade</SortHeader>
+                <th className="px-6 py-4 text-[10px] font-bold text-slate-400 text-right">Ações</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {obrigacoes.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="px-6 py-12 text-center text-slate-400 text-sm italic">Nenhuma obrigação gerada para os filtros atuais</td>
+                </tr>
+              ) : (
+                sortedObrigacoes.map(t => {
+                  const status = COLUNAS.find(s => s.id === t.status) || COLUNAS[0];
+                  const prio = getPrioridade(t.prioridade);
+                  const responsavel = funcionarios.find(f => f.id === t.responsavelId);
+                  const isVenc = isForaVenc(t);
+                  const vHoje = isVenceHoje(t.dataVencimento);
+                  return (
+                    <tr key={t.id}
+                      onClick={() => onSelectObrigacao(t)}
+                      className={`hover:bg-slate-50 transition-colors group cursor-pointer border-b border-slate-50 last:border-0 ${selecionadas.includes(t.id) ? 'bg-blue-50/30' : ''}`}>
+                      <td className="px-6 py-4">
+                        <button onClick={(e) => { e.stopPropagation(); onToggleSelecao(t.id); }} className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${selecionadas.includes(t.id) ? 'bg-blue-600 border-blue-600' : 'border-slate-200 bg-white group-hover:border-blue-400'}`}>
+                          {selecionadas.includes(t.id) && <Check size={12} className="text-white" />}
+                        </button>
+                      </td>
+                      <td className="px-2 py-4">
+                        <div className="flex items-center gap-3">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <p className={`text-sm font-bold text-slate-800 flex items-center gap-1.5 ${t.status === 'concluido' ? 'line-through text-slate-400' : ''}`}>
+                                {t.titulo}
+                                {t.modeloId && (
+                                  <span title="Item vinculado à Lista (Bloqueado)">
+                                    <Lock size={12} className="text-slate-400 shrink-0" />
+                                  </span>
+                                )}
+                              </p>
+                              {t.idProtocolo && (
+                                <span className="text-[8px] font-bold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded border border-slate-200 " title="ID do Protocolo de Entrega">
+                                  {t.idProtocolo}
+                                </span>
+                              )}
+                              {t.foiReemitida && (
+                                <span className="text-[8px] font-bold bg-amber-500/10 text-amber-600 px-2 py-0.5 rounded-full border border-amber-200/50 flex items-center gap-1 italic shadow-sm" title="Esta obrigação foi reemitida com juros/multas">
+                                  Reemitida
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2 mt-0.5">
+                              <p className="text-[10px] font-medium text-slate-500">{nomeCliente(t.clienteId)}</p>
+                              {t.pagoPeloCliente && (
+                                <span className="flex items-center gap-1 text-[9px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 ">
+                                  Pago
+                                </span>
+                              )}
+                              {t.status === 'concluido' && !t.semMovimento && (
+                                t.lidoEm ? (
+                                  <span className="flex items-center gap-1 text-[9px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 " title={`O cliente visualizou este documento no portal em ${new Date(t.lidoEm).toLocaleString()}`}>
+                                    Visualizado
+                                  </span>
+                                ) : (
+                                  <span className={`flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded border animate-pulse ${t.dataVencimento && (new Date(t.dataVencimento).getTime() - new Date().getTime() < 48 * 3600000)
+                                    ? 'bg-rose-100 text-rose-700 border-rose-200'
+                                    : 'bg-amber-100 text-amber-700 border-amber-200'
+                                    }`} title="O cliente ainda não clicou em visualizar no portal dele">
+                                    <EyeOff size={10} /> Ciência Pendente
+                                  </span>
+                                )
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className={`px-2 py-1 rounded-lg text-center text-[9px] font-bold border ${status.bg} ${status.cor} ${status.border} border`}>
+                          {status.label}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <span className="text-[11px] font-bold text-slate-600">
+                          {responsavel?.nome || 'Equipe'}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <span className="inline-flex items-center rounded-lg bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">
+                          {formatCompetenciaMesAno(t.mesCompetencia)}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className={`flex items-center gap-1.5 text-[11px] font-bold ${isVenc ? 'text-rose-600' : vHoje ? 'text-orange-600' : 'text-slate-600'}`}>
+                          {formatDate(t.dataVencimento) || 'S/ Data'}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className={`text-[11px] font-bold ${isForaMeta(t) ? 'text-emerald-600' : 'text-slate-600'}`}>
+                          {t.dataMeta ? formatDate(t.dataMeta) : '--'}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg text-[9px] font-bold border ${prio.cor}`}>
+                          {prio.label}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          {t.status === 'concluido' && (
+                            <button onClick={(e) => { e.stopPropagation(); gerarProtocoloEntregaPDF(t, nomeCliente(t.clienteId)); }} title={t.foiReemitida ? "Imprimir Protocolo (Guia Reemitida)" : "Imprimir Protocolo Digital"} className={`p-1.5 rounded-lg transition-colors border ${t.foiReemitida ? 'text-amber-600 bg-amber-50 hover:bg-amber-100 border-amber-100' : 'text-blue-600 bg-blue-50 hover:bg-blue-100 border-blue-100'}`}>
+                              <ShieldCheck size={14} />
+                            </button>
+                          )}
+                          {(!t.modeloId && !modelos.some(m => m.titulo === t.titulo)) || userData?.role === 'admin' ? (
+                            <button onClick={(e) => { e.stopPropagation(); onDeletar(t); }} className="p-1.5 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"><Trash2 size={14} /></button>
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// (CalendarioView removido em favor do MiniCalendarioFiltro no Header)
+
+// ── Central de Configurações ─────────────────────────────────
+interface ConfiguracoesViewProps {
+  tags: TagObrigacao[];
+  modelos: ModeloObrigacaoType[];
+  clientes: Cliente[];
+  obrigacoes: Obrigacao[];
+  funcionarios: Funcionario[];
+  vinculos: VinculoObrigacao[];
+  onUsarModelo: (m: ModeloObrigacaoType) => void;
+  onVincularEmMassa: (key: string) => void;
+  onAbrirPainelNaCompetencia: (competencia: string) => void;
+  onNovaModelo: () => void;
+  userData: any;
+  vincularInitialKey?: string;
+}
+
+function ConfiguracoesView({ modelos, vinculos, clientes, obrigacoes, funcionarios, tags, userData, onUsarModelo, onVincularEmMassa, onAbrirPainelNaCompetencia, onNovaModelo, vincularInitialKey }: ConfiguracoesViewProps) {
+  const [activeTab, setActiveTab] = useState<'modelos' | 'vincular'>('modelos');
+
+  useEffect(() => {
+    if (vincularInitialKey) {
+      setActiveTab('vincular');
+    }
+  }, [vincularInitialKey]);
+
+  return (
+    <div className="flex flex-col">
+      <div>
+
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+            <button
+              onClick={() => setActiveTab('modelos')}
+              className={`w-full sm:w-auto px-6 py-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-2 ${activeTab === 'modelos' ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/10' : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-50 hover:text-blue-600'}`}
+            >
+              <Library size={14} /> Cadastros e Regras
+            </button>
+            <button
+              onClick={() => setActiveTab('vincular')}
+              className={`w-full sm:w-auto px-6 py-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-2 ${activeTab === 'vincular' ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/10' : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-50 hover:text-blue-600'}`}
+            >
+              <Zap size={14} /> Vincular obrigações
+            </button>
+          </div>
+
+          <button
+            onClick={onNovaModelo}
+            className="flex w-full sm:w-auto shrink-0 items-center justify-center gap-2 rounded-lg bg-blue-600 px-6 py-2.5 text-xs font-semibold text-white shadow-sm shadow-blue-500/10 transition-all hover:bg-blue-700 active:scale-95"
+          >
+            <Plus size={16} />
+            <span>Novo modelo</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="flex-1 pt-6">
+        <motion.div
+          key={activeTab}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2 }}
+        >
+          {activeTab === 'modelos' && (
+            <ModelosTab
+              modelos={modelos}
+              clientes={clientes}
+              funcionarios={funcionarios}
+              vinculos={vinculos}
+              onUsar={onUsarModelo}
+              onVincularEmMassa={(id) => {
+                onVincularEmMassa(id);
+                setActiveTab('vincular');
+              }}
+              userData={userData}
+            />
+          )}
+          {activeTab === 'vincular' && (
+            <div className="bg-white rounded-xl p-4 md:p-8 border border-slate-200 shadow-sm overflow-hidden">
+              <VinculadorTab
+                modelos={modelos}
+                clientes={clientes}
+                obrigacoes={obrigacoes}
+                userData={userData}
+                onBack={() => setActiveTab('modelos')}
+                onPublicado={onAbrirPainelNaCompetencia}
+                embedded={true}
+                initialKey={vincularInitialKey}
+              />
+            </div>
+          )}
+        </motion.div>
+      </div>
+    </div>
+  );
+}
+
+// ── Aba: Dicionário de Etiquetas (Tags) ──────────────────────
+function TagsTab({ tags, userData }: { tags: TagObrigacao[]; userData: any }) {
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingTag, setEditingTag] = useState<TagObrigacao | null>(null);
+  const [filter, setFilter] = useState('');
+
+  const filteredTags = tags.filter(t =>
+    t.nome.toLowerCase().includes(filter.toLowerCase())
+  );
+
+  const handleDelete = async (id: string, nome: string) => {
+    if (!window.confirm(`Tem certeza que deseja excluir a etiqueta "${nome}"?`)) return;
+    try {
+      await deleteDoc(doc(db, 'tags_obrigacoes', id));
+      const effectiveId = userData?.officeId || userData?.uid;
+      sendNotification(effectiveId, 'Etiqueta Removida', `A etiqueta "${nome}" foi excluída.`, 'info');
+    } catch (e: any) {
+      console.error(e);
+      const effectiveId = userData?.officeId || userData?.uid;
+      if (e.code === 'permission-denied') {
+        toast.error('Erro de permissão ao excluir etiqueta.');
+      } else {
+        sendNotification(effectiveId, 'Erro', 'Não foi possível excluir a etiqueta.', 'error');
+      }
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div>
+          <h3 className="text-lg font-bold text-slate-800">Dicionário de Etiquetas</h3>
+          <p className="text-sm text-slate-500 font-medium">Gerencie as cores e categorias das suas obrigações</p>
+        </div>
+        <button
+          onClick={() => { setEditingTag(null); setModalOpen(true); }}
+          className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-lg shadow-blue-500/20 active:scale-95 text-sm"
+        >
+          <Plus size={18} /> Nova Etiqueta
+        </button>
+      </div>
+
+      <div className="relative">
+        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
+          <Search size={18} />
+        </span>
+        <input
+          type="text"
+          placeholder="Buscar etiquetas..."
+          value={filter}
+          onChange={e => setFilter(e.target.value)}
+          className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-11 pr-4 py-3 text-sm font-medium text-slate-800 outline-none focus:bg-white focus:border-blue-500 transition-all"
+        />
+      </div>
+
+      {filteredTags.length === 0 ? (
+        <div className="py-20 text-center bg-slate-50 rounded-lg border border-dashed border-slate-200">
+          <div className="w-16 h-16 bg-white rounded-lg flex items-center justify-center mx-auto mb-4 shadow-sm border border-slate-100">
+            <Tag size={28} className="text-slate-300" />
+          </div>
+          <p className="text-slate-500 font-bold">Nenhuma etiqueta encontrada</p>
+          <p className="text-xs text-slate-400 mt-1 font-medium">Crie uma nova etiqueta para organizar suas obrigações</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {filteredTags.map(tag => (
+            <div
+              key={tag.id}
+              className="group bg-white p-4 rounded-lg border border-slate-200 hover:border-blue-200 hover:shadow-md transition-all flex items-center justify-between"
+            >
+              <div className="flex items-center gap-3">
+                <div
+                  className="w-4 h-4 rounded-full"
+                  style={{ backgroundColor: tag.cor }}
+                />
+                <span className="text-sm font-bold text-slate-700">{tag.nome}</span>
+              </div>
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => { setEditingTag(tag); setModalOpen(true); }}
+                  className="p-2 hover:bg-blue-50 text-slate-400 hover:text-blue-600 rounded-lg transition-colors"
+                >
+                  <Edit2 size={16} />
+                </button>
+                <button
+                  onClick={() => handleDelete(tag.id, tag.nome)}
+                  className="p-2 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-lg transition-colors"
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {modalOpen && (
+        <TagFormModal
+          tag={editingTag}
+          onClose={() => setModalOpen(false)}
+          userData={userData}
+        />
+      )}
+    </div>
+  );
+}
+
+function TagFormModal({ tag, onClose, userData }: { tag: TagObrigacao | null; onClose: () => void; userData: any }) {
+  const { currentUser } = useAuth();
+  const isEditing = !!tag;
+  const [nome, setNome] = useState(tag?.nome || '');
+  const [cor, setCor] = useState(tag?.cor || '#3b82f6');
+  const [salvando, setSalvando] = useState(false);
+
+  const colors = [
+    '#3b82f6', '#10b981', '#f59e0b', '#ef4444',
+    '#8b5cf6', '#ec4899', '#06b6d4', '#475569',
+    '#f43f5e', '#a855f7', '#6366f1', '#22c55e'
+  ];
+
+  const handleSalvar = async () => {
+    if (!nome.trim()) return;
+    setSalvando(true);
+    const user = currentUser;
+    if (!user) return;
+    const effectiveId = userData?.officeId || user.uid;
+
+    try {
+      const payload = {
+        nome: nome.trim(),
+        cor,
+        userId: userData.officeId || user.uid,
+        updatedAt: serverTimestamp()
+      };
+
+      if (isEditing) {
+        await updateDoc(doc(db, 'tags_obrigacoes', tag.id), payload);
+        sendNotification(effectiveId, 'Etiqueta Atualizada', `"${nome}" foi salva com sucesso.`, 'success');
+      } else {
+        await addDoc(collection(db, 'tags_obrigacoes'), {
+          ...payload,
+          createdAt: serverTimestamp()
+        });
+        sendNotification(effectiveId, 'Nova Etiqueta', `"${nome}" adicionada ao dicionário.`, 'success');
+      }
+      onClose();
+    } catch (e: any) {
+      console.error(e);
+      if (e.code === 'permission-denied') {
+        toast.error('Erro de permissão ao salvar etiqueta.');
+      } else {
+        toast.error('Erro ao salvar etiqueta. Tente novamente.');
+      }
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[300] flex items-center justify-center p-4">
+      <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} className="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden text-slate-800">
+        <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+          <h3 className="text-lg font-bold text-slate-800">{isEditing ? 'Editar Etiqueta' : 'Nova Etiqueta'}</h3>
+          <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-xl transition-colors text-slate-400"><X size={20} /></button>
+        </div>
+        <div className="p-6 space-y-6">
+          <div>
+            <label className="block text-xs font-bold text-slate-400 mb-2">Nome da Etiqueta</label>
+            <input
+              autoFocus
+              type="text"
+              value={nome}
+              onChange={e => setNome(e.target.value)}
+              placeholder="Ex: Urgente, Auditoria..."
+              className="w-full border border-slate-200 rounded-lg px-4 py-3 text-sm font-bold text-slate-800 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50 transition-all placeholder:text-slate-300"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-400 mb-3">Selecione uma Cor</label>
+            <div className="grid grid-cols-6 gap-3">
+              {colors.map(c => (
+                <button
+                  key={c}
+                  onClick={() => setCor(c)}
+                  className={`w-10 h-10 rounded-xl transition-all flex items-center justify-center ${cor === c ? 'scale-90 ring-4 ring-offset-2 ring-blue-500/20 shadow-lg' : 'hover:scale-105'}`}
+                  style={{ backgroundColor: c }}
+                >
+                  {cor === c && <Check size={18} className="text-white" />}
+                </button>
+              ))}
+            </div>
+            <div className="mt-4 pt-4 border-t border-slate-50 flex items-center gap-3">
+              <input
+                type="color"
+                value={cor}
+                onChange={e => setCor(e.target.value)}
+                className="w-8 h-8 rounded-lg cursor-pointer border-none p-0 bg-transparent"
+              />
+              <span className="text-[10px] font-bold text-slate-400 italic">Cor Personalizada</span>
+            </div>
+          </div>
+        </div>
+        <div className="p-6 bg-slate-50/50 flex gap-3">
+          <button onClick={onClose} className="flex-1 py-3 text-sm font-bold text-slate-500 hover:bg-slate-100 rounded-lg border border-slate-200 transition-colors">Cancelar</button>
+          <button
+            disabled={!nome.trim() || salvando}
+            onClick={handleSalvar}
+            className="flex-[2] py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-lg transition-all shadow-lg shadow-blue-500/20 flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            {salvando ? <RefreshCw className="animate-spin" size={18} /> : <span>{isEditing ? 'Salvar Edição' : 'Criar Etiqueta'}</span>}
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+// ── Aba: Modelos ─────────────────────────────────────────────
+function ModelosTab({ modelos, clientes, funcionarios, vinculos, onUsar, onVincularEmMassa, userData }: { modelos: ModeloObrigacaoType[]; clientes: Cliente[]; funcionarios: Funcionario[]; vinculos: VinculoObrigacao[]; onUsar: (m: ModeloObrigacaoType) => void; onVincularEmMassa?: (key: string) => void; userData: any }) {
+  const departamentos = useDepartamentosData();
+  const [filtro, setFiltro] = useState('');
+  const [filtroDepartamentoBiblioteca, setFiltroDepartamentoBiblioteca] = useState('');
+  const [editando, setEditando] = useState<ModeloObrigacaoType | null>(null);
+  const [visualizando, setVisualizando] = useState<ModeloObrigacaoType | null>(null);
+  const [modeloVinculos, setModeloVinculos] = useState<ModeloObrigacaoType | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [confirmDelMod, setConfirmDelMod] = useState<ModeloObrigacaoType | null>(null);
+
+  const isAdmin = userData?.role === 'admin' || !userData?.role; // Default para admin se não tiver role (dono antigo)
+  const [gerandoPadrao, setGerandoPadrao] = useState(false);
+  const canEditModelos = userData?.role !== 'viewer';
+
+
+  const handleEdit = (m: ModeloObrigacaoType) => { setEditando(m); setShowForm(true); };
+  const handleDelete = async () => {
+    if (!confirmDelMod) return;
+    try {
+      await deleteDoc(doc(db, 'modelos_obrigacoes', confirmDelMod.id));
+      setConfirmDelMod(null);
+    } catch { /* ... */ }
+  };
+
+  const modelosFiltrados = modelos.filter(m => {
+    const matchTexto = (m.titulo || '').toLowerCase().includes(filtro.toLowerCase()) || (m.apelido || '').toLowerCase().includes(filtro.toLowerCase());
+    const matchDepartamento = !filtroDepartamentoBiblioteca || (m.departamentoPrincipal || '').toLowerCase().trim() === filtroDepartamentoBiblioteca.toLowerCase().trim();
+    return matchTexto && matchDepartamento;
+  });
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div>
+          <h3 className="font-bold text-slate-900 text-lg">Cadastros de obrigações</h3>
+          <p className="text-xs text-slate-500 mt-0.5 font-medium">Cada cadastro tem uma regra de geração. Ele só vira obrigação quando estiver vinculado a um cliente.</p>
+        </div>
+        <div className="flex flex-col w-full xl:w-auto gap-3">
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input type="text" value={filtro} onChange={e => setFiltro(e.target.value)} placeholder="Filtrar por nome ou apelido..."
+                className="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-blue-500 bg-white xl:min-w-[280px] shadow-sm transition-all" />
+            </div>
+            <select
+              value={filtroDepartamentoBiblioteca}
+              onChange={e => setFiltroDepartamentoBiblioteca(e.target.value)}
+              className="w-full sm:w-auto border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-600 outline-none focus:border-blue-500 bg-white shadow-sm"
+            >
+              <option value="">Todos os departamentos</option>
+              {departamentos.map(d => <option key={d.id} value={d.nome}>{d.nome}</option>)}
+            </select>
+            <button
+              onClick={() => gerarBibliotecaObrigacoesPDF(modelosFiltrados, filtroDepartamentoBiblioteca)}
+              className="flex w-full sm:w-auto items-center justify-center gap-2 bg-white hover:bg-blue-50 text-blue-600 border border-blue-100 font-bold px-4 py-2 rounded-xl text-xs transition-all shadow-sm active:scale-95"
+            >
+              <Download size={14} /> Exportar PDF
+            </button>
+          </div>
+
+          {isAdmin && (
+            <div className="flex flex-col sm:flex-row gap-3">
+              <button
+                disabled={gerandoPadrao}
+                onClick={async () => {
+                  const effectiveId = userData?.officeId || userData?.uid;
+                  if (!effectiveId) {
+                    toast.error('Erro: Usuário não identificado para gerar padrões.');
+                    return;
+                  }
+
+                  setGerandoPadrao(true);
+                  try {
+                    // Executa ambos em paralelo
+                    await Promise.all([
+                      seedObrigacoesPadrao(effectiveId, true),
+                      seedProcessosPadrao(effectiveId, true)
+                    ]);
+                  } catch (error) {
+                    console.error('Erro ao gerar modelos padrão:', error);
+                    // O erro já é tratado internamente nos services com toasts, mas garantimos aqui também se necessário
+                  } finally {
+                    setGerandoPadrao(false);
+                  }
+                }}
+                className="flex w-full sm:w-auto items-center justify-center gap-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-bold px-4 py-2 rounded-xl text-xs transition-all shadow-sm active:scale-95 disabled:opacity-50"
+              >
+                {gerandoPadrao ? (
+                  <RefreshCw size={14} className="animate-spin text-amber-500" />
+                ) : (
+                  <Zap size={14} className="text-amber-500" />
+                )}
+                {gerandoPadrao ? 'Gerando...' : 'Criar modelos padrão'}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
+        <div className="lg:hidden">
+          {modelosFiltrados.length === 0 ? (
+            <div className="py-20 text-center">
+              <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-200"><FileText size={24} /></div>
+              <p className="text-sm text-slate-400 font-bold italic">Nenhum modelo encontrado.</p>
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {modelosFiltrados.map(m => {
+                const qtdVinculos = vinculos.filter(v => v.modeloId === m.id && v.status === 'ativo').length;
+                const cobertura = clientes.length ? Math.round((qtdVinculos / clientes.length) * 100) : 0;
+                return (
+                  <div key={m.id} onClick={() => setVisualizando(m)} className="p-4 space-y-4 active:bg-slate-50">
+                    <div className="space-y-2">
+                      <p className="text-base font-bold text-slate-800 leading-tight">{m.titulo}</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {m.regimes?.slice(0, 3).map(r => (
+                          <span key={r} className="text-[9px] font-bold text-slate-400 border border-slate-200 px-2 py-1 rounded-lg">{r}</span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Tipo / Dep.</p>
+                        <p className="mt-1 text-sm font-bold text-slate-700">{m.departamentoPrincipal || 'Geral'}</p>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mt-1">{m.tipoObrigacao === 'Pagamento' ? 'Tributo' : 'AcessÃ³ria'}</p>
+                      </div>
+                      <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">FrequÃªncia</p>
+                        <span className={`mt-2 inline-flex px-2.5 py-1 rounded-lg text-[10px] font-bold border ${m.recorrencia === 'mensal' ? 'bg-blue-50 text-blue-700 border-blue-100' : 'bg-white text-slate-600 border-slate-200'}`}>
+                          {m.recorrencia === 'mensal' ? 'Mensal' : (m.recorrencia === 'anual' ? 'Anual' : 'Ãšnica')}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="flex -space-x-2">
+                          {[...Array(Math.min(3, qtdVinculos))].map((_, i) => (
+                            <div key={i} className="w-6 h-6 rounded-full border-2 border-white bg-slate-200 flex items-center justify-center text-[8px] font-bold text-slate-500">
+                              <Users size={9} />
+                            </div>
+                          ))}
+                        </div>
+                        <span className="text-xs font-bold text-slate-700">{qtdVinculos} de {clientes.length} <span className="text-[10px] text-slate-400">empresas</span></span>
+                      </div>
+                      <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-100">
+                        <div className={cobertura === 100 ? 'h-full bg-emerald-500' : 'h-full bg-blue-500'} style={{ width: `${cobertura}%` }} />
+                      </div>
+
+                      {canEditModelos && (
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button onClick={(e) => { e.stopPropagation(); setModeloVinculos(m); }} title="Gerenciar vínculos"
+                            className="p-2 bg-slate-50 hover:bg-blue-50 text-slate-400 hover:text-blue-600 rounded-xl transition-all active:scale-95">
+                            <LinkIcon size={14} />
+                          </button>
+                          {isAdmin && (
+                            <button onClick={(e) => { e.stopPropagation(); onVincularEmMassa?.(`modelo:${m.id}`); }} title="Vincular obrigações"
+                              className="p-2 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-xl transition-all active:scale-95">
+                              <Zap size={14} />
+                            </button>
+                          )}
+                          <button onClick={(e) => { e.stopPropagation(); setEditando(m); setShowForm(true); }} title="Editar Regras"
+                            className="p-2 bg-slate-50 hover:bg-slate-900 text-slate-400 hover:text-white rounded-xl transition-all shadow-sm">
+                            <Edit2 size={14} />
+                          </button>
+                          {isAdmin && (
+                            <button onClick={(e) => { e.stopPropagation(); setConfirmDelMod(m); }} title="Excluir"
+                              className="p-2 bg-slate-50 hover:bg-rose-600 text-slate-400 hover:text-white rounded-xl transition-all">
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="hidden lg:block overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-slate-50/50 border-b border-slate-100">
+                <th className="px-6 py-4 text-[10px] font-bold text-slate-400 ">Obrigação / Atividade</th>
+                <th className="px-6 py-4 text-[10px] font-bold text-slate-400 ">Tipo / Dep.</th>
+                <th className="px-4 py-4 text-[10px] font-bold text-slate-400 ">Frequência</th>
+                <th className="px-4 py-4 text-[10px] font-bold text-slate-400 ">Vínculos Ativos</th>
+                {canEditModelos && <th className="px-6 py-4 text-[10px] font-bold text-slate-400 text-right">Ações Rápidas</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {modelosFiltrados.length === 0 ? (
+                <tr>
+                  <td colSpan={canEditModelos ? 5 : 4} className="py-20 text-center">
+                    <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-200"><FileText size={24} /></div>
+                    <p className="text-sm text-slate-400 font-bold italic">Nenhum modelo encontrado.</p>
+                  </td>
+                </tr>
+              ) : modelosFiltrados.map(m => {
+                const qtdVinculos = vinculos.filter(v => v.modeloId === m.id && v.status === 'ativo').length;
+                const cobertura = clientes.length ? Math.round((qtdVinculos / clientes.length) * 100) : 0;
+                return (
+                  <tr key={m.id} onClick={() => setVisualizando(m)} className="hover:bg-slate-50/50 transition-colors cursor-pointer">
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-3">
+                        <div>
+                          <p className="text-sm font-bold text-slate-800">{m.titulo}</p>
+                          <div className="flex gap-1 mt-1">
+                            {m.regimes?.slice(0, 3).map(r => (
+                              <span key={r} className="text-[8px] font-bold text-slate-400 border border-slate-200 px-1 rounded ">{r}</span>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <p className="text-[10px] font-bold text-slate-600 ">{m.departamentoPrincipal || 'Geral'}</p>
+                      <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">{m.tipoObrigacao === 'Pagamento' ? 'Tributo' : 'Acessória'}</p>
+                    </td>
+                    <td className="px-4 py-4">
+                      <span className={`px-2 py-1 rounded-lg text-[9px] font-bold border ${m.recorrencia === 'mensal' ? 'bg-blue-50 text-blue-700 border-blue-100' : 'bg-slate-50 text-slate-600 border-slate-200'}`}>
+                        {m.recorrencia === 'mensal' ? 'Mensal' : (m.recorrencia === 'anual' ? 'Anual' : 'Única')}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4">
+                      <div className="flex items-center gap-2">
+                        <div className="flex -space-x-2">
+                          {[...Array(Math.min(3, qtdVinculos))].map((_, i) => (
+                            <div key={i} className="w-5 h-5 rounded-full border-2 border-white bg-slate-200 flex items-center justify-center text-[8px] font-bold text-slate-500">
+                              <Users size={8} />
+                            </div>
+                          ))}
+                        </div>
+                        <div className="min-w-[88px]">
+                          <span className="text-xs font-bold text-slate-700">{qtdVinculos} de {clientes.length}</span>
+                          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                            <div className={cobertura === 100 ? 'h-full bg-emerald-500' : 'h-full bg-blue-500'} style={{ width: `${cobertura}%` }} />
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    {canEditModelos && (
+                      <td className="px-6 py-4 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <button onClick={(e) => { e.stopPropagation(); setModeloVinculos(m); }} title="Gerenciar vínculos"
+                            className="p-2 bg-slate-50 hover:bg-blue-50 text-slate-400 hover:text-blue-600 rounded-xl transition-all active:scale-95">
+                            <LinkIcon size={14} />
+                          </button>
+                          {isAdmin && (
+                            <button onClick={() => onVincularEmMassa?.(`modelo:${m.id}`)} title="Vincular obrigações"
+                              className="p-2 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-xl transition-all active:scale-95">
+                              <Zap size={14} />
+                            </button>
+                          )}
+                          <button onClick={(e) => { e.stopPropagation(); setEditando(m); setShowForm(true); }} title="Editar Regras"
+                            className="p-2 bg-slate-50 hover:bg-slate-900 text-slate-400 hover:text-white rounded-xl transition-all shadow-sm">
+                            <Edit2 size={14} />
+                          </button>
+                          {isAdmin && (
+                            <button onClick={(e) => { e.stopPropagation(); setConfirmDelMod(m); }} title="Excluir"
+                              className="p-2 bg-slate-50 hover:bg-rose-600 text-slate-400 hover:text-white rounded-xl transition-all">
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+
+
+      {/* Modais e Drawers */}
+      <AnimatePresence>
+        {visualizando && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[280] flex justify-end"
+            onClick={() => setVisualizando(null)}
+          >
+            <motion.aside
+              initial={{ x: 420 }}
+              animate={{ x: 0 }}
+              exit={{ x: 420 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 220 }}
+              className="w-full max-w-md bg-white h-full shadow-2xl p-6 overflow-y-auto"
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-5">
+                <div>
+                  <p className="text-[10px] font-bold text-blue-600 mb-2">Visualização da Biblioteca</p>
+                  <h3 className="text-xl font-bold text-slate-900 leading-tight">{visualizando.titulo}</h3>
+                  <p className="text-xs text-slate-500 mt-2">{visualizando.descricao || 'Sem descricao cadastrada.'}</p>
+                </div>
+                <button onClick={() => setVisualizando(null)} className="p-2 rounded-lg hover:bg-slate-100 text-slate-400">
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 py-5">
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                  <p className="text-[10px] font-bold text-slate-400">Departamento</p>
+                  <p className="text-sm font-bold text-slate-800 mt-1">{visualizando.departamentoPrincipal || 'Geral'}</p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                  <p className="text-[9px] font-bold text-slate-400 ">Tipo</p>
+                  <p className="text-sm font-bold text-slate-800 mt-1">{visualizando.tipoObrigacao === 'Pagamento' ? 'Tributo' : 'Acessória'}</p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                  <p className="text-[9px] font-bold text-slate-400 ">Frequência</p>
+                  <p className="text-sm font-bold text-slate-800 mt-1">{visualizando.recorrencia === 'nenhuma' ? 'Única' : visualizando.recorrencia}</p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                  <p className="text-[9px] font-bold text-slate-400 ">Prioridade</p>
+                  <p className="text-sm font-bold text-slate-800 mt-1">{visualizando.prioridade === 'media' ? 'Média' : (visualizando.prioridade === 'alta' ? 'Alta' : (visualizando.prioridade === 'baixa' ? 'Baixa' : visualizando.prioridade))}</p>
+                </div>
+              </div>
+
+              <div className="space-y-5">
+                <div>
+                  <p className="text-[10px] font-bold text-slate-400 mb-2">Regimes compatíveis</p>
+                  <div className="flex flex-wrap gap-2">
+                    {(visualizando.regimes?.length ? visualizando.regimes : ['Todos']).map(r => (
+                      <span key={r} className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-100 text-[10px] font-bold ">{r}</span>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-[10px] font-bold text-slate-400 mb-2">Checklist padrao</p>
+                  <div className="space-y-2">
+                    {visualizando.checklist?.length ? visualizando.checklist.map(item => (
+                      <div key={item.id} className="flex items-center gap-2 p-2 rounded-lg border border-slate-100 bg-slate-50 text-xs font-semibold text-slate-600">
+                        <CheckSquare size={13} className="text-blue-500" />
+                        {item.texto}
+                      </div>
+                    )) : <p className="text-xs text-slate-400 italic">Nenhum item de checklist cadastrado.</p>}
+                  </div>
+                </div>
+              </div>
+
+              {canEditModelos && (
+                <button
+                  onClick={() => { setEditando(visualizando); setVisualizando(null); setShowForm(true); }}
+                  className="w-full mt-8 py-3 bg-slate-900 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 hover:bg-slate-800 transition-all"
+                >
+                  <Edit2 size={14} /> Editar Regras
+                </button>
+              )}
+            </motion.aside>
+          </motion.div>
+        )}
+        {showForm && <ModeloFormModal modelo={editando} userData={userData} onClose={() => { setShowForm(false); setEditando(null); }} />}
+
+        {modeloVinculos && (
+          <VinculosModeloDrawer
+            modelo={modeloVinculos}
+            clientes={clientes}
+            funcionarios={funcionarios}
+            vinculos={vinculos}
+            userData={userData}
+            onClose={() => setModeloVinculos(null)}
+          />
+        )}
+
+        {confirmDelMod && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[200] flex items-center justify-center p-4"
+            onClick={e => { if (e.target === e.currentTarget) setConfirmDelMod(null); }}>
+            <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }}
+              className="bg-white rounded-lg shadow-2xl w-full max-w-sm p-6 text-center space-y-4">
+              <div className="w-12 h-12 bg-rose-100 rounded-full flex items-center justify-center mx-auto text-rose-600"><AlertTriangle size={24} /></div>
+              <div><p className="font-bold text-slate-900 text-lg">Excluir modelo?</p><p className="text-sm text-slate-500 mt-1 italic">"{confirmDelMod.titulo}"</p></div>
+              <div className="flex gap-3 mt-2">
+                <button onClick={() => setConfirmDelMod(null)} className="flex-1 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancelar</button>
+                <button onClick={handleDelete} className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold">Confirmar Exclusão</button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+// ── Aba: Biblioteca Auxiliar ──────────────────────────────────
+// Removida por solicitação do usuário para priorizar o fluxo principal de modelos e vínculos.
+
+// ── Aba: Vinculador em Massa ─────────────────────────────────
+function VinculadorTab({ modelos, clientes, obrigacoes, userData, initialKey = '', onBack, onPublicado, embedded = false }: { modelos: ModeloObrigacaoType[]; clientes: Cliente[]; obrigacoes: Obrigacao[]; userData: any; initialKey?: string; onBack: () => void; onPublicado?: (competencia: string) => void; embedded?: boolean }) {
+  const { currentUser } = useAuth();
+  const departamentos = useDepartamentosData();
+  const [selectedModeloIds, setSelectedModeloIds] = useState<string[]>([]);
+  const [selectedClienteIds, setSelectedClienteIds] = useState<string[]>([]);
+  const [searchModelo, setSearchModelo] = useState('');
+  const [filtroDepartamentoModelo, setFiltroDepartamentoModelo] = useState('');
+  const [searchCliente, setSearchCliente] = useState('');
+  const [dataInicio, setDataInicio] = useState(() => {
+    const d = new Date();
+    d.setMonth(d.getMonth() + 1);
+    d.setDate(1);
+    return d.toISOString().substring(0, 7); // YYYY-MM
+  });
+  const [gerando, setGerando] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [sucesso, setSucesso] = useState(0);
+  const [vinculosAtivos, setVinculosAtivos] = useState<VinculoObrigacao[]>([]);
+  const [searchVinculo, setSearchVinculo] = useState('');
+  const [competenciaManual, setCompetenciaManual] = useState(() => {
+    const d = new Date();
+    d.setMonth(d.getMonth() + 1);
+    d.setDate(1);
+    return d.toISOString().substring(0, 7);
+  });
+  const [processandoCompetencia, setProcessandoCompetencia] = useState(false);
+  const [processandoVinculoId, setProcessandoVinculoId] = useState<string | null>(null);
+  const [ultimoProcessamentoManual, setUltimoProcessamentoManual] = useState<{
+    competencia: string;
+    geradas: number;
+    puladas: number;
+    erros: number;
+    processedAt: string;
+  } | null>(null);
+
+  useEffect(() => {
+    const user = currentUser;
+    if (!user) return;
+    const effectiveId = userData?.officeId || user.uid;
+    const q = query(collection(db, 'vinculos_obrigacoes'), where('userId', '==', effectiveId));
+    return onSnapshot(q, snap => {
+      setVinculosAtivos(snap.docs.map(d => ({ id: d.id, ...d.data() } as VinculoObrigacao)));
+    });
+  }, [userData?.officeId]);
+
+  const toggleAutoGenerate = async (vinculoId: string, currentState: boolean) => {
+    try {
+      await updateDoc(doc(db, 'vinculos_obrigacoes', vinculoId), {
+        autoGenerate: !currentState,
+        updatedAt: serverTimestamp()
+      });
+      toast.success(!currentState ? 'Automação ativada' : 'Automação desativada');
+    } catch (e) {
+      toast.error('Erro ao atualizar vínculo');
+    }
+  };
+
+  const removerVinculo = async (vinculoId: string) => {
+    if (!confirm('Deseja realmente remover este vínculo automático? As obrigações já geradas não serão excluídas.')) return;
+    try {
+      await deleteDoc(doc(db, 'vinculos_obrigacoes', vinculoId));
+      toast.success('Vínculo removido');
+    } catch (e) {
+      toast.error('Erro ao remover vínculo');
+    }
+  };
+
+  // Inicialização se vier de um atalho
+  useEffect(() => {
+    if (initialKey) {
+      const [type, id] = initialKey.split(':');
+      if (type === 'modelo') {
+        setSelectedModeloIds([id]);
+      }
+    }
+  }, [initialKey]);
+
+  const modelosFiltrados = useMemo(() => {
+    return modelos.filter(m => {
+      const matchTexto = !searchModelo || m.titulo.toLowerCase().includes(searchModelo.toLowerCase()) || m.apelido?.toLowerCase().includes(searchModelo.toLowerCase());
+      const matchDept = !filtroDepartamentoModelo || (m.departamentoPrincipal || '').toLowerCase().trim() === filtroDepartamentoModelo.toLowerCase().trim();
+      return matchTexto && matchDept;
+    });
+  }, [modelos, searchModelo, filtroDepartamentoModelo]);
+
+  const clientesFiltrados = useMemo(() => {
+    if (!searchCliente) return clientes;
+    const term = searchCliente.toLowerCase();
+    return clientes.filter(c => c.nome_empresa.toLowerCase().includes(term) || c.cnpj?.includes(term));
+  }, [clientes, searchCliente]);
+
+  const modelosSelecionados = modelos.filter(m => selectedModeloIds.includes(m.id));
+  const clientesSelecionados = clientes.filter(c => selectedClienteIds.includes(c.id));
+  const competenciaPreGeracaoGlobal = useMemo(() => getCompetenciaPreGeracaoFrontend(new Date(), 10), []);
+  const resumoAutomacao = useMemo(() => {
+    const ativos = vinculosAtivos.filter(v => v.autoGenerate !== false && v.status === 'ativo').length;
+    const pausados = vinculosAtivos.filter(v => v.autoGenerate === false || v.status !== 'ativo').length;
+    return {
+      ativos,
+      pausados,
+      proximaCompetencia: competenciaPreGeracaoGlobal || addMonthsToCompetencia(dataInicio, 0),
+      janelaAberta: !!competenciaPreGeracaoGlobal,
+    };
+  }, [competenciaPreGeracaoGlobal, dataInicio, vinculosAtivos]);
+  const vinculosFiltrados = useMemo(() => {
+    const term = searchVinculo.toLowerCase().trim();
+    if (!term) return vinculosAtivos;
+
+    return vinculosAtivos.filter(v => {
+      const cliente = clientes.find(item => item.id === v.clienteId);
+      const modelo = modelos.find(item => item.id === v.modeloId);
+      return (
+        cliente?.nome_empresa.toLowerCase().includes(term) ||
+        cliente?.cnpj?.includes(term) ||
+        modelo?.titulo.toLowerCase().includes(term) ||
+        modelo?.apelido?.toLowerCase().includes(term)
+      );
+    });
+  }, [clientes, modelos, searchVinculo, vinculosAtivos]);
+
+  const executarProcessamentoCompetencia = async (vinculoIds: string[], contexto: 'global' | 'vinculo') => {
+    const user = currentUser;
+    if (!user) return;
+
+    if (!competenciaManual) {
+      toast.error('Selecione a competência que deseja processar.');
+      return;
+    }
+
+    if (vinculoIds.length === 0) {
+      toast.error(contexto === 'global'
+        ? 'Nenhum vínculo automático ativo para processar.'
+        : 'Este vínculo não está disponível para processamento.');
+      return;
+    }
+
+    const gerarObrigacoesFn = httpsCallable<
+      { competencia: string; userId: string; vinculoIds: string[] },
+      { geradas: number; puladas: number; erros: Array<{ erro: string }> }
+    >(functions, 'gerarObrigacoes');
+
+    const resultado = await gerarObrigacoesFn({
+      competencia: competenciaManual,
+      userId: userData.officeId || user.uid,
+      vinculoIds,
+    });
+
+    const { geradas, puladas, erros } = resultado.data;
+    setUltimoProcessamentoManual({
+      competencia: competenciaManual,
+      geradas,
+      puladas,
+      erros: erros.length,
+      processedAt: new Date().toISOString(),
+    });
+
+    if (erros.length > 0) {
+      toast.error(`Processamento sob demanda concluído com ${erros.length} erro(s). ${geradas} criadas e ${puladas} já existiam.`);
+    } else if (puladas > 0) {
+      toast.success(`Competência ${competenciaManual} processada. ${geradas} criadas e ${puladas} já existiam.`);
+    } else {
+      toast.success(`Competência ${competenciaManual} processada com ${geradas} obrigações criadas.`);
+    }
+  };
+
+  const handleProcessarCompetencia = async () => {
+    const vinculoIds = vinculosAtivos
+      .filter(v => v.status === 'ativo' && v.autoGenerate !== false)
+      .map(v => v.id)
+      .filter(Boolean);
+
+    setProcessandoCompetencia(true);
+    try {
+      await executarProcessamentoCompetencia(vinculoIds, 'global');
+    } catch (e) {
+      console.error('Erro ao processar competência sob demanda:', e);
+      toast.error('Falha ao processar a competência sob demanda.');
+    } finally {
+      setProcessandoCompetencia(false);
+    }
+  };
+
+  const handleProcessarCompetenciaPorVinculo = async (vinculoId: string) => {
+    setProcessandoVinculoId(vinculoId);
+    try {
+      await executarProcessamentoCompetencia([vinculoId], 'vinculo');
+    } catch (e) {
+      console.error('Erro ao processar competência por vínculo:', e);
+      toast.error('Falha ao processar a competência para este vínculo.');
+    } finally {
+      setProcessandoVinculoId(null);
+    }
+  };
+
+  const handleGerar = async () => {
+    const user = currentUser;
+    if (!user || selectedModeloIds.length === 0 || selectedClienteIds.length === 0) return;
+
+    setGerando(true);
+    setProgress(0);
+    try {
+      const totalSteps = selectedClienteIds.length * selectedModeloIds.length;
+      let count = 0;
+
+      const batchLimit = 500;
+      let currentBatch = writeBatch(db);
+      let batchCount = 0;
+      const vinculosAtuais = new Map(vinculosAtivos.map(v => [v.id, v]));
+      const vinculoIdsProcessados: string[] = [];
+
+      for (const cId of selectedClienteIds) {
+        for (const mId of selectedModeloIds) {
+          const modelo = modelos.find(m => m.id === mId);
+          if (!modelo) continue;
+
+          // 1. Criar ou Atualizar Vínculo (Persistência)
+          const vinculoId = `${cId}_${mId}`;
+          vinculoIdsProcessados.push(vinculoId);
+          const vRef = doc(db, 'vinculos_obrigacoes', vinculoId);
+          currentBatch.set(vRef, {
+            id: vinculoId,
+            clienteId: cId,
+            modeloId: mId,
+            userId: userData.officeId || user.uid,
+            status: 'ativo',
+            updatedAt: serverTimestamp(),
+            dataVinculo: serverTimestamp(),
+            autoGenerate: true,
+            recorrencia: modelo.recorrencia || 'mensal',
+            startMonth: vinculosAtuais.get(vinculoId)?.startMonth || dataInicio,
+            lastGeneratedMonth: vinculosAtuais.get(vinculoId)?.lastGeneratedMonth || null,
+          }, { merge: true });
+          batchCount++;
+
+          count++;
+          setProgress((count / totalSteps) * 100);
+
+          if (batchCount >= batchLimit - 5) {
+            await currentBatch.commit();
+            currentBatch = writeBatch(db);
+            batchCount = 0;
+          }
+        }
+      }
+
+      if (batchCount > 0) await currentBatch.commit();
+      setProgress(100);
+
+      const gerarObrigacoesFn = httpsCallable<
+        { competencia: string; userId: string; vinculoIds: string[] },
+        { geradas: number; puladas: number; erros: Array<{ erro: string }> }
+      >(functions, 'gerarObrigacoes');
+      const resultado = await gerarObrigacoesFn({
+        competencia: dataInicio,
+        userId: userData.officeId || user.uid,
+        vinculoIds: vinculoIdsProcessados,
+      });
+
+      const { geradas, puladas, erros } = resultado.data;
+      setSucesso(vinculoIdsProcessados.length);
+      const effectId = userData?.officeId || user.uid;
+      sendNotification(effectId, 'Vínculos salvos', `${selectedModeloIds.length} modelos foram vinculados a ${selectedClienteIds.length} clientes.`, 'success');
+      if (erros.length > 0) {
+        toast.error(`Processamento concluído com ${erros.length} erro(s). ${geradas} obrigações criadas e ${puladas} já existiam.`);
+      } else if (puladas > 0) {
+        toast.success(`${geradas} obrigações criadas na competência inicial. ${puladas} já existiam.`);
+      } else {
+        toast.success(`${geradas} obrigações criadas na competência inicial.`);
+      }
+
+      setTimeout(() => {
+        setSucesso(0);
+        setSelectedModeloIds([]);
+        setSelectedClienteIds([]);
+        if (onPublicado) onPublicado(dataInicio);
+        else onBack();
+      }, 3000);
+    } catch (e: any) {
+      console.error('Erro no vínculo em massa:', e);
+      const effectId = userData?.officeId || user.uid;
+      if (e.code === 'permission-denied') {
+        toast.error('Erro de permissão ao gerar obrigações.');
+      } else {
+        sendNotification(effectId, 'Erro', 'Ocorreu um erro ao processar o vínculo.', 'error');
+      }
+    } finally {
+      setGerando(false);
+    }
+  };
+
+  const toggleModelo = (id: string) => {
+    setSelectedModeloIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+  };
+
+  const toggleCliente = (id: string) => {
+    setSelectedClienteIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+  };
+
+  const selecionarPorRegime = (regime: string) => {
+    const ids = clientesFiltrados.filter(c => c.regime_tributario === regime).map(c => c.id);
+    setSelectedClienteIds(prev => Array.from(new Set([...prev, ...ids])));
+  };
+
+  const selecionarTodosModelos = () => {
+    setSelectedModeloIds(modelosFiltrados.map(m => m.id));
+  };
+
+  return (
+    <div className="space-y-6">
+      {gerando && (
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-md z-[300] flex items-center justify-center p-6">
+          <div className="bg-white rounded-xl p-10 max-w-md w-full shadow-2xl text-center space-y-6">
+            <div className="w-20 h-20 bg-blue-600 rounded-full flex items-center justify-center mx-auto shadow-xl">
+              <RefreshCw size={32} className="text-white animate-spin" />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-800 ">Salvando vínculos</h3>
+              <p className="text-sm text-slate-500 mt-1">Ativando modelos para os clientes e processando a competência inicial...</p>
+            </div>
+            <div className="space-y-2">
+              <div className="flex justify-between text-[10px] font-bold text-blue-600 ">
+                <span>Progresso</span>
+                <span>{Math.round(progress)}%</span>
+              </div>
+              <div className="h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+                <motion.div animate={{ width: `${progress}%` }} className="h-full bg-blue-600" />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {sucesso > 0 && (
+        <div className="fixed inset-0 bg-blue-600 z-[300] flex items-center justify-center p-6">
+          <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-center text-white space-y-6">
+            <div className="w-24 h-24 bg-white/20 rounded-full flex items-center justify-center mx-auto border border-white/30 backdrop-blur-lg">
+              <Check size={48} strokeWidth={3} />
+            </div>
+            <div>
+              <h2 className="text-3xl font-bold">Vínculos publicados!</h2>
+              <p className="text-blue-100 font-medium text-lg mt-2">{sucesso} vínculo(s) foram salvos e a competência inicial foi processada.</p>
+            </div>
+          </motion.div>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="lg:col-span-2 rounded-lg border border-slate-200 bg-white p-5 md:p-6 shadow-sm">
+          <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+            <div className="space-y-3">
+              <div className="inline-flex items-center gap-2 rounded-md border border-blue-100 bg-blue-50 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">
+                <Zap size={12} />
+                Vincular obrigações
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-slate-900">Ative modelos por competência inicial</h3>
+                <p className="mt-1 max-w-xl text-sm text-slate-500">
+                  Selecione modelos e clientes. O sistema salva os vínculos e solicita ao backend a geração da competência inicial.
+                </p>
+              </div>
+              {embedded && (
+                <button
+                  onClick={onBack}
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 transition-all hover:border-blue-300 hover:text-blue-700"
+                >
+                  <ChevronLeft size={14} />
+                  Voltar para configurações
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Modelos</p>
+                <p className="mt-1 text-2xl font-bold text-slate-900">{selectedModeloIds.length}</p>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Clientes</p>
+                <p className="mt-1 text-2xl font-bold text-slate-900">{selectedClienteIds.length}</p>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Competência</p>
+                <p className="mt-1 text-sm font-bold text-slate-900">{dataInicio || 'Não definida'}</p>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Motor</p>
+                <p className="mt-1 text-sm font-bold text-slate-900">Competência inicial</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* OBRIGACOES */}
+        <div className="bg-white border border-slate-200 rounded-lg flex flex-col h-[600px] min-h-0 shadow-sm">
+          <div className="p-6 border-b border-slate-100">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="font-bold text-slate-800 text-sm ">1. Quais obrigações vincular?</h3>
+                <p className="text-[10px] text-slate-400 font-bold mt-0.5">Escolha as regras que vão gerar as obrigações da competência</p>
+              </div>
+              <button onClick={selecionarTodosModelos} className="text-[10px] font-bold text-blue-600 hover:underline ">Selecionar Tudo</button>
+            </div>
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+                <input
+                  type="text"
+                  placeholder="Pesquisar obrigação..."
+                  value={searchModelo}
+                  onChange={e => setSearchModelo(e.target.value)}
+                  className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none focus:border-blue-500"
+                />
+              </div>
+              <select value={filtroDepartamentoModelo} onChange={e => setFiltroDepartamentoModelo(e.target.value)}
+                className="border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 outline-none focus:border-blue-500 bg-white min-w-[120px]">
+                <option value="">Depts...</option>
+                {departamentos.map(d => <option key={d.id} value={d.nome}>{d.nome}</option>)}
+              </select>
+            </div>
+          </div>
+          <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-1 custom-scrollbar">
+            {modelosFiltrados.map(m => {
+              const isSelected = selectedModeloIds.includes(m.id);
+              return (
+                <div key={m.id} onClick={() => toggleModelo(m.id)}
+                  className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all border ${isSelected ? 'bg-blue-50 border-blue-200' : 'bg-white border-transparent hover:bg-slate-50'}`}>
+                  <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${isSelected ? 'bg-blue-600 border-blue-600' : 'border-slate-200 bg-white'}`}>
+                    {isSelected && <Check size={12} className="text-white" strokeWidth={4} />}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className={`text-xs font-bold truncate ${isSelected ? 'text-blue-900' : 'text-slate-700'}`}>{m.titulo}</p>
+                    <p className="text-[9px] text-slate-400 font-bold ">{m.departamentoPrincipal || 'Sem departamento'}</p>
+                  </div>
+                  <span className="rounded-lg bg-slate-100 px-2 py-1 text-[9px] font-bold uppercase tracking-tight text-slate-500">
+                    {m.recorrencia || 'mensal'}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* CLIENTES */}
+        <div className="bg-white border border-slate-200 rounded-lg flex flex-col h-[600px] min-h-0 shadow-sm">
+          <div className="p-6 border-b border-slate-100">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="font-bold text-slate-800 text-sm ">2. Para quais clientes?</h3>
+                <p className="text-[10px] text-slate-400 font-bold mt-0.5">Monte a carteira que receberá os vínculos escolhidos</p>
+              </div>
+              <div className="flex gap-2">
+                <button onClick={() => setSelectedClienteIds(clientesFiltrados.map(c => c.id))} className="text-[10px] font-bold text-blue-600 hover:underline ">Tudo</button>
+                <button onClick={() => setSelectedClienteIds([])} className="text-[10px] font-bold text-rose-500 hover:underline ">Limpar</button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1 mb-3">
+              {['Simples Nacional', 'MEI', 'Lucro Presumido', 'Lucro Real'].map(r => (
+                <button key={r} onClick={() => selecionarPorRegime(r)}
+                  className="px-2 py-1 bg-slate-100 hover:bg-blue-100 rounded-lg text-[9px] font-bold text-slate-600 transition-all border border-slate-200">
+                  {r.split(' ')[0]}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+              <input
+                type="text"
+                placeholder="Pesquisar cliente ou CNPJ..."
+                value={searchCliente}
+                onChange={e => setSearchCliente(e.target.value)}
+                className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none focus:border-blue-500"
+              />
+            </div>
+          </div>
+          <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-1 custom-scrollbar">
+            {clientesFiltrados.map(c => {
+              const isSelected = selectedClienteIds.includes(c.id);
+              return (
+                <div key={c.id} onClick={() => toggleCliente(c.id)}
+                  className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all border ${isSelected ? 'bg-blue-50 border-blue-200' : 'bg-white border-transparent hover:bg-slate-50'}`}>
+                  <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${isSelected ? 'bg-blue-600 border-blue-600' : 'border-slate-200 bg-white'}`}>
+                    {isSelected && <Check size={12} className="text-white" strokeWidth={4} />}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className={`text-xs font-bold truncate ${isSelected ? 'text-blue-900' : 'text-slate-700'}`}>{c.nome_empresa}</p>
+                    <p className="text-[9px] text-slate-400 font-bold ">{c.regime_tributario || 'Sem Regime'}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* FOOTER ACTION */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col gap-6 shadow-sm">
+        <div className="grid gap-3 xl:grid-cols-[1.1fr_1.1fr_0.8fr]">
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Modelos selecionados</p>
+            <p className="mt-2 text-sm font-bold text-slate-900">
+              {modelosSelecionados.length ? modelosSelecionados.slice(0, 2).map(m => m.titulo).join(' • ') : 'Nenhum modelo selecionado'}
+            </p>
+            {modelosSelecionados.length > 2 && (
+              <p className="mt-1 text-[11px] font-medium text-slate-500">+{modelosSelecionados.length - 2} modelo(s)</p>
+            )}
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Clientes selecionados</p>
+            <p className="mt-2 text-sm font-bold text-slate-900">
+              {clientesSelecionados.length ? clientesSelecionados.slice(0, 2).map(c => c.nome_empresa).join(' • ') : 'Nenhum cliente selecionado'}
+            </p>
+            {clientesSelecionados.length > 2 && (
+              <p className="mt-1 text-[11px] font-medium text-slate-500">+{clientesSelecionados.length - 2} cliente(s)</p>
+            )}
+          </div>
+          <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4">
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-blue-500">Resultado esperado</p>
+            <p className="mt-2 text-sm font-bold text-slate-900">
+              {selectedModeloIds.length * selectedClienteIds.length} vínculo(s) a publicar
+            </p>
+            <p className="mt-1 text-[11px] font-medium text-slate-500">Depois do vínculo, o sistema gera obrigações idempotentes por competência.</p>
+          </div>
+        </div>
+
+        <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="flex flex-col md:flex-row gap-6">
+            <div className="space-y-2">
+              <label className="text-[10px] font-bold text-slate-400 pl-1">Competência inicial</label>
+              <input
+                type="month"
+                value={dataInicio}
+                onChange={e => setDataInicio(e.target.value)}
+                className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-blue-500 transition-all w-48"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-[10px] font-bold text-slate-400 pl-1">Regra do fluxo</label>
+              <div className="flex h-11 items-center rounded-xl border border-blue-100 bg-blue-50 px-4 text-[10px] font-bold text-blue-700">
+                Modelo define. Vínculo ativa. Sistema gera.
+              </div>
+            </div>
+          </div>
+
+          <button
+            onClick={handleGerar}
+            disabled={selectedModeloIds.length === 0 || selectedClienteIds.length === 0 || gerando}
+            className="bg-blue-600 hover:bg-blue-700 disabled:bg-slate-100 disabled:text-slate-400 text-white px-8 py-4 rounded-xl font-bold transition-all flex flex-col items-center min-w-[250px] group active:scale-95"
+          >
+            <div className="flex items-center gap-2">
+              <Zap size={18} fill="currentColor" />
+              <span className=" text-sm">Vincular obrigações</span>
+            </div>
+            <span className="text-[9px] text-blue-200 mt-1 ">
+              {selectedModeloIds.length} modelos • {selectedClienteIds.length} clientes • {dataInicio}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* VÍNCULOS ATIVOS */}
+      <div className="space-y-4 pt-6">
+        <div className="grid gap-3 md:grid-cols-3">
+          <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Automação ativa</p>
+            <p className="mt-1 text-2xl font-bold text-slate-900">{resumoAutomacao.ativos}</p>
+            <p className="mt-1 text-[11px] text-slate-500">Vínculos ativos que entram na pré-geração automática.</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Próxima competência</p>
+            <p className="mt-1 text-sm font-bold text-slate-900">{formatCompetenciaLabel(resumoAutomacao.proximaCompetencia)}</p>
+            <p className="mt-1 text-[11px] text-slate-500">
+              {resumoAutomacao.janelaAberta
+                ? 'A janela global de 10 dias já está aberta para pré-geração.'
+                : 'A próxima competência ainda aguarda a abertura da janela global de 10 dias.'}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Pausados ou inativos</p>
+            <p className="mt-1 text-2xl font-bold text-slate-900">{resumoAutomacao.pausados}</p>
+            <p className="mt-1 text-[11px] text-slate-500">Esses vínculos ficam fora da automação até serem reativados.</p>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-blue-100 bg-blue-50/70 px-4 py-4 shadow-sm">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-blue-600">Apoio operacional</p>
+              <p className="mt-1 text-sm font-bold text-slate-900">Processar competência sob demanda</p>
+              <p className="mt-1 text-[11px] text-slate-500">Use quando quiser adiantar um mês específico ou validar a geração sem esperar a janela automática.</p>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <input
+                type="month"
+                value={competenciaManual}
+                onChange={e => setCompetenciaManual(e.target.value)}
+                className="rounded-xl border border-blue-100 bg-white px-3 py-2 text-xs font-bold text-slate-700 outline-none focus:border-blue-400"
+              />
+              <button
+                onClick={handleProcessarCompetencia}
+                disabled={processandoCompetencia}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-blue-500/20 transition-all hover:bg-blue-700 disabled:opacity-50"
+              >
+                {processandoCompetencia ? <RefreshCw size={14} className="animate-spin" /> : <Zap size={14} />}
+                <span>Processar competência</span>
+              </button>
+            </div>
+          </div>
+          {ultimoProcessamentoManual && (
+            <div className="mt-4 rounded-2xl border border-white/80 bg-white/90 px-4 py-3 shadow-sm">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Último processamento sob demanda</p>
+                  <p className="mt-1 text-sm font-bold text-slate-900">{formatCompetenciaLabel(ultimoProcessamentoManual.competencia)}</p>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Executado em {new Date(ultimoProcessamentoManual.processedAt).toLocaleString('pt-BR')}
+                  </p>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2 text-center">
+                    <p className="text-[10px] font-bold uppercase tracking-tight text-emerald-600">Criadas</p>
+                    <p className="mt-1 text-lg font-bold text-emerald-700">{ultimoProcessamentoManual.geradas}</p>
+                  </div>
+                  <div className="rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-center">
+                    <p className="text-[10px] font-bold uppercase tracking-tight text-amber-600">Existiam</p>
+                    <p className="mt-1 text-lg font-bold text-amber-700">{ultimoProcessamentoManual.puladas}</p>
+                  </div>
+                  <div className="rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-center">
+                    <p className="text-[10px] font-bold uppercase tracking-tight text-rose-600">Erros</p>
+                    <p className="mt-1 text-lg font-bold text-rose-700">{ultimoProcessamentoManual.erros}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Origens publicadas</h3>
+              <p className="text-[10px] text-slate-400 font-medium tracking-tight">Cada vínculo conecta cliente e modelo para gerar obrigações por competência</p>
+            </div>
+          </div>
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Buscar por cliente ou modelo..."
+              value={searchVinculo}
+              onChange={e => setSearchVinculo(e.target.value)}
+              className="bg-white border border-slate-200 rounded-lg pl-9 pr-4 py-1.5 text-[11px] font-bold text-slate-700 outline-none focus:border-blue-500 w-64 transition-all"
+            />
+          </div>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+          <div className="max-h-[350px] overflow-y-auto custom-scrollbar">
+            {vinculosAtivos.length === 0 ? (
+              <div className="p-12 text-center text-slate-400">
+                <LinkIcon size={32} className="mx-auto mb-3 opacity-20" />
+                <p className="text-xs font-bold">Nenhuma origem publicada</p>
+                <p className="text-[10px]">Publique um lote acima para criar os vínculos da competência</p>
+              </div>
+            ) : vinculosFiltrados.length === 0 ? (
+              <div className="p-12 text-center text-slate-400">
+                <Search size={28} className="mx-auto mb-3 opacity-20" />
+                <p className="text-xs font-bold">Nenhum vínculo encontrado</p>
+                <p className="text-[10px]">Ajuste a busca para localizar cliente ou modelo vinculado</p>
+              </div>
+            ) : (
+              <table className="w-full text-left border-collapse">
+                <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 z-10">
+                  <tr>
+                    <th className="px-6 py-3 text-[9px] font-black uppercase tracking-wider text-slate-500">Cliente / Empresa</th>
+                    <th className="px-6 py-3 text-[9px] font-black uppercase tracking-wider text-slate-500">Modelo vinculado</th>
+                    <th className="px-6 py-3 text-[9px] font-black uppercase tracking-wider text-slate-500 text-center">Recorrência</th>
+                    <th className="px-6 py-3 text-[9px] font-black uppercase tracking-wider text-slate-500 text-center">Automação</th>
+                    <th className="px-6 py-3 text-[9px] font-black uppercase tracking-wider text-slate-500 w-10 text-right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {vinculosFiltrados.map(v => {
+                    const c = clientes.find(client => client.id === v.clienteId);
+                    const m = modelos.find(model => model.id === v.modeloId);
+                    const ultimaCompetenciaReal = getMaiorCompetenciaObrigacoesPorVinculo(obrigacoes, v.id);
+                    const ultimaCompetencia = ultimaCompetenciaReal || null;
+                    const proximaCompetencia = ultimaCompetencia
+                      ? addMonthsToCompetencia(ultimaCompetencia, 1) || dataInicio
+                      : (v.startMonth || dataInicio);
+                    const competenciaEmJanela = competenciaPreGeracaoGlobal && competenciaPreGeracaoGlobal === proximaCompetencia;
+                    return (
+                      <tr key={v.id} className="hover:bg-slate-50/50 transition-colors group">
+                        <td className="px-6 py-4">
+                          <p className="text-xs font-bold text-slate-800">{c?.nome_empresa || 'Cliente não encontrado'}</p>
+                          <p className="text-[9px] text-slate-400 font-bold">{c?.cnpj}</p>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-2">
+                            <div className="size-2 rounded-full bg-blue-500" />
+                            <span className="text-xs font-bold text-slate-700">{m?.titulo || 'Modelo não encontrado'}</span>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 text-center">
+                          <span className="text-[10px] bg-slate-100 px-2.5 py-1 rounded-md font-black text-slate-500 uppercase tracking-tighter">
+                            {v.recorrencia || 'mensal'}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex flex-col items-center gap-2">
+                            <button
+                              onClick={() => toggleAutoGenerate(v.id!, !!v.autoGenerate)}
+                              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all border ${v.autoGenerate ? 'bg-emerald-50 border-emerald-100 text-emerald-700' : 'bg-slate-50 border-slate-100 text-slate-400'}`}
+                            >
+                              <div className={`size-2.5 rounded-full transition-all ${v.autoGenerate ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]' : 'bg-slate-300'}`} />
+                              <span className="text-[10px] font-black uppercase tracking-tight">{v.autoGenerate ? 'Ativo' : 'Pausado'}</span>
+                            </button>
+                            <div className="space-y-1 text-center">
+                              <p className="text-[10px] font-bold text-slate-500">
+                                Última: <span className="text-slate-700">{ultimaCompetencia ? formatCompetenciaLabel(ultimaCompetencia) : 'Ainda não gerada'}</span>
+                              </p>
+                              <p className="text-[10px] font-bold text-slate-500">
+                                Próxima: <span className="text-slate-700">{formatCompetenciaLabel(proximaCompetencia)}</span>
+                              </p>
+                              <p className={`text-[9px] font-black uppercase tracking-tight ${competenciaEmJanela ? 'text-blue-600' : 'text-slate-400'}`}>
+                                {competenciaEmJanela ? 'Na janela dos 10 dias' : 'Fora da janela global'}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <div className="flex items-center justify-end gap-1 opacity-0 transition-all group-hover:opacity-100">
+                            <button
+                              onClick={() => handleProcessarCompetenciaPorVinculo(v.id!)}
+                              disabled={processandoVinculoId === v.id}
+                              title="Processar esta competência só para este vínculo"
+                              className="p-2 text-slate-300 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all disabled:opacity-50"
+                            >
+                              {processandoVinculoId === v.id ? <RefreshCw size={14} className="animate-spin" /> : <Zap size={14} />}
+                            </button>
+                            <button
+                              onClick={() => removerVinculo(v.id!)}
+                              className="p-2 text-slate-200 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Modal: Modelo de Obrigação ───────────────────────────────
+function ModeloFormModal({ modelo, userData, onClose }: { modelo: ModeloObrigacaoType | null; userData: any; onClose: () => void }) {
+  const { currentUser } = useAuth();
+  const departamentos = useDepartamentosData();
+  const isEditing = !!modelo;
+  const [form, setForm] = useState({
+    titulo: modelo?.titulo ?? '',
+    apelido: modelo?.apelido ?? '',
+    descricao: modelo?.descricao ?? '',
+    prioridade: modelo?.prioridade ?? 'media' as ObrigacaoPrioridade,
+    recorrencia: modelo?.recorrencia ?? 'mensal' as ObrigacaoRecorrencia, // Default mensal para contabilidade
+    checklist: modelo?.checklist ?? [] as ChecklistItem[],
+    regimes: modelo?.regimes ?? [] as string[],
+    atividades: modelo?.atividades ?? [] as string[],
+    tipoObrigacao: modelo?.tipoObrigacao ?? 'Pagamento' as TipoObrigacao,
+    departamentoPrincipal: modelo?.departamentoPrincipal ?? 'Fiscal',
+    exibirPortalCliente: modelo?.exibirPortalCliente ?? true,
+    geraGuiaPagamento: modelo?.geraGuiaPagamento ?? ((modelo?.tipoObrigacao ?? 'Pagamento') === 'Pagamento'),
+    configVencimento: modelo?.configVencimento ?? {
+      diaBase: 20,
+      regra: 'mes_subsequente',
+      ajusteFDS: 'antecipar',
+      marginDays: 2,
+      mesesOffset: 1,
+      regraDiaNaoUtil: 'corridos_antecipa',
+    } as ConfigVencimento,
+    excecoesVencimento: (modelo?.excecoesVencimento || {}) as Record<number, number>,
+    observacaoCliente: modelo?.observacaoCliente ?? '',
+    autoGenerateNext: modelo?.autoGenerateNext ?? false,
+    aguardandoCliente: modelo?.aguardandoCliente ?? false,
+    entregaFisica: modelo?.entregaFisica ?? false,
+    controleVencimento: modelo?.controleVencimento ?? true,
+    sabadoUtil: modelo?.sabadoUtil ?? false,
+    recalculo: modelo?.recalculo ?? false,
+    permissaoAcesso: modelo?.permissaoAcesso ?? false,
+    novoItem: '',
+  });
+
+  // Estado para simulação
+  const [simCompetencia, setSimCompetencia] = useState('');
+  const [simResultado, setSimResultado] = useState('');
+
+  // Funções para Exceções
+  const [exMes, setExMes] = useState(1);
+  const [exDia, setExDia] = useState(15);
+  const [propagarMudancas, setPropagarMudancas] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState('');
+
+  const set = (f: string, v: any) => setForm(x => ({ ...x, [f]: v }));
+
+  const addItem = () => {
+    const txt = form.novoItem.trim();
+    if (!txt) return;
+    set('checklist', [...form.checklist, { id: crypto.randomUUID(), texto: txt, concluido: false }]);
+    set('novoItem', '');
+  };
+
+  const removeItem = (id: string) => set('checklist', form.checklist.filter((c: ChecklistItem) => c.id !== id));
+
+  const handleSalvar = async () => {
+    if (!form.titulo.trim()) { setErro('Informe o título.'); return; }
+    const user = currentUser;
+    if (!user) return;
+    setSalvando(true);
+    const ownerId = modelo?.userId || userData.officeId || user.uid;
+    const payload: any = {
+      userId: ownerId,
+      titulo: form.titulo.trim(),
+      apelido: form.apelido.trim(),
+      descricao: form.descricao || null,
+      prioridade: form.prioridade,
+      recorrencia: form.recorrencia,
+      checklist: form.checklist,
+      regimes: form.regimes,
+      atividades: form.atividades,
+      tipoObrigacao: form.tipoObrigacao,
+      departamentoPrincipal: form.departamentoPrincipal,
+      exibirPortalCliente: form.exibirPortalCliente,
+      geraGuiaPagamento: form.tipoObrigacao === 'Pagamento' ? form.geraGuiaPagamento : false,
+      aguardandoCliente: form.aguardandoCliente,
+      configVencimento: form.configVencimento,
+      excecoesVencimento: form.excecoesVencimento,
+      observacaoCliente: form.observacaoCliente.trim() || null,
+      autoGenerateNext: form.autoGenerateNext,
+      entregaFisica: form.entregaFisica,
+      controleVencimento: form.controleVencimento,
+      sabadoUtil: form.sabadoUtil,
+      recalculo: form.recalculo,
+      permissaoAcesso: form.permissaoAcesso,
+      updatedAt: serverTimestamp(),
+    };
+    try {
+      if (isEditing && modelo) {
+        await updateDoc(doc(db, 'modelos_obrigacoes', modelo.id), payload);
+        sendNotification(user.uid, 'Modelo Atualizado', `As regras da obrigação "${payload.titulo}" foram salvas.`, 'success');
+
+        // Propagação do Master Edit
+        if (propagarMudancas) {
+          const q = query(
+            collection(db, 'obrigacoes'),
+            where('userId', '==', ownerId)
+          );
+          const snapshot = await getDocs(q);
+          let batch = writeBatch(db);
+          let pendingWrites = 0;
+          let propagatedCount = 0;
+
+          for (const d of snapshot.docs) {
+            const obrigacaoData = d.data() as Obrigacao;
+            if (obrigacaoData.modeloId !== modelo.id || obrigacaoData.status === 'concluido') continue;
+            batch.update(d.ref, {
+              userId: obrigacaoData.userId || ownerId,
+              titulo: payload.titulo,
+              descricao: payload.descricao,
+              prioridade: payload.prioridade,
+              departamentoPrincipal: payload.departamentoPrincipal,
+              tipoObrigacao: payload.tipoObrigacao,
+              exibirPortalCliente: payload.exibirPortalCliente,
+              geraGuiaPagamento: payload.geraGuiaPagamento,
+              checklist: payload.checklist.map((c: ChecklistItem) => ({ ...c, concluido: false })),
+              updatedAt: serverTimestamp()
+            });
+            pendingWrites += 1;
+            propagatedCount += 1;
+
+            if (pendingWrites === 450) {
+              await batch.commit();
+              batch = writeBatch(db);
+              pendingWrites = 0;
+            }
+          }
+          if (pendingWrites > 0) await batch.commit();
+          sendNotification(user.uid, 'Sincronização Ativa', `Alterações propagadas para as obrigações em aberto.`, 'info');
+        }
+
+      } else {
+        await addDoc(collection(db, 'modelos_obrigacoes'), { ...payload, userId: userData.officeId || user.uid, createdAt: serverTimestamp() });
+        sendNotification(user.uid, 'Novo Modelo Criado', `"${payload.titulo}" foi adicionado à sua biblioteca.`, 'success');
+      }
+      onClose();
+    } catch (e) {
+      console.error('Erro ao salvar modelo:', e);
+      setErro('Erro ao salvar: ' + (e instanceof Error ? e.message : 'Verifique sua conexão.'));
+      setSalvando(false);
+    }
+  };
+
+  const simular = () => {
+    if (!simCompetencia) return;
+    const config = form.configVencimento;
+    const [ano, mes] = simCompetencia.split('-').map(Number);
+    const vencimentoCalculado = calcularVencimentoInteligente(config, simCompetencia, form.excecoesVencimento, form.sabadoUtil);
+    const resVencDate = new Date(`${vencimentoCalculado}T12:00:00`);
+    const [yV, mV, dV] = vencimentoCalculado.split('-');
+
+    // Meta
+    const margin = config.marginDays || 0;
+    const dateMeta = new Date(resVencDate);
+    dateMeta.setDate(resVencDate.getDate() - margin);
+    const dMetaStr = dateMeta.toISOString().split('T')[0];
+    const [yM, mM, dM] = dMetaStr.split('-');
+
+    // Nomes de meses
+    const meses = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+    const nomeMesComp = meses[mes - 1];
+
+    setSimResultado(
+      `<div class="space-y-1">
+ <p class="text-slate-600 font-medium">Referente à Competência <b>${nomeMesComp}/${ano}</b>:</p>
+ <p class="text-[11px] text-slate-900 font-bold flex items-center gap-1.5">
+ 📅 Vencimento será em: <span class="text-blue-600 underline">${dV}/${mV}/${yV}</span>
+ ${(config.regraDiaNaoUtil && config.regraDiaNaoUtil !== 'corridos_nao_altera') ? '<span class="text-amber-600 text-[9px] font-bold ">(Ajustado conforme a regra de dia não útil)</span>' : ''}
+ </p>
+ <p class="text-[10px] text-blue-600 font-bold flex items-center gap-1.5 mt-1">
+ 🎯 Meta Interna (Final): <span>${dM}/${mM}/${yM}</span>
+ <span class="text-[9px] text-slate-400 font-medium">(Prazo para a equipe concluir a obrigação)</span>
+ </p>
+ </div>`
+    );
+  };
+
+  const addExcecao = () => {
+    if (form.excecoesVencimento[exMes]) return;
+    set('excecoesVencimento', { ...form.excecoesVencimento, [exMes]: exDia });
+  };
+
+  const removeExcecao = (mes: number) => {
+    const next = { ...form.excecoesVencimento };
+    delete next[mes];
+    set('excecoesVencimento', next);
+  };
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+      <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-white rounded-lg shadow-2xl w-full max-w-xl overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">{isEditing ? 'Editar modelo de obrigação' : 'Novo modelo de obrigação'}</h2>
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400"><X size={18} /></button>
+        </div>
+
+        <div className="p-6 space-y-4 max-h-[68vh] overflow-y-auto">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold text-slate-500 mb-1.5">Nome do modelo <span className="text-rose-500">*</span></label>
+              <input
+                autoFocus
+                type="text"
+                value={form.titulo}
+                onChange={e => set('titulo', e.target.value)}
+                placeholder="Ex.: DAS - Simples Nacional"
+                className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 placeholder:text-slate-400"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1.5">Tipo de obrigação</label>
+              <select
+                value={form.tipoObrigacao}
+                onChange={e => {
+                  const tipo = e.target.value as TipoObrigacao;
+                  set('tipoObrigacao', tipo);
+                  set('geraGuiaPagamento', tipo === 'Pagamento');
+                }}
+                className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 bg-white"
+              >
+                {TIPOS_OBRIGACAO_OPCOES.map(tipo => <option key={tipo.id} value={tipo.id}>{tipo.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1.5">Departamento</label>
+              <select
+                value={form.departamentoPrincipal}
+                onChange={e => set('departamentoPrincipal', e.target.value)}
+                className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 bg-white"
+              >
+                <option value="">Selecionar...</option>
+                {departamentos.map(d => <option key={d.id} value={d.nome}>{d.nome}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1.5">Meta Interna</label>
+              <div className="relative">
+                <input
+                  type="number"
+                  min={0}
+                  value={form.configVencimento.marginDays || 0}
+                  onChange={e => set('configVencimento', { ...form.configVencimento, marginDays: parseInt(e.target.value) || 0 })}
+                  className="w-full border border-slate-200 rounded-xl px-3 py-2.5 pr-16 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 bg-white"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">dias antes</span>
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1.5">Frequência</label>
+              <select
+                value={form.recorrencia}
+                onChange={e => set('recorrencia', e.target.value)}
+                className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 bg-white"
+              >
+                {RECORRENCIAS.filter(r => r.id !== 'nenhuma').map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1.5">Meses</label>
+              <input
+                type="number"
+                min={0}
+                value={form.configVencimento.mesesOffset ?? 0}
+                onChange={e => set('configVencimento', {
+                  ...form.configVencimento,
+                  mesesOffset: parseInt(e.target.value) || 0,
+                  regra: (parseInt(e.target.value) || 0) <= 0 ? 'mes_atual' : (parseInt(e.target.value) || 0) === 1 ? 'mes_subsequente' : 'segundo_mes_subsequente',
+                })}
+                className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 bg-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1.5">Data do vencimento</label>
+              <input
+                type="number"
+                min={1}
+                max={31}
+                value={form.configVencimento.diaBase}
+                onChange={e => set('configVencimento', { ...form.configVencimento, diaBase: parseInt(e.target.value) || 1 })}
+                className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 bg-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1.5">Data não útil</label>
+              <select
+                value={form.configVencimento.regraDiaNaoUtil || 'corridos_antecipa'}
+                onChange={e => set('configVencimento', {
+                  ...form.configVencimento,
+                  regraDiaNaoUtil: e.target.value as RegraDiaNaoUtil,
+                  ajusteFDS: e.target.value === 'corridos_antecipa' ? 'antecipar' : e.target.value === 'corridos_nao_altera' ? 'manter' : 'postergar',
+                })}
+                className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 bg-white"
+              >
+                {REGRAS_DIA_NAO_UTIL.map(regra => <option key={regra.id} value={regra.id}>{regra.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1.5">Sábado é dia útil?</label>
+              <select
+                value={form.sabadoUtil ? 'true' : 'false'}
+                onChange={e => set('sabadoUtil', e.target.value === 'true')}
+                className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 bg-white"
+              >
+                <option value="true">Sim</option>
+                <option value="false">Não</option>
+              </select>
+            </div>
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold text-slate-500 mb-1.5">Observações</label>
+              <textarea
+                value={form.descricao}
+                onChange={e => set('descricao', e.target.value)}
+                rows={3}
+                className="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 bg-white resize-none"
+              />
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+            <p className="text-sm font-semibold text-slate-700">Simular vencimento</p>
+            <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 items-end">
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 mb-1.5">Competência</label>
+                <input
+                  type="month"
+                  value={simCompetencia}
+                  onChange={e => setSimCompetencia(e.target.value)}
+                  className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 bg-white"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={simular}
+                className="px-4 py-2.5 rounded-xl border border-blue-200 bg-white text-sm font-semibold text-blue-600 hover:bg-blue-50"
+              >
+                Simular vencimento
+              </button>
+            </div>
+            {simResultado && (
+              <div className="rounded-xl border border-blue-100 bg-white px-3 py-2.5 text-sm font-medium text-slate-700" dangerouslySetInnerHTML={{ __html: simResultado }} />
+            )}
+          </div>
+
+          {erro && <p className="text-xs text-rose-500 font-semibold bg-rose-50 px-3 py-2 rounded-lg">{erro}</p>}
+        </div>
+
+        <div className="flex flex-col gap-3 px-6 py-4 border-t border-slate-100 bg-slate-50/50">
+          {isEditing && (
+            <label className="flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50/40 px-4 py-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={propagarMudancas}
+                onChange={e => setPropagarMudancas(e.target.checked)}
+                className="w-4 h-4 accent-blue-600"
+              />
+              <div>
+                <p className="text-xs font-bold text-blue-700 uppercase">Propagar alterações</p>
+                <p className="text-[10px] text-blue-500 font-medium">Atualiza automaticamente as obrigações pendentes baseadas neste modelo.</p>
+              </div>
+            </label>
+          )}
+          <div className="flex gap-3">
+            <button onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancelar</button>
+            <button
+              onClick={handleSalvar}
+              disabled={salvando}
+              className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold disabled:opacity-60 flex items-center justify-center gap-2"
+            >
+              {salvando ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <Check size={15} />}
+              {salvando ? 'Salvando...' : 'Salvar modelo'}
+            </button>
+          </div>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+
+// ── Função Auxiliar de Inicialização ────────────────────────
+function obrigacaoVazia(): Omit<Obrigacao, 'id' | 'userId' | 'createdAt' | 'updatedAt'> {
+  return {
+    titulo: '',
+    descricao: '',
+    clienteId: '',
+    status: 'pendente' as ObrigacaoStatus,
+    prioridade: 'media' as ObrigacaoPrioridade,
+    dataVencimento: '',
+    dataMeta: '',
+    departamentoPrincipal: '',
+    responsavelId: '',
+    recorrencia: 'nenhuma' as ObrigacaoRecorrencia,
+    checklist: [] as ChecklistItem[],
+    tagIds: [] as string[],
+    observacaoCliente: '',
+    modeloId: '',
+    autoGenerateNext: false,
+    exibirPortalCliente: true,
+    geraGuiaPagamento: true,
+    tipoObrigacao: 'Pagamento' as const,
+    linkDocumento: '',
+    aguardandoCliente: false,
+  };
+}
+
+// ── Modal: Obrigação (criar / editar) ───────────────────────
+interface ObrigacaoFormModalProps {
+  obrigacao: Obrigacao | null; dataInicial: string; modeloInicial: ModeloObrigacaoType | null;
+  clientes: Cliente[]; funcionarios: Funcionario[]; tags: TagObrigacao[]; modelos: ModeloObrigacaoType[];
+  userData: any;
+  onClose: () => void;
+}
+
+function ObrigacaoFormModal({ obrigacao, dataInicial, modeloInicial, clientes, funcionarios, tags, modelos, userData, onClose }: ObrigacaoFormModalProps) {
+  const departamentos = useDepartamentosData();
+  const isEditing = !!obrigacao;
+  const { currentUser, isModuloBloqueado: checkModulo } = useAuth();
+  const portalBloqueadoPlano = checkModulo('portal'); // Essencial: não pode usar Portal
+  const configPadrao: ConfigVencimento = {
+    diaBase: 20,
+    regra: 'mes_subsequente',
+    ajusteFDS: 'antecipar',
+    marginDays: 2,
+    mesesOffset: 1,
+    regraDiaNaoUtil: 'corridos_antecipa',
+  };
+
+  // Para o fluxo novo, só tratamos como origem controlada quando há modeloId explícito
+  const modelMatch = useMemo(() => {
+    if (obrigacao?.modeloId) return modelos.find(m => m.id === obrigacao.modeloId);
+    return modeloInicial;
+  }, [obrigacao, modeloInicial, modelos]);
+
+  const isLocked = !!(userData?.role === 'staff' && modelMatch);
+
+  const [form, setForm] = useState(() => {
+    if (obrigacao) {
+      return {
+        titulo: obrigacao.titulo, descricao: obrigacao.descricao ?? '',
+        clienteId: obrigacao.clienteId ?? '', status: obrigacao.status,
+        prioridade: obrigacao.prioridade, dataVencimento: obrigacao.dataVencimento ?? '',
+        dataMeta: obrigacao.dataMeta ?? '',
+        departamentoPrincipal: obrigacao.departamentoPrincipal ?? '',
+        responsavelId: obrigacao.responsavelId ?? '', recorrencia: obrigacao.recorrencia ?? 'nenhuma' as ObrigacaoRecorrencia,
+        configVencimento: modelMatch?.configVencimento ?? configPadrao,
+        sabadoUtil: obrigacao.sabadoUtil ?? modelMatch?.sabadoUtil ?? false,
+        checklist: obrigacao.checklist ?? [] as ChecklistItem[],
+        tagIds: obrigacao.tagIds ?? [] as string[],
+        observacaoCliente: obrigacao.observacaoCliente ?? '',
+        modeloId: obrigacao.modeloId ?? '',
+        autoGenerateNext: obrigacao.autoGenerateNext ?? false,
+        exibirPortalCliente: obrigacao.exibirPortalCliente ?? true,
+        geraGuiaPagamento: obrigacao.geraGuiaPagamento ?? true,
+        tipoObrigacao: obrigacao.tipoObrigacao ?? 'Pagamento',
+        linkDocumento: obrigacao.linkDocumento ?? '',
+        aguardandoCliente: obrigacao.aguardandoCliente ?? false,
+        novoItem: '',
+      };
+    }
+    const base = {
+      ...obrigacaoVazia(),
+      dataVencimento: dataInicial,
+      departamentoPrincipal: modeloInicial?.departamentoPrincipal ?? '',
+      novoItem: '',
+      tagIds: [] as string[],
+      checklist: [] as ChecklistItem[],
+      modeloId: modeloInicial?.id ?? '',
+      aguardandoCliente: false,
+      configVencimento: modeloInicial?.configVencimento ?? configPadrao,
+      sabadoUtil: modeloInicial?.sabadoUtil ?? false,
+    };
+    if (modeloInicial) {
+      return {
+        ...base, titulo: modeloInicial.titulo, descricao: modeloInicial.descricao ?? '',
+        prioridade: modeloInicial.prioridade, recorrencia: modeloInicial.recorrencia ?? 'nenhuma',
+        checklist: (modeloInicial.checklist || []).map(c => ({ ...c, concluido: false })),
+        observacaoCliente: modeloInicial.observacaoCliente ?? '',
+        autoGenerateNext: modeloInicial.autoGenerateNext ?? false,
+        tipoObrigacao: modeloInicial.tipoObrigacao ?? 'Pagamento',
+        geraGuiaPagamento: modeloInicial.geraGuiaPagamento ?? ((modeloInicial.tipoObrigacao ?? 'Pagamento') === 'Pagamento'),
+      };
+    }
+    return base;
+  });
+  const origemControladaPorModelo = !!modelMatch || !!form.modeloId;
+
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState('');
+  const [simCompetencia, setSimCompetencia] = useState('');
+  const [simResultado, setSimResultado] = useState('');
+
+  const set = (f: string, v: any) => setForm(x => ({ ...x, [f]: v }));
+
+  const simularVencimento = () => {
+    if (!simCompetencia) return;
+    const vencimento = calcularVencimentoInteligente(
+      form.configVencimento,
+      simCompetencia,
+      undefined,
+      form.sabadoUtil,
+    );
+    const dataVencimento = new Date(`${vencimento}T12:00:00`);
+    const dataMeta = new Date(dataVencimento);
+    dataMeta.setDate(dataMeta.getDate() - (form.configVencimento.marginDays || 0));
+    setSimResultado(`${formatDate(vencimento)} | Meta interna: ${formatDate(dataMeta.toISOString().split('T')[0])}`);
+  };
+
+  const addItem = () => {
+    if (isLocked) return;
+    const txt = form.novoItem.trim();
+    if (!txt) return;
+    set('checklist', [...form.checklist, { id: crypto.randomUUID(), texto: txt, concluido: false }]);
+    set('novoItem', '');
+  };
+
+  const toggleCheck = (id: string) =>
+    set('checklist', form.checklist.map((c: ChecklistItem) => c.id === id ? { ...c, concluido: !c.concluido } : c));
+
+  const handleSalvar = async () => {
+    if (!obrigacao || !isEditing) { setErro('Criação manual de obrigações está desativada. Use modelos e vínculos.'); return; }
+    if (!form.titulo.trim()) { setErro('Informe o título da obrigação.'); return; }
+    setSalvando(true); setErro('');
+    const user = currentUser;
+    if (!user) { setErro('Usuário não autenticado.'); setSalvando(false); return; }
+    try {
+      const competenciaBase =
+        obrigacao?.mesCompetencia ||
+        (dataInicial ? dataInicial.slice(0, 7) : '') ||
+        new Date().toISOString().slice(0, 7);
+      const dataVencimentoCalculada = form.dataVencimento
+        || calcularVencimentoInteligente(form.configVencimento, competenciaBase, undefined, form.sabadoUtil);
+      let dataMetaCalculada = form.dataMeta || null;
+      if (!dataMetaCalculada) {
+        const dataMetaBase = new Date(`${dataVencimentoCalculada}T12:00:00`);
+        dataMetaBase.setDate(dataMetaBase.getDate() - (form.configVencimento.marginDays || 0));
+        dataMetaCalculada = dataMetaBase.toISOString().split('T')[0];
+      }
+
+      let payload: any = {
+        status: form.status,
+        responsavelId: form.responsavelId || null,
+        checklist: form.checklist,
+        updatedAt: serverTimestamp(),
+      };
+
+      if (!isLocked) {
+        payload = {
+          ...payload,
+          titulo: form.titulo.trim(),
+          descricao: form.descricao || null,
+          clienteId: form.clienteId || null,
+          prioridade: form.prioridade,
+          dataVencimento: dataVencimentoCalculada || null,
+          dataMeta: dataMetaCalculada || null,
+          recorrencia: form.recorrencia || 'nenhuma',
+          tagIds: form.tagIds,
+          modeloId: form.modeloId || null,
+          observacaoCliente: form.observacaoCliente || null,
+          autoGenerateNext: form.autoGenerateNext || false,
+          exibirPortalCliente: form.exibirPortalCliente,
+          geraGuiaPagamento: form.tipoObrigacao === 'Pagamento' ? form.geraGuiaPagamento : false,
+          tipoObrigacao: form.tipoObrigacao,
+          departamentoPrincipal: form.departamentoPrincipal || null,
+          linkDocumento: form.linkDocumento || null,
+          aguardandoCliente: form.aguardandoCliente || false,
+          configVencimento: form.configVencimento,
+          sabadoUtil: form.sabadoUtil,
+          mesCompetencia: competenciaBase,
+        };
+      }
+      if (form.status === 'concluido' && (!obrigacao || obrigacao.status !== 'concluido')) {
+        payload.concluidoEm = new Date().toISOString();
+        payload.concluidoPor = user.displayName || user.email || '';
+      }
+      await updateDoc(doc(db, 'obrigacoes', obrigacao.id), payload);
+
+      sendNotification(
+        user.uid,
+        'Obrigação atualizada',
+        `A obrigação "${form.titulo}" foi atualizada com sucesso.`,
+        'info'
+      );
+
+      onClose();
+    } catch (err: any) {
+      console.error('Erro ao salvar obrigação:', err);
+      if (err.code === 'permission-denied') {
+        setErro('Permissão negada. Verifique se você tem autorização para realizar esta operação.');
+      } else {
+        setErro('Erro ao salvar. Verifique sua conexão e tente novamente.');
+      }
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[200] flex items-center justify-center p-4"
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <motion.div initial={{ scale: 0.95, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, y: 20 }}
+        className="bg-white rounded-lg shadow-2xl w-full max-w-xl overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">
+              {origemControladaPorModelo ? 'Editar obrigação' : 'Editar obrigação legada'}
+            </h2>
+            {isLocked && <p className="text-[9px] text-blue-600 font-bold ">Biblioteca Blindada: Bloqueio Ativo</p>}
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400"><X size={18} /></button>
+        </div>
+
+        <div className="p-6 space-y-4 max-h-[68vh] overflow-y-auto">
+          {origemControladaPorModelo ? (
+            <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-4">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-blue-600">Origem da obrigação</p>
+              <div className="mt-2 grid gap-3 md:grid-cols-3">
+                <div>
+                  <p className="text-[10px] font-bold text-slate-400">Modelo</p>
+                  <p className="text-sm font-bold text-slate-800">{modelMatch?.titulo || form.titulo}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold text-slate-400">Recorrência</p>
+                  <p className="text-sm font-bold text-slate-800">{modelMatch?.recorrencia || form.recorrencia || 'nenhuma'}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold text-slate-400">Leitura</p>
+                  <p className="text-sm font-bold text-slate-800">Obrigação derivada de vínculo/modelo</p>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-amber-100 bg-amber-50/70 p-4">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-amber-600">Obrigação legada</p>
+              <p className="mt-2 text-sm font-medium text-slate-700">Este item foi criado antes do fluxo por vínculo. Ele continua editável, mas novas obrigações devem nascer apenas do motor automático.</p>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold text-slate-500 mb-1.5">Nome da obrigação <span className="text-rose-500">*</span></label>
+              <input autoFocus type="text" value={form.titulo} onChange={e => set('titulo', e.target.value)} placeholder="Ex.: DAS - Simples Nacional"
+                disabled={isLocked}
+                className={`w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 placeholder:text-slate-400 ${isLocked ? 'bg-slate-50 text-slate-400 cursor-not-allowed' : ''}`} />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1.5">Tipo de obrigação</label>
+              <select value={form.tipoObrigacao} onChange={e => {
+                const tipo = e.target.value as TipoObrigacao;
+                set('tipoObrigacao', tipo);
+                set('geraGuiaPagamento', tipo === 'Pagamento');
+              }}
+                className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 bg-white">
+                {TIPOS_OBRIGACAO_OPCOES.map(tipo => <option key={tipo.id} value={tipo.id}>{tipo.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1.5">Departamento</label>
+              <select value={form.departamentoPrincipal} onChange={e => set('departamentoPrincipal', e.target.value)}
+                className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 bg-white">
+                <option value="">Selecionar...</option>
+                {departamentos.map(d => <option key={d.id} value={d.nome}>{d.nome}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1.5">Status</label>
+              <select value={form.status} onChange={e => set('status', e.target.value)}
+                className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 bg-white">
+                {COLUNAS.map(coluna => <option key={coluna.id} value={coluna.id}>{coluna.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1.5">Prioridade</label>
+              <select value={form.prioridade} onChange={e => set('prioridade', e.target.value)}
+                className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 bg-white">
+                {PRIORIDADES.map(prioridade => <option key={prioridade.id} value={prioridade.id}>{prioridade.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1.5">Vencimento da obrigação</label>
+              <input type="date" value={form.dataVencimento}
+                onChange={e => set('dataVencimento', e.target.value)}
+                className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 bg-white" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1.5">Meta Interna da Obrigação</label>
+              <input type="date" value={form.dataMeta}
+                onChange={e => set('dataMeta', e.target.value)}
+                className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 bg-white" />
+            </div>
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold text-slate-500 mb-1.5">Observações</label>
+              <textarea value={form.descricao} onChange={e => set('descricao', e.target.value)} rows={3}
+                className="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 bg-white resize-none" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1.5">Responsável</label>
+              <select value={form.responsavelId} onChange={e => set('responsavelId', e.target.value)}
+                className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 bg-white">
+                <option value="">Selecionar...</option>
+                {funcionarios.map(f => <option key={f.id} value={f.id}>{f.nome}</option>)}
+              </select>
+            </div>
+          </div>
+
+          {/* Portal visibility logic */}
+          {portalBloqueadoPlano && (
+            <p className="text-[10px] text-slate-400 font-medium italic">
+              No Plano Essencial, as obrigações ficam visíveis apenas internamente. Faça upgrade para liberar o Portal do Cliente.
+            </p>
+          )}
+
+          {/* Checklist */}
+          <div className="space-y-3 pt-2">
+            <label className="block text-[10px] font-bold text-slate-400 flex items-center gap-2 px-1">
+              <List size={12} className="text-blue-500" /> Checklist de Execução
+            </label>
+            <div className="space-y-2 bg-slate-50/50 p-3 rounded-xl border border-slate-100">
+              {form.checklist.map((item: ChecklistItem) => (
+                <div key={item.id} className="flex items-center gap-2 group/item">
+                  <button onClick={() => toggleCheck(item.id)} className="shrink-0 text-slate-400 hover:text-blue-600 transition-colors">
+                    {item.concluido ? <CheckSquare size={16} className="text-emerald-500" /> : <Square size={16} />}
+                  </button>
+                  <span className={`flex-1 text-sm font-medium ${item.concluido ? 'line-through text-slate-400' : 'text-slate-700'}`}>{item.texto}</span>
+                  {!isLocked && (
+                    <button onClick={() => set('checklist', form.checklist.filter((c: ChecklistItem) => c.id !== item.id))}
+                      className="p-0.5 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-500 transition-all">
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
+              ))}
+
+              {!isLocked && (
+                <div className="flex gap-2 pt-1">
+                  <input type="text" value={form.novoItem} onChange={e => set('novoItem', e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addItem(); } }}
+                    placeholder="Adicionar item..." className="flex-1 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-blue-500" />
+                  <button onClick={addItem} className="p-1.5 bg-white border border-slate-200 text-slate-400 hover:text-blue-600 hover:border-blue-600 rounded-lg transition-colors">
+                    <Plus size={16} />
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Histórico de Auditoria */}
+          {obrigacao?.historico && obrigacao.historico.length > 0 && (
+            <div className="pt-4 border-t border-slate-100 space-y-3">
+              <label className="block text-[10px] font-bold text-slate-400 flex items-center gap-2">
+                <HistoryIcon size={12} /> Histórico de Auditoria
+              </label>
+              <div className="space-y-2 bg-slate-50/50 p-3 rounded-xl border border-slate-100">
+                {obrigacao.historico.map((log, idx: number) => (
+                  <div key={idx} className="flex gap-3 text-[11px] leading-relaxed">
+                    <span className="text-slate-400 font-medium tabular-nums shrink-0">{new Date(log.data).toLocaleDateString('pt-BR')} {new Date(log.data).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
+                    <span className="text-slate-600 font-bold shrink-0">{log.autor}:</span>
+                    <span className="text-slate-500">{log.texto}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {erro && <p className="text-xs text-rose-500 font-semibold bg-rose-50 px-3 py-2 rounded-lg">{erro}</p>}
+        </div>
+
+        <div className="flex gap-3 px-6 py-4 border-t border-slate-100 bg-slate-50/50">
+          <button onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancelar</button>
+          <button onClick={handleSalvar} disabled={salvando}
+            className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold disabled:opacity-60 flex items-center justify-center gap-2">
+            {salvando ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <Check size={15} />}
+            {salvando ? 'Salvando...' : 'Salvar obrigação'}
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+// ── Modal: Detalhes da Obrigação (Estilo Nibo) ──────────────────
+function ModalObrigacaoDetalhes({
+  obrigacao, onClose, onEdit, onStatusChange, onFinalizar, onUpdate,
+  clientes, funcionarios, tags, modelos, userData
+}: {
+  obrigacao: Obrigacao; onClose: () => void; onEdit: () => void;
+  onStatusChange: (id: string, s: ObrigacaoStatus) => void;
+  onFinalizar?: (data?: any) => Promise<void> | void;
+  onUpdate: (id: string, partial: Partial<Obrigacao>) => Promise<void>;
+  clientes: Cliente[]; funcionarios: Funcionario[]; tags: TagObrigacao[];
+  modelos: ModeloObrigacaoType[]; userData: any;
+}) {
+  const cliente = clientes.find(c => c.id === obrigacao.clienteId);
+  const responsavel = funcionarios.find(f => f.id === obrigacao.responsavelId);
+  const modeloOrigem = obrigacao.modeloId ? modelos.find(m => m.id === obrigacao.modeloId) : null;
+  const status = COLUNAS.find(c => c.id === obrigacao.status) || COLUNAS[0];
+  const prio = PRIORIDADES.find(p => p.id === obrigacao.prioridade) || PRIORIDADES[1];
+  const { isModuloBloqueado: checkModulo } = useAuth();
+
+  // --- Lógica de Entrega Integrada ---
+  const { currentUser } = useAuth();
+  const [exibirEntrega, setExibirEntrega] = useState(false);
+  const [reemitindo, setReemitindo] = useState(false);
+  const [opcao, setOpcao] = useState<'movimento' | 'sem_movimento'>(obrigacao.tipoObrigacao === 'Pagamento' ? 'movimento' : 'sem_movimento');
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [justificativa, setJustificativa] = useState('');
+  const [progresso, setProgresso] = useState(0);
+  const [carregando, setCarregando] = useState(false);
+  const [entregaErro, setEntregaErro] = useState('');
+
+  const [tipoDocumento, setTipoDocumento] = useState<string>('declaracao');
+  const [valorTotal, setValorTotal] = useState<string>(obrigacao.valorApurado?.toString() || '');
+  const [competencia, setCompetencia] = useState<string>('');
+  const [exibirPortal, setExibirPortal] = useState(true);
+  const [infoAdicional, setInfoAdicional] = useState('');
+  const [novoVencimento, setNovoVencimento] = useState(obrigacao.dataVencimento || '');
+  const [tipoAtualizacaoPortal, setTipoAtualizacaoPortal] = useState<'correcao' | 'complementar' | 'multa_juros'>('correcao');
+  const [observacaoAtualizacao, setObservacaoAtualizacao] = useState('');
+  const documentoSemValorTributo = isTipoDocumentoSemValorTributo(tipoDocumento);
+
+  // Auto-Preenchimento Inteligente
+  useEffect(() => {
+    if (obrigacao.mesCompetencia) {
+      setCompetencia(formatCompetenciaMesAno(obrigacao.mesCompetencia));
+    } else if (obrigacao.dataVencimento) {
+      const d = new Date(obrigacao.dataVencimento);
+      d.setMonth(d.getMonth() - 1);
+      setCompetencia(d.toISOString().substring(0, 7).split('-').reverse().join('/'));
+    } else {
+      setCompetencia(new Date().toISOString().substring(0, 7).split('-').reverse().join('/'));
+    }
+
+    const t = obrigacao.titulo.toLowerCase();
+    if (t.includes('fgts') || t.includes('inss') || t.includes('das') || t.includes('pis') || t.includes('cofins') || t.includes('guia') || t.includes('imposto')) {
+      setTipoDocumento('guia');
+      setOpcao('movimento');
+    } else if (t.includes('folha') || t.includes('pagamento') || t.includes('pro-labore')) {
+      setTipoDocumento('folha');
+      setOpcao('movimento');
+      setValorTotal('');
+    } else if (t.includes('recibo') || t.includes('comprovante')) {
+      setTipoDocumento('recibo');
+      setOpcao('movimento');
+      setValorTotal('');
+    } else {
+      setTipoDocumento('declaracao');
+      setValorTotal('');
+    }
+  }, [obrigacao.id]);
+
+  const handleValorChange = (val: string) => {
+    let numeric = val.replace(/\D/g, '');
+    if (numeric === '') { setValorTotal(''); return; }
+    const valNum = parseFloat(numeric) / 100;
+    setValorTotal(valNum.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  };
+
+  const handleFinalizarEProtocolar = async () => {
+    setCarregando(true);
+    setEntregaErro('');
+    try {
+      const currentUid = currentUser?.uid;
+      if (!currentUid) throw new Error('Usuário não autenticado');
+
+      let linkDoc = '';
+      if (opcao === 'movimento' && arquivo) {
+        const fileRef = ref(storage, `documentos/${currentUid}/obrigacoes/${obrigacao.id}/${arquivo.name}`);
+        const uploadTask = uploadBytesResumable(fileRef, arquivo);
+        await new Promise<void>((resolve, reject) => {
+          uploadTask.on(
+            'state_changed',
+            (snap) => setProgresso((snap.bytesTransferred / snap.totalBytes) * 100),
+            reject,
+            () => {
+              getDownloadURL(uploadTask.snapshot.ref)
+                .then((url) => {
+                  linkDoc = url;
+                  resolve();
+                })
+                .catch(reject);
+            }
+          );
+        });
+      }
+
+      const valNum = parseFloat(valorTotal.replace(/\./g, '').replace(',', '.'));
+
+      if (onFinalizar) {
+        await onFinalizar({
+          linkDocumento: linkDoc || undefined,
+          semMovimento: opcao === 'sem_movimento',
+          justificativaSemMovimento: opcao === 'sem_movimento' ? justificativa : undefined,
+          tipoDocumento,
+          valorTotal: valNum || 0,
+          competencia,
+          exibirPortalCliente: exibirPortal,
+          infoAdicionalPortal: infoAdicional || undefined
+        });
+      }
+      onClose();
+    } catch (err) {
+      console.error('Erro ao processar protocolo:', err);
+      setEntregaErro(getProtocolErrorMessage(err));
+    } finally { setCarregando(false); }
+  };
+
+  const handleAtualizarEnvioCliente = async () => {
+    if (!arquivo) {
+      setEntregaErro('Selecione o arquivo que será enviado ao cliente.');
+      return;
+    }
+    setCarregando(true);
+    setEntregaErro('');
+    try {
+      const currentUid = currentUser?.uid;
+      if (!currentUid) throw new Error('Usuário não autenticado');
+
+      const fileRef = ref(storage, `documentos/${currentUid}/obrigacoes/${obrigacao.id}/reemissao_${Date.now()}_${arquivo.name}`);
+      const uploadTask = uploadBytesResumable(fileRef, arquivo);
+
+      let linkDoc = '';
+      await new Promise<void>((resolve, reject) => {
+        uploadTask.on(
+          'state_changed',
+          (snap) => setProgresso((snap.bytesTransferred / snap.totalBytes) * 100),
+          reject,
+          () => {
+            getDownloadURL(uploadTask.snapshot.ref)
+              .then((url) => {
+                linkDoc = url;
+                resolve();
+              })
+              .catch(reject);
+          }
+        );
+      });
+
+      const valNum = parseFloat(valorTotal.replace(/\./g, '').replace(',', '.'));
+      const tipoLabel = tipoAtualizacaoPortal === 'correcao'
+        ? 'Correção de arquivo'
+        : tipoAtualizacaoPortal === 'complementar'
+          ? 'Guia complementar'
+          : 'Reemissão com multa/juros';
+      const observacao = observacaoAtualizacao.trim()
+        || (tipoAtualizacaoPortal === 'correcao'
+          ? 'Arquivo corrigido enviado pelo contador.'
+          : tipoAtualizacaoPortal === 'complementar'
+            ? 'Guia complementar disponibilizada pelo contador.'
+            : 'Guia reemitida com multa e juros.');
+      const itemAtualizado = {
+        url: linkDoc,
+        path: linkDoc,
+        valor: valNum || 0,
+        vencimento: novoVencimento || '',
+        dataUpload: new Date().toISOString(),
+        autor: userData?.nome || 'Sistema',
+        observacao
+      };
+
+      if (tipoAtualizacaoPortal === 'complementar') {
+        await onUpdate(obrigacao.id, {
+          exibirPortalCliente: true,
+          tipoEnvioPortal: 'complementar',
+          guiasComplementares: [...(obrigacao.guiasComplementares || []), itemAtualizado],
+          observacaoCliente: observacao,
+          infoAdicionalPortal: observacao,
+          historico: [
+            ...(obrigacao.historico || []),
+            {
+              data: new Date().toISOString(),
+              autor: userData?.nome || 'Sistema',
+              texto: `Guia complementar enviada ao cliente. Valor: R$ ${(valNum || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} | Vencimento: ${novoVencimento ? novoVencimento.split('-').reverse().join('/') : 'S/ Data'}`
+            }
+          ]
+        });
+
+        toast.success('Guia complementar enviada ao Portal do Cliente.');
+        onClose();
+        return;
+      }
+
+      // Criar entrada no histórico de guias
+      const historicoAntigo = obrigacao.historicoGuias || [];
+      const novaGuiaHistorico = {
+        url: obrigacao.linkDocumento || '',
+        path: obrigacao.linkDocumento || '', // Simplificado para o contexto
+        valor: obrigacao.valorApurado || 0,
+        vencimento: obrigacao.dataVencimento || '',
+        dataUpload: obrigacao.concluidoEm || new Date().toISOString(),
+        autor: userData?.nome || 'Sistema'
+      };
+
+      await onUpdate(obrigacao.id, {
+        linkDocumento: linkDoc,
+        valorApurado: valNum,
+        dataVencimento: novoVencimento,
+        exibirPortalCliente: true,
+        tipoEnvioPortal: tipoAtualizacaoPortal,
+        observacaoCliente: observacao,
+        infoAdicionalPortal: observacao,
+        foiReemitida: true,
+        historicoGuias: [...historicoAntigo, novaGuiaHistorico],
+        historico: [
+          ...(obrigacao.historico || []),
+          {
+            data: new Date().toISOString(),
+            autor: userData?.nome || 'Sistema',
+            texto: `${tipoLabel}: arquivo atualizado no Portal do Cliente. Valor: R$ ${(valNum || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} | Vencimento: ${novoVencimento ? novoVencimento.split('-').reverse().join('/') : 'S/ Data'}`
+          }
+        ]
+      });
+
+      toast.success(`${tipoLabel} enviada ao Portal do Cliente.`);
+      onClose();
+    } catch (err) {
+      setEntregaErro('Erro ao atualizar o envio. Tente novamente.');
+    } finally { setCarregando(false); }
+  };
+
+  const handleReenviarPortal = async () => {
+    setCarregando(true);
+    setEntregaErro('');
+    try {
+      const agora = new Date().toISOString();
+      await onUpdate(obrigacao.id, {
+        exibirPortalCliente: true,
+        historico: [
+          ...(obrigacao.historico || []),
+          {
+            data: agora,
+            autor: userData?.nome || 'Sistema',
+            texto: 'Obrigacao reenviada ao Portal do Cliente.'
+          }
+        ]
+      });
+      toast.success('Obrigacao reenviada para o Portal do Cliente.');
+    } catch (err) {
+      setEntregaErro('Erro ao reenviar para o portal. Tente novamente.');
+    } finally {
+      setCarregando(false);
+    }
+  };
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[250] flex items-center justify-end"
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+
+      <motion.div initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
+        transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+        className="w-full max-w-2xl h-full bg-slate-50 shadow-2xl flex flex-col overflow-hidden"
+        onClick={e => e.stopPropagation()}>
+
+        {/* Header Superior Premium */}
+        <div className="bg-white/80 backdrop-blur-md sticky top-0 z-30 border-b border-slate-100 px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={onClose}
+              className="w-10 h-10 flex items-center justify-center hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-600 transition-all active:scale-90"
+            >
+              <ArrowRight size={22} />
+            </button>
+            <div className="h-4 w-[1px] bg-slate-200 mx-1" />
+
+            <div className="flex flex-col">
+              <span className="text-[9px] font-bold text-slate-400 leading-none mb-1">Status da Obrigação</span>
+              <select
+                value={obrigacao.status}
+                onChange={(e) => onStatusChange(obrigacao.id, e.target.value as ObrigacaoStatus)}
+                className={`px-3 py-1 rounded-lg text-[10px] font-bold border-none outline-none cursor-pointer transition-all hover:brightness-95 appearance-none ${status.bg} ${status.cor} shadow-sm`}
+              >
+                {COLUNAS.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+              </select>
+            </div>
+
+            {obrigacao.idProtocolo && (
+              <div className="h-4 w-[1px] bg-slate-200 mx-1" />
+            )}
+
+            {obrigacao.idProtocolo && (
+              <div className="flex flex-col">
+                <span className="text-[9px] font-bold text-slate-400 leading-none mb-1">Protocolo Ativos</span>
+                <div
+                  onClick={() => {
+                    navigator.clipboard.writeText(obrigacao.idProtocolo || '');
+                    toast.success('Protocolo copiado!');
+                  }}
+                  className="flex items-center gap-2 px-3 py-1 rounded-lg bg-slate-900 text-blue-400 cursor-pointer hover:bg-black transition-all shadow-md active:scale-95 group font-mono"
+                >
+                  <Copy size={12} className="group-hover:scale-110 transition-transform" />
+                  <span className="text-[10px] font-bold ">{obrigacao.idProtocolo}</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3">
+            {obrigacao.status === 'concluido' && (
+              <button
+                onClick={() => {
+                  const obrigacaoComResponsavel = {
+                    ...obrigacao,
+                    responsavelNome: obrigacao.responsavelNome || responsavel?.nome || 'Equipe Calc'
+                  };
+                  gerarProtocoloEntregaPDF(obrigacaoComResponsavel, cliente?.nome_empresa || '');
+                }}
+                className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold transition-all shadow-xl shadow-blue-100"
+              >
+                Gerar PDF
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Abas de Navegação (Produtividade) */}
+        <div className="flex bg-white px-8 border-b border-slate-100">
+          <button
+            onClick={() => setExibirEntrega(false)}
+            className={`px-4 py-4 text-[10px] font-bold relative transition-all ${!exibirEntrega ? 'text-blue-600' : 'text-slate-400 hover:text-slate-600'}`}
+          >
+            Dados da Obrigação
+            {!exibirEntrega && <motion.div layoutId="tab-underline" className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-full" />}
+          </button>
+          <button
+            onClick={() => setExibirEntrega(true)}
+            className={`px-4 py-4 text-[10px] font-bold relative transition-all ${exibirEntrega ? 'text-blue-600' : 'text-slate-400 hover:text-slate-600'}`}
+          >
+            {obrigacao.status === 'concluido' ? 'Visualizar Protocolo' : 'Conclusão e Entrega'}
+            {exibirEntrega && <motion.div layoutId="tab-underline" className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-full" />}
+          </button>
+        </div>
+
+        {/* Conteúdo Principal Scrollable */}
+        <div className="flex-1 overflow-y-auto p-6 md:p-8 bg-slate-50/50 space-y-6">
+
+          {!exibirEntrega ? (
+            /* CONTEÚDO 1: DETALHES GERAIS */
+            <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-400">
+              <div className="space-y-1">
+                <h2 className="text-xl font-bold text-slate-800 leading-tight">{obrigacao.titulo}</h2>
+                <div className="flex items-center gap-2">
+                  <span className="text-[9px] font-bold px-2 py-0.5 bg-blue-50 text-blue-600 rounded-lg ">
+                    {cliente?.nome_empresa || 'Cliente Não Identificado'}
+                  </span>
+                  {obrigacao.foiReemitida && (
+                    <>
+                      <span className="text-slate-300">•</span>
+                      <span className="text-[9px] font-bold bg-amber-500 text-white px-2 py-0.5 rounded-full flex items-center gap-1 italic shadow-sm ">
+                        Reemitida com Multa
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="bg-white p-4 rounded-lg border border-slate-100 shadow-sm space-y-2">
+                  <p className="text-[9px] text-slate-400 font-bold">Competência</p>
+                  <p className="text-xs font-bold text-slate-700">{formatCompetenciaMesAno(obrigacao.mesCompetencia)}</p>
+                </div>
+                <div className="bg-white p-4 rounded-lg border border-slate-100 shadow-sm space-y-2">
+                  <p className="text-[9px] text-slate-400 font-bold">Origem</p>
+                  <p className="text-xs font-bold text-slate-700">{modeloOrigem?.titulo || 'Obrigação legada'}</p>
+                </div>
+                <div className="bg-white p-4 rounded-lg border border-slate-100 shadow-sm space-y-2">
+                  <p className="text-[9px] text-slate-400 font-bold">Prioridade</p>
+                  <p className="text-xs font-bold text-slate-700">{prio.label}</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-white p-4 rounded-lg border border-slate-100 shadow-sm transition-all hover:shadow-md space-y-2">
+                  <p className="text-[9px] text-slate-400 font-bold ">Responsável Operacional</p>
+                  <select
+                    value={obrigacao.responsavelId || ''}
+                    onChange={(e) => {
+                      const f = funcionarios.find(fn => fn.id === e.target.value);
+                      onUpdate(obrigacao.id, {
+                        responsavelId: e.target.value,
+                        responsavelNome: f ? f.nome : 'Pendente'
+                      });
+                    }}
+                    className="w-full bg-transparent text-xs font-bold text-slate-600 outline-none cursor-pointer hover:text-blue-600 transition-colors"
+                  >
+                    <option value="">Pendente</option>
+                    {funcionarios.map(f => (
+                      <option key={f.id} value={f.id}>{f.nome}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="bg-white p-4 rounded-lg border border-slate-100 shadow-sm transition-all hover:shadow-md space-y-2">
+                  <p className="text-[9px] text-slate-400 font-bold ">Vencimento</p>
+                  <div className="text-rose-500">
+                    <input
+                      type="date"
+                      value={obrigacao.dataVencimento || ''}
+                      onChange={(e) => onUpdate(obrigacao.id, { dataVencimento: e.target.value })}
+                      className="bg-transparent text-xs font-bold outline-none cursor-pointer border-none p-0 focus:ring-0"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-white p-4 rounded-lg border border-slate-100 shadow-sm transition-all hover:shadow-md space-y-2">
+                  <p className="text-[9px] text-slate-400 font-bold ">Meta Interna</p>
+                  <div className="text-emerald-600">
+                    <input
+                      type="date"
+                      value={obrigacao.dataMeta || ''}
+                      onChange={(e) => onUpdate(obrigacao.id, { dataMeta: e.target.value })}
+                      className="bg-transparent text-xs font-bold outline-none cursor-pointer border-none p-0 focus:ring-0"
+                    />
+                  </div>
+                </div>
+                <div className="bg-white p-4 rounded-lg border border-slate-100 shadow-sm transition-all hover:shadow-md space-y-2">
+                  <p className="text-[9px] text-slate-400 font-bold ">Tipo</p>
+                  <p className="text-xs font-bold text-slate-700">{obrigacao.tipoObrigacao || 'Pagamento'}</p>
+                </div>
+              </div>
+
+              {/* Descrição e Checklist */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="space-y-4">
+                  <label className="text-[10px] text-slate-400 font-bold px-1">
+                    Contexto da Obrigação
+                  </label>
+                  <textarea
+                    value={obrigacao.descricao || ''}
+                    onChange={(e) => onUpdate(obrigacao.id, { descricao: e.target.value })}
+                    placeholder="Adicione observações operacionais sobre esta obrigação..."
+                    className="w-full bg-white p-5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 leading-normal shadow-sm min-h-[140px] outline-none focus:border-blue-400 transition-all resize-none"
+                  />
+                </div>
+
+                <div className="space-y-4">
+                  <label className="text-[10px] text-slate-400 font-bold px-1">
+                    Checklist (Etapas)
+                  </label>
+                  <div className="bg-white rounded-lg border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden">
+                    {obrigacao.checklist && obrigacao.checklist.length > 0 ? (
+                      obrigacao.checklist.map((item) => (
+                        <div key={item.id} className="flex items-center gap-3 p-3 hover:bg-slate-50 transition-colors">
+                          <div className={`w-5 h-5 rounded-lg flex items-center justify-center border-2 transition-all ${item.concluido ? 'bg-blue-600 border-blue-600 text-white' : 'border-slate-200'}`}>
+                            {item.concluido && <Check size={12} strokeWidth={4} />}
+                          </div>
+                          <span className={`text-[11px] font-bold ${item.concluido ? 'text-slate-400 line-through' : 'text-slate-600'}`}>
+                            {item.texto}
+                          </span>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="p-10 text-center space-y-2">
+                        <p className="text-[10px] font-bold text-slate-400 text-center">Nenhum passo definido</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Botão de Finalização Aumentado (Se não concluído) */}
+              {obrigacao.status === 'concluido' ? (
+                <div className="flex justify-end">
+                  <button
+                    onClick={handleReenviarPortal}
+                    disabled={carregando}
+                    className="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg text-white text-[10px] font-bold shadow-md shadow-blue-100 transition-all disabled:opacity-60"
+                  >
+                    {carregando ? (
+                      <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <RefreshCw size={13} />
+                    )}
+                    {carregando ? 'Reenviando...' : 'Reenviar'}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => setExibirEntrega(true)}
+                  className="w-full group bg-blue-600 hover:bg-blue-700 p-4 rounded-lg text-white shadow-lg shadow-blue-100 transition-all flex items-center justify-center text-center"
+                >
+                  <p className="text-base font-bold leading-none ">Concluir e entregar obrigação</p>
+                </button>
+              )}
+            </div>
+          ) : (
+            /* CONTEÚDO 2: PROTOCOLO / FINALIZAÇÃO */
+            <div className="animate-in fade-in slide-in-from-right-4 duration-400 h-full">
+              {obrigacao.status === 'concluido' ? (
+                /* Layout do Protocolo Já Gerado - Estilo Clean */
+                <div className="space-y-6">
+                  {!reemitindo ? (
+                    <div className="bg-white p-5 rounded-lg border border-slate-200 shadow-sm space-y-6">
+                      <div className="flex items-center justify-between">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-lg font-bold text-slate-800 ">Obrigação protocolada</h3>
+                          </div>
+                          <p className="text-[10px] text-slate-400 font-bold ">Registrado e enviado ao cliente</p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="bg-slate-50/50 border border-slate-100 p-4 rounded-lg">
+                          <p className="text-[9px] text-slate-400 font-bold mb-2">Finalizado Em</p>
+                          <p className="text-xs font-bold text-slate-700">
+                            {obrigacao.concluidoEm ? `${formatDate(obrigacao.concluidoEm.split('T')[0])} às ${obrigacao.concluidoEm.split('T')[1].substring(0, 5)}` : '-'}
+                          </p>
+                        </div>
+                        <div className="bg-slate-50/50 border border-slate-100 p-4 rounded-lg">
+                          <p className="text-[9px] text-slate-400 font-bold mb-2">Ciência do Cliente</p>
+                          <p className="text-xs font-bold text-slate-700">
+                            {obrigacao.lidoEm ? `${formatDate(obrigacao.lidoEm.split('T')[0])} às ${obrigacao.lidoEm.split('T')[1].substring(0, 5)}` : 'Aguardando Leitura'}
+                          </p>
+                        </div>
+                      </div>
+
+                      {!documentoSemValorTributo && (
+                        <div className="p-4 bg-blue-50/50 border border-blue-100 rounded-lg space-y-4">
+                          <div className="flex items-center justify-between">
+                            <div className="space-y-0.5">
+                              <p className="text-[10px] text-blue-600 font-bold ">Guia Principal Ativa</p>
+                              <p className="text-xs font-bold text-slate-600 truncate max-w-[240px]">R$ {obrigacao.valorApurado?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                            </div>
+                            <a href={obrigacao.linkDocumento} target="_blank" rel="noopener noreferrer"
+                              className="bg-white border border-blue-200 px-4 py-2 rounded-xl text-[10px] font-bold text-blue-600 hover:bg-blue-600 hover:text-white transition-all shadow-sm">
+                              Visualizar
+                            </a>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Histórico de Versões de Guias */}
+                      {!documentoSemValorTributo && obrigacao.historicoGuias && obrigacao.historicoGuias.length > 0 && (
+                        <div className="space-y-3">
+                          <p className="text-[9px] text-slate-400 font-bold pl-1">Histórico de Reemissões (Antigas)</p>
+                          <div className="space-y-2">
+                            {obrigacao.historicoGuias.map((h, i) => (
+                              <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-100 transition-opacity">
+                                <div className="flex items-center gap-3">
+                                  <div className="space-y-0.5">
+                                    <p className="text-[10px] font-bold text-slate-600">Reemitida em {new Date(h.dataUpload).toLocaleDateString('pt-BR')}</p>
+                                    <p className="text-[9px] text-slate-400 font-medium">Valor original: R$ {h.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                                  </div>
+                                </div>
+                                <a href={h.url} target="_blank" rel="noopener noreferrer" className="p-1.5 hover:bg-white rounded-lg text-slate-400 hover:text-blue-600 transition-all">
+                                  <Download size={14} />
+                                </a>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {obrigacao.guiasComplementares && obrigacao.guiasComplementares.length > 0 && (
+                        <div className="space-y-3">
+                          <p className="text-[9px] text-slate-400 font-bold pl-1">Guias complementares</p>
+                          <div className="space-y-2">
+                            {obrigacao.guiasComplementares.map((g, i) => (
+                              <div key={i} className="flex items-center justify-between p-3 bg-blue-50 rounded-lg border border-blue-100">
+                                <div className="space-y-0.5">
+                                  <p className="text-[10px] font-bold text-blue-700">
+                                    Complementar {g.vencimento ? `- venc. ${g.vencimento.split('-').reverse().join('/')}` : ''}
+                                  </p>
+                                  <p className="text-[9px] text-blue-600/70 font-medium">
+                                    R$ {(g.valor || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                                  </p>
+                                </div>
+                                <a href={g.url} target="_blank" rel="noopener noreferrer" className="p-1.5 hover:bg-white rounded-lg text-blue-500 transition-all">
+                                  <Download size={14} />
+                                </a>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="p-5 bg-amber-50 rounded-lg border border-amber-100 space-y-2">
+                        <p className="text-[10px] text-amber-600 font-bold ">Entrega Sem Movimento</p>
+                        <p className="text-[11px] text-amber-900 font-medium italic leading-relaxed bg-white/50 p-4 rounded-xl border border-amber-100/50">
+                          "{obrigacao.justificativaSemMovimento}"
+                        </p>
+                      </div>
+
+                      <div className="pt-4 flex flex-col gap-3">
+                        <button
+                          onClick={() => setReemitindo(true)}
+                          className="w-full bg-blue-600 hover:bg-blue-700 text-white py-4 rounded-lg text-[10px] font-bold transition-all flex items-center justify-center gap-2 shadow-lg shadow-blue-100"
+                        >
+                          Corrigir ou complementar envio ao cliente
+                        </button>
+                        <button
+                          onClick={() => {
+                            const tPdf = { ...obrigacao, responsavelNome: responsavel?.nome || 'Equipe Calc' };
+                            gerarProtocoloEntregaPDF(tPdf, cliente?.nome_empresa || '');
+                          }}
+                          className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 py-4 rounded-lg text-[10px] font-bold transition-all flex items-center justify-center gap-2"
+                        >
+                          Reemitir Comprovante em PDF
+                        </button>
+                        <button
+                          onClick={() => setExibirEntrega(false)}
+                          className="w-full text-slate-400 py-2 text-[10px] font-bold hover:text-slate-600"
+                        >
+                          Voltar aos Detalhes
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    /* FORMULÁRIO DE REEMISSÃO (RETRABALHO) */
+                    <div className="bg-white p-5 rounded-lg border border-slate-200 shadow-sm space-y-5 animate-in fade-in slide-in-from-bottom-4">
+                      <div className="flex items-center justify-between">
+                        <div className="space-y-1">
+                          <h3 className="text-lg font-bold text-slate-800 ">Atualizar envio ao cliente</h3>
+                          <p className="text-[10px] text-slate-400 font-bold ">Envie uma correção, uma guia complementar ou uma reemissão com multa/juros</p>
+                        </div>
+                        <button onClick={() => setReemitindo(false)} className="p-2 hover:bg-slate-100 rounded-lg text-slate-400"><X size={18} /></button>
+                      </div>
+
+                      <div className="p-4 bg-blue-50 border border-blue-100 rounded-lg">
+                        <p className="text-[11px] text-blue-800 font-medium leading-relaxed">
+                          {tipoAtualizacaoPortal === 'complementar'
+                            ? 'A guia complementar será adicionada ao portal sem remover o documento principal já enviado.'
+                            : 'O arquivo atual será substituído no portal e a versão anterior ficará guardada no histórico desta obrigação.'}
+                        </p>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-[9px] text-slate-400 font-bold pl-1">Tipo de atualização</label>
+                        <select
+                          value={tipoAtualizacaoPortal}
+                          onChange={e => setTipoAtualizacaoPortal(e.target.value as any)}
+                          className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 text-xs font-bold text-slate-600 outline-none focus:border-blue-400 transition-all"
+                        >
+                          <option value="correcao">Correção do arquivo enviado</option>
+                          <option value="complementar">Guia complementar</option>
+                          <option value="multa_juros">Reemissão com multa/juros</option>
+                        </select>
+                      </div>
+
+                      <div className="space-y-4">
+                        <div className="space-y-1.5">
+                          <label className="text-[9px] text-slate-400 font-bold pl-1">Valor do arquivo (R$)</label>
+                          <div className="bg-slate-50 border border-slate-200 p-2.5 rounded-lg flex items-center gap-3 focus-within:border-blue-400 transition-all">
+                            <span className="text-xs font-bold text-slate-300">R$</span>
+                            <input
+                              type="text"
+                              value={valorTotal}
+                              onChange={e => handleValorChange(e.target.value)}
+                              placeholder="0,00"
+                              className="bg-transparent text-sm font-bold text-slate-700 outline-none w-full placeholder:text-slate-200 font-mono"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-[9px] text-slate-400 font-bold pl-1">Data de vencimento</label>
+                          <div className="bg-slate-50 border border-slate-200 p-2.5 rounded-lg flex items-center gap-3 focus-within:border-blue-400 transition-all">
+                            <input
+                              type="date"
+                              value={novoVencimento}
+                              onChange={e => setNovoVencimento(e.target.value)}
+                              className="bg-transparent text-sm font-bold text-slate-700 outline-none w-full"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <label className="text-[9px] text-slate-400 font-bold pl-1">Anexar arquivo atualizado (PDF)</label>
+                          <div className="relative group cursor-pointer">
+                            <input type="file" onChange={e => setArquivo(e.target.files?.[0] || null)}
+                              className="absolute inset-0 opacity-0 cursor-pointer z-20" />
+                            <div className={`w-full py-6 border-2 border-dashed rounded-lg flex flex-col items-center justify-center gap-2 transition-all ${arquivo ? 'border-blue-400 bg-blue-50/30' : 'border-slate-200 bg-slate-50/50 hover:border-blue-300'}`}>
+                              <span className={`text-[11px] font-bold ${arquivo ? 'text-blue-600' : 'text-slate-400'}`}>
+                                {arquivo ? arquivo.name : 'Clique para selecionar o novo arquivo'}
+                              </span>
+                              {arquivo && <p className="text-[9px] text-blue-400 font-bold ">Arquivo selecionado!</p>}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-[9px] text-slate-400 font-bold pl-1">Mensagem para o cliente</label>
+                          <textarea
+                            value={observacaoAtualizacao}
+                            onChange={e => setObservacaoAtualizacao(e.target.value)}
+                            rows={3}
+                            placeholder="Explique o motivo da correção ou da guia complementar."
+                            className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-3 text-xs font-bold text-slate-600 outline-none focus:border-blue-400 transition-all resize-none"
+                          />
+                        </div>
+
+                        {entregaErro && <p className="p-3 bg-rose-50 text-rose-600 text-[10px] font-bold rounded-lg border border-rose-100">{entregaErro}</p>}
+
+                        <div className="flex gap-3 pt-4">
+                          <button onClick={() => setReemitindo(false)}
+                            className="flex-1 py-3 text-[10px] font-bold text-slate-400 hover:text-slate-600 bg-white rounded-lg border border-slate-200 transition-colors">
+                            Cancelar
+                          </button>
+                          <button onClick={handleAtualizarEnvioCliente} disabled={carregando || !arquivo}
+                            className="flex-[2] py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[10px] font-bold shadow-md shadow-blue-100 transition-all flex items-center justify-center disabled:opacity-50">
+                            {carregando ? 'Processando...' : 'Enviar ao Cliente'}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                /* Formulário de Finalização Limpo e Profissional */
+                <div className="bg-white p-5 rounded-lg border border-slate-200 shadow-sm space-y-5">
+                  <div className="space-y-1">
+                    <h3 className="text-base font-bold text-slate-800 ">Finalizar obrigação</h3>
+                    <p className="text-[10px] text-slate-400 font-bold ">
+                      {checkModulo('protocolo')
+                        ? 'A finalização não gera protocolo neste plano.'
+                        : 'O protocolo será enviado automaticamente ao portal'}
+                    </p>
+                  </div>
+
+                  {/* Toggle Movimento/Sem Movimento */}
+                  <div className="flex p-1 bg-slate-100 rounded-lg">
+                    <button onClick={() => setOpcao('movimento')}
+                      className={`flex-1 py-2 rounded-lg text-[10px] font-bold transition-all ${opcao === 'movimento' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
+                      Com Movimento
+                    </button>
+                    <button onClick={() => setOpcao('sem_movimento')}
+                      className={`flex-1 py-2 rounded-lg text-[10px] font-bold transition-all ${opcao === 'sem_movimento' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
+                      Sem Movimento
+                    </button>
+                  </div>
+
+                  {/* Metadados */}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <label className="text-[9px] text-slate-400 font-bold pl-1">Tipo de Documento</label>
+                      <select value={tipoDocumento} onChange={e => {
+                        setTipoDocumento(e.target.value);
+                        if (isTipoDocumentoSemValorTributo(e.target.value)) setValorTotal('');
+                      }}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 text-xs font-bold text-slate-600 outline-none focus:border-blue-400 transition-all appearance-none">
+                        <option value="guia">Guia de Imposto</option>
+                        <option value="folha">Folha de Pagamento</option>
+                        <option value="declaracao">Recibo / Declaração</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-[9px] text-slate-400 font-bold pl-1">Competência</label>
+                      <input type="text" value={competencia} onChange={e => setCompetencia(e.target.value)}
+                        placeholder="MM/AAAA" className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 text-xs font-bold text-slate-600 outline-none focus:border-blue-400 transition-all font-mono" />
+                    </div>
+                  </div>
+
+                  {opcao === 'movimento' ? (
+                    <div className="space-y-5">
+                      {/* Valor */}
+                      <div className="space-y-2">
+                        <label className="text-[9px] text-slate-400 font-bold pl-1">Valor do Tributo (R$)</label>
+                        <div className="bg-slate-50 border border-slate-200 p-2.5 rounded-lg flex items-center gap-3">
+                          <span className="text-xs font-bold text-slate-300">R$</span>
+                          <input
+                            type="text"
+                            value={valorTotal}
+                            onChange={e => handleValorChange(e.target.value)}
+                            disabled={documentoSemValorTributo}
+                            placeholder="0,00"
+                            className="bg-transparent text-sm font-bold text-slate-700 outline-none w-full placeholder:text-slate-200 font-mono disabled:cursor-not-allowed disabled:text-slate-300"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Upload */}
+                      <div className="space-y-2">
+                        <label className="text-[9px] text-slate-400 font-bold pl-1">Anexar PDF</label>
+                        <div className="relative group cursor-pointer">
+                          <input type="file" onChange={e => setArquivo(e.target.files?.[0] || null)}
+                            className="absolute inset-0 opacity-0 cursor-pointer z-20" />
+                          <div className={`w-full py-4 border-2 border-dashed rounded-lg flex items-center justify-center transition-all ${arquivo ? 'border-blue-300 bg-blue-50/30' : 'border-slate-200 bg-slate-50/50 hover:border-blue-300'}`}>
+                            <span className={`text-[11px] font-bold ${arquivo ? 'text-blue-600' : 'text-slate-400'}`}>
+                              {arquivo ? arquivo.name : 'Selecionar Documento'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <label className="text-[9px] text-slate-400 font-bold pl-1">Justificativa da Inatividade</label>
+                      <textarea value={justificativa} onChange={e => setJustificativa(e.target.value)}
+                        rows={3} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-3 text-xs font-bold text-slate-600 outline-none focus:border-blue-400 transition-all resize-none italic"
+                        placeholder="Informe o motivo da falta de movimento..." />
+                    </div>
+                  )}
+
+                  {/* Rodapé e Ações */}
+                  <div className="pt-4 border-t border-slate-100 space-y-4">
+                    <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-100">
+                      <div className="flex items-center gap-3">
+                        <div className="space-y-0.5">
+                          <p className="text-[10px] font-bold text-slate-700 flex items-center gap-1.5">
+                            Publicar no Portal
+                            {checkModulo('portal') && <Lock size={10} className="text-amber-500" />}
+                          </p>
+                          <p className="text-[8px] text-slate-400 font-bold ">
+                            {checkModulo('portal') ? 'Indisponível no plano atual' : 'Visível para o cliente'}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => !checkModulo('portal') && setExibirPortal(!exibirPortal)}
+                        className={`w-10 h-5 rounded-full transition-all relative p-1 ${exibirPortal && !checkModulo('portal') ? 'bg-blue-600' : 'bg-slate-300'} ${checkModulo('portal') ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                        <div className={`absolute top-0.5 bottom-0.5 w-4 h-4 bg-white rounded-full transition-all ${exibirPortal && !checkModulo('portal') ? 'left-5' : 'left-0.5'}`} />
+                      </button>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <textarea value={infoAdicional} onChange={e => setInfoAdicional(e.target.value)}
+                        placeholder="Mensagem adicional ou observações..."
+                        rows={2} className="w-full bg-white border border-slate-200 rounded-lg px-4 py-3 text-xs font-bold text-slate-600 outline-none focus:border-blue-400 transition-all resize-none shadow-sm" />
+                    </div>
+
+                    <div className="flex gap-3 pt-2">
+                      <button onClick={() => setExibirEntrega(false)}
+                        className="flex-1 py-3 text-[10px] font-bold text-slate-400 hover:text-slate-600 bg-white rounded-lg border border-slate-200 transition-colors">
+                        Cancelar
+                      </button>
+                      <button onClick={handleFinalizarEProtocolar} disabled={carregando}
+                        className="flex-[2] py-3 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold rounded-xl shadow-md shadow-blue-100 transition-all flex items-center justify-center gap-2 disabled:opacity-50">
+                        {carregando ? 'Processando...' : checkModulo('protocolo') ? 'Apenas Finalizar' : 'Finalizar e Protocolar'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Rodapé Externo Premium */}
+        <div className="p-8 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+          <div className="flex flex-col gap-0.5">
+            <div className="text-slate-400">
+              <span className="text-[9px] font-bold ">Registrada em Sistema</span>
+            </div>
+            <p className="text-[10px] font-bold text-slate-500 ">{formatDate(obrigacao.createdAt?.toDate?.()?.toISOString()?.split('T')[0] || '')}</p>
+          </div>
+          <button
+            onClick={onClose}
+            className="group relative px-8 py-3 bg-white border border-slate-200 rounded-lg text-[10px] font-bold text-slate-600 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all shadow-sm overflow-hidden"
+          >
+            <span className="relative z-10">Fechar</span>
+            <div className="absolute inset-0 bg-gradient-to-r from-blue-600 to-indigo-600 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+// ── Modal de Conclusão Inteligente ──────────────────────────
+function ModalConclusaoObrigacao({
+  obrigacao,
+  onClose,
+  onFinalizar
+}: {
+  obrigacao: Obrigacao;
+  onClose: () => void;
+  onFinalizar: (data: {
+    linkDocumento?: string;
+    semMovimento: boolean;
+    justificativaSemMovimento?: string;
+    tipoDocumento?: string;
+    valorTotal?: number;
+    infoAdicionalPortal?: string;
+    exibirPortalCliente?: boolean;
+    competencia?: string;
+  }) => Promise<void>;
+}) {
+  const { currentUser } = useAuth();
+  const [opcao, setOpcao] = useState<'movimento' | 'sem_movimento'>(obrigacao.tipoObrigacao === 'Pagamento' ? 'movimento' : 'sem_movimento');
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [justificativa, setJustificativa] = useState('');
+  const [progresso, setProgresso] = useState(0);
+  const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState('');
+
+  // Novos campos Nibo-Style
+  const [tipoDocumento, setTipoDocumento] = useState<string>(obrigacao.tipoObrigacao === 'Pagamento' ? 'guia' : 'declaracao');
+  const [valorTotal, setValorTotal] = useState<string>(obrigacao.valorApurado?.toString() || '');
+  const [competencia, setCompetencia] = useState<string>(() => {
+    if (obrigacao.mesCompetencia) {
+      return formatCompetenciaMesAno(obrigacao.mesCompetencia);
+    }
+    if (obrigacao.dataVencimento) {
+      const d = new Date(obrigacao.dataVencimento);
+      d.setMonth(d.getMonth() - 1);
+      return d.toISOString().substring(0, 7).split('-').reverse().join('/');
+    }
+    return new Date().toISOString().substring(0, 7).split('-').reverse().join('/');
+  });
+  const [exibirPortal, setExibirPortal] = useState(true);
+  const [infoAdicional, setInfoAdicional] = useState('');
+  const documentoSemValorTributo = isTipoDocumentoSemValorTributo(tipoDocumento);
+
+  // Formata valor monetário BR
+  const handleValorChange = (val: string) => {
+    let numeric = val.replace(/\D/g, '');
+    if (numeric === '') {
+      setValorTotal('');
+      return;
+    }
+    const valNum = parseFloat(numeric) / 100;
+    setValorTotal(valNum.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  };
+
+  const currentValorNum = parseFloat(valorTotal.replace(/\./g, '').replace(',', '.'));
+
+  const handleUploadEFinalizar = async () => {
+    setCarregando(true);
+    setErro('');
+    try {
+      const currentUid = currentUser?.uid;
+      if (!currentUid) throw new Error('Usuário não autenticado');
+
+      let linkDocumento = '';
+
+      if (opcao === 'movimento') {
+        if (!arquivo && (obrigacao.geraGuiaPagamento || obrigacao.tipoObrigacao === 'Pagamento')) {
+          setErro('Por favor, anexe o documento/guia para concluir com movimento.');
+          setCarregando(false);
+          return;
+        }
+
+        if (arquivo) {
+          const fileRef = ref(storage, `documentos/${currentUid}/obrigacoes/${obrigacao.id}/${arquivo.name}`);
+          const uploadTask = uploadBytesResumable(fileRef, arquivo);
+
+          await new Promise<void>((resolve, reject) => {
+            uploadTask.on('state_changed',
+              (snapshot) => {
+                const p = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                setProgresso(p);
+              },
+              (error) => reject(error),
+              () => {
+                getDownloadURL(uploadTask.snapshot.ref)
+                  .then((url) => {
+                    linkDocumento = url;
+                    resolve();
+                  })
+                  .catch(reject);
+              }
+            );
+          });
+        }
+      }
+
+      await onFinalizar({
+        linkDocumento: linkDocumento || undefined,
+        semMovimento: opcao === 'sem_movimento',
+        justificativaSemMovimento: opcao === 'sem_movimento' ? justificativa : undefined,
+        tipoDocumento,
+        valorTotal: currentValorNum || 0,
+        competencia,
+        exibirPortalCliente: exibirPortal,
+        infoAdicionalPortal: infoAdicional || undefined
+      });
+    } catch (err: any) {
+      console.error('Erro ao processar conclusão:', err);
+      setErro(getProtocolErrorMessage(err));
+    } finally {
+      setCarregando(false);
+    }
+  };
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[300] flex items-center justify-center p-4"
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <motion.div initial={{ scale: 0.95, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, y: 20 }}
+        className="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200 flex flex-col max-h-[90vh] ring-1 ring-slate-200/50">
+
+        <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-white">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center shadow-sm">
+              <CheckCircle size={20} className="text-white" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-800 ">Protocolo de entrega</h2>
+              <p className="text-[10px] text-slate-500 font-bold ">{obrigacao.titulo}</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-2 hover:bg-slate-200 rounded-full transition-colors"><X size={18} className="text-slate-400" /></button>
+        </div>
+
+        <div className="p-6 overflow-y-auto space-y-6">
+          <div className="grid grid-cols-2 gap-3 p-1 bg-slate-100 rounded-lg">
+            <button
+              onClick={() => setOpcao('movimento')}
+              className={`py-2 rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-2 ${opcao === 'movimento' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+            >
+              <FileText size={14} />
+              Com Movimento
+            </button>
+            <button
+              onClick={() => setOpcao('sem_movimento')}
+              className={`py-2 rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-2 ${opcao === 'sem_movimento' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+            >
+              <AlertCircle size={14} />
+              Sem Movimento
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-bold text-slate-400 ml-1">Tipo de documento</label>
+              <select
+                value={tipoDocumento}
+                onChange={e => {
+                  setTipoDocumento(e.target.value);
+                  if (isTipoDocumentoSemValorTributo(e.target.value)) setValorTotal('');
+                }}
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+              >
+                <option value="guia">Guia de Imposto</option>
+                <option value="folha">Folha de Pagamento</option>
+                <option value="declaracao">Declaração Acessória</option>
+                <option value="recibo">Recibo / Comprovante</option>
+                <option value="outros">Outros Documentos</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-bold text-slate-400 ml-1">Competência</label>
+              <input
+                type="text"
+                value={competencia}
+                onChange={e => setCompetencia(e.target.value)}
+                placeholder="MM/AAAA"
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+              />
+            </div>
+          </div>
+
+          {opcao === 'movimento' && (
+            <>
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-bold text-slate-400 ml-1">Valor do Tributo (R$)</label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400">R$</span>
+                  <input
+                    type="text"
+                    value={valorTotal}
+                    onChange={e => handleValorChange(e.target.value)}
+                    disabled={documentoSemValorTributo}
+                    placeholder="0,00"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-10 pr-4 py-2.5 text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all disabled:cursor-not-allowed disabled:text-slate-300"
+                  />
+                </div>
+              </div>
+
+              <div className="border-2 border-dashed border-slate-200 rounded-lg p-6 transition-all hover:border-blue-400 hover:bg-slate-50 group text-center bg-slate-50/30">
+                <input
+                  type="file"
+                  id="upload-guia"
+                  className="hidden"
+                  onChange={e => setArquivo(e.target.files?.[0] || null)}
+                />
+                <label htmlFor="upload-guia" className="cursor-pointer space-y-2 block">
+                  <div className="p-3 bg-white rounded-lg shadow-sm border border-slate-100 flex items-center justify-center mx-auto w-fit transition-transform">
+                    {arquivo ? <FileCheck className="text-blue-600" size={24} /> : <Upload className="text-slate-400" size={24} />}
+                  </div>
+                  {arquivo ? (
+                    <div className="space-y-0.5">
+                      <p className="text-[11px] font-bold text-slate-700 truncate max-w-[200px] mx-auto">{arquivo.name}</p>
+                      <p className="text-[9px] text-blue-600 font-bold ">Clique para alterar</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-0.5">
+                      <p className="text-[11px] font-bold text-slate-700">Arraste ou clique para anexar</p>
+                      <p className="text-[9px] text-slate-400 font-bold ">Documento Digital (PDF/IMG)</p>
+                    </div>
+                  )}
+                </label>
+              </div>
+
+              {progresso > 0 && (
+                <div className="space-y-2">
+                  <div className="flex justify-between text-[9px] font-bold text-slate-400 ">
+                    <span>Enviando documento...</span>
+                    <span>{Math.round(progresso)}%</span>
+                  </div>
+                  <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+                    <div className="h-full bg-blue-600 transition-all duration-300 shadow-[0_0_8px_rgba(37,99,235,0.4)]" style={{ width: `${progresso}%` }} />
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+
+          {opcao === 'sem_movimento' && (
+            <div className="space-y-3 animate-in fade-in slide-in-from-top-2">
+              <label className="block text-[10px] font-bold text-slate-400 ml-1">Justificativa da Inatividade</label>
+              <textarea
+                value={justificativa}
+                onChange={e => setJustificativa(e.target.value)}
+                placeholder="Ex: Cliente informou que não houve faturamento no período de apuração..."
+                className="w-full border border-slate-200 rounded-lg px-4 py-3 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 min-h-[100px] resize-none bg-slate-50 focus:bg-white transition-all"
+              />
+              <div className="bg-amber-50/50 rounded-lg p-4 border border-amber-100 flex gap-3 text-amber-800">
+                <Info size={16} className="shrink-0 mt-0.5 text-amber-500" />
+                <p className="text-[10px] font-bold leading-relaxed">
+                  <span className="font-bold">Nota técnica:</span> Esta opção gera um <span className="font-bold">Protocolo de Ciência Digital</span> informando ao cliente que a obrigação foi concluída sem movimento, resguardando o escritório juridicamente.
+                </p>
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-4 pt-2">
+            <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg border border-slate-200">
+              <div className="flex items-center gap-3">
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${exibirPortal ? 'bg-blue-100 text-blue-600' : 'bg-slate-200 text-slate-500'}`}>
+                  <Globe size={16} />
+                </div>
+                <div>
+                  <p className="text-[11px] font-bold text-slate-700">Exibir no Portal do Cliente</p>
+                  <p className="text-[9px] text-slate-400 font-bold ">Permitir download e ciência digital</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setExibirPortal(!exibirPortal)}
+                className={`w-10 h-6 rounded-full transition-all relative ${exibirPortal ? 'bg-blue-600' : 'bg-slate-300'}`}>
+                <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all shadow-sm ${exibirPortal ? 'right-1' : 'left-1'}`} />
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-bold text-slate-400 ml-1">Observação para o Cliente</label>
+              <textarea
+                value={infoAdicional}
+                onChange={e => setInfoAdicional(e.target.value)}
+                placeholder="O que o cliente verá ao acessar o documento no portal..."
+                className="w-full border border-slate-200 rounded-lg px-4 py-2.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 min-h-[60px] resize-none bg-slate-50 focus:bg-white transition-all"
+              />
+            </div>
+          </div>
+
+          {erro && (
+            <div className="flex items-center gap-2 p-3 bg-rose-50 border border-rose-100 text-rose-600 rounded-lg">
+              <AlertCircle size={14} className="shrink-0" />
+              <p className="text-[10px] font-bold ">{erro}</p>
+            </div>
+          )}
+        </div>
+
+        <div className="p-6 bg-slate-50/50 border-t border-slate-100 flex gap-3">
+          <button
+            onClick={onClose}
+            disabled={carregando}
+            className="flex-1 py-3 text-[11px] font-bold text-slate-500 hover:bg-white hover:text-slate-700 rounded-lg border border-slate-200 transition-all disabled:opacity-50 "
+          >
+            Fechar
+          </button>
+          <button
+            onClick={handleUploadEFinalizar}
+            disabled={carregando}
+            className="flex-[2] py-3 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold rounded-lg transition-all shadow-sm flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] "
+          >
+            {carregando ? <RefreshCw size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
+            {carregando ? 'PROCESSANDO...' : 'FINALIZAR'}
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+// ── Wizard de Ativação: Configuração por Empresa ────────────────
+function ConfigObrigacoesEmpresaModal({ cliente, modelos, funcionarios, userData, onClose }: {
+  cliente: Cliente; modelos: ModeloObrigacaoType[]; funcionarios: Funcionario[]; userData: any; onClose: () => void
+}) {
+  const { currentUser } = useAuth();
+  const [selecionados, setSelecionados] = useState<Record<string, { ativo: boolean; responsavelId: string }>>({});
+  const [salvando, setSalvando] = useState(false);
+  const [competenciaInicial, setCompetenciaInicial] = useState(() => new Date().toISOString().substring(0, 7));
+
+  useEffect(() => {
+    const user = currentUser;
+    if (!user) return;
+
+    const effectiveId = userData?.officeId || user.uid;
+    const carregarVinculos = async () => {
+      try {
+        const snap = await getDocs(query(
+          collection(db, 'vinculos_obrigacoes'),
+          where('userId', '==', effectiveId),
+          where('clienteId', '==', cliente.id),
+        ));
+
+        const next: Record<string, { ativo: boolean; responsavelId: string }> = {};
+        let competenciaEncontrada = '';
+
+        snap.forEach((docSnap) => {
+          const data = docSnap.data() as any;
+          next[data.modeloId] = {
+            ativo: data.status === 'ativo' && data.autoGenerate !== false,
+            responsavelId: data.responsavelEspecificoId || '',
+          };
+
+          if (!competenciaEncontrada && typeof data.startMonth === 'string' && /^\d{4}-\d{2}$/.test(data.startMonth)) {
+            competenciaEncontrada = data.startMonth;
+          }
+        });
+
+        setSelecionados(next);
+        if (competenciaEncontrada) {
+          setCompetenciaInicial(competenciaEncontrada);
+        }
+      } catch (error) {
+        console.error('Erro ao carregar vínculos do cliente:', error);
+      }
+    };
+
+    carregarVinculos();
+  }, [cliente.id, currentUser, userData?.officeId]);
+
+  const toggleObrigacao = (mid: string) => {
+    setSelecionados(prev => ({
+      ...prev,
+      [mid]: { ativo: !prev[mid]?.ativo, responsavelId: prev[mid]?.responsavelId || '' }
+    }));
+  };
+
+  const setResponsavel = (mid: string, rid: string) => {
+    setSelecionados(prev => ({
+      ...prev,
+      [mid]: { ativo: !!prev[mid]?.ativo, responsavelId: rid }
+    }));
+  };
+
+  const handleSalvar = async () => {
+    setSalvando(true);
+    const user = currentUser;
+    if (!user) {
+      setSalvando(false);
+      return;
+    }
+    const effectiveId = userData.officeId || user.uid;
+
+    try {
+      const batch = writeBatch(db);
+      const vinculoIdsProcessados: string[] = [];
+
+      for (const [mid, config] of Object.entries(selecionados)) {
+        if (!config.ativo) continue;
+        const m = modelos.find(mod => mod.id === mid);
+        if (!m) continue;
+
+        const vinculoId = `${cliente.id}_${mid}`;
+        vinculoIdsProcessados.push(vinculoId);
+        const vinculoRef = doc(db, 'vinculos_obrigacoes', vinculoId);
+        batch.set(vinculoRef, {
+          id: vinculoId,
+          clienteId: cliente.id,
+          modeloId: mid,
+          userId: effectiveId,
+          status: 'ativo',
+          autoGenerate: true,
+          recorrencia: m.recorrencia || 'mensal',
+          startMonth: competenciaInicial,
+          responsavelEspecificoId: config.responsavelId || null,
+          dataVinculo: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        }, { merge: true });
+      }
+
+      await batch.commit();
+
+      const gerarObrigacoesFn = httpsCallable<
+        { competencia: string; userId: string; vinculoIds: string[] },
+        { geradas: number; puladas: number; erros: Array<{ erro: string }> }
+      >(functions, 'gerarObrigacoes');
+
+      const resultado = await gerarObrigacoesFn({
+        competencia: competenciaInicial,
+        userId: effectiveId,
+        vinculoIds: vinculoIdsProcessados,
+      });
+
+      const { geradas, puladas, erros } = resultado.data;
+      if (erros.length > 0) {
+        toast.error(`Vínculos salvos com ${erros.length} erro(s). ${geradas} obrigações criadas e ${puladas} já existiam.`);
+      } else if (puladas > 0) {
+        toast.success(`${vinculoIdsProcessados.length} vínculo(s) salvos. ${geradas} obrigações criadas e ${puladas} já existiam.`);
+      } else {
+        toast.success(`${vinculoIdsProcessados.length} vínculo(s) salvos e ${geradas} obrigações criadas.`);
+      }
+      onClose();
+    } catch (e: any) {
+      console.error(e);
+      if (e.code === 'permission-denied') {
+        toast.error('Erro de permissão ao publicar vínculos.');
+      } else {
+        toast.error('Falha ao salvar vínculos da empresa. Tente novamente.');
+      }
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[250] flex items-center justify-center p-4">
+      <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} className="bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh] border border-slate-100">
+        <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-white text-slate-800">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center shadow-lg shadow-blue-500/20">
+              <ShieldCheck size={20} className="text-white" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold ">Vínculos da empresa: {cliente.nome_empresa}</h2>
+              <p className="text-slate-400 text-[10px] font-bold ">Ative modelos e processe a competência inicial pelo backend</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-400 hover:text-slate-600"><X size={20} /></button>
+        </div>
+
+        <div className="p-6 space-y-6 overflow-y-auto flex-1 bg-slate-50/30">
+          <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-4">
+            <label className="block text-[10px] font-bold uppercase tracking-[0.16em] text-blue-600 mb-2">Competência inicial</label>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <input
+                type="month"
+                value={competenciaInicial}
+                onChange={e => setCompetenciaInicial(e.target.value)}
+                className="w-full sm:w-52 bg-white border border-blue-200 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-blue-500"
+              />
+              <p className="text-[11px] text-slate-500">Os vínculos serão salvos primeiro. Depois o sistema processa esta competência sem depender de geração no navegador.</p>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <h3 className="text-xs font-bold text-slate-400 px-1">Modelos para vincular</h3>
+            <div className="space-y-2">
+              {modelos.map(m => (
+                <div key={m.id} className={`bg-white p-5 rounded-lg border transition-all flex items-center gap-4 ${selecionados[m.id]?.ativo ? 'border-blue-200 shadow-lg shadow-blue-500/5' : 'border-slate-100 opacity-60'}`}>
+                  <div className="flex-1 flex items-center gap-4">
+                    <button onClick={() => toggleObrigacao(m.id)}
+                      className={`w-10 h-5 rounded-full transition-all relative p-1 ${selecionados[m.id]?.ativo ? 'bg-blue-600' : 'bg-slate-300'}`}>
+                      <div className={`absolute top-0.5 bottom-0.5 w-4 h-4 bg-white rounded-full transition-all ${selecionados[m.id]?.ativo ? 'left-5' : 'left-0.5'}`} />
+                    </button>
+                    <div>
+                      <p className="text-[11px] font-bold text-slate-800 ">{m.titulo}</p>
+                      <p className="text-[9px] text-slate-400 font-bold ">{m.apelido || 'SEM SIGLA'} • {m.tipoObrigacao === 'Pagamento' ? 'Tributo' : 'Acessória'}</p>
+                    </div>
+                  </div>
+                  <div className="w-44">
+                    <select value={selecionados[m.id]?.responsavelId || ''} onChange={e => setResponsavel(m.id, e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-100 rounded-lg px-3 py-2 text-[10px] font-bold text-slate-700 outline-none focus:border-blue-500 transition-all cursor-pointer">
+                      <option value="">Sem Responsável</option>
+                      {funcionarios.map(f => <option key={f.id} value={f.id}>{f.nome}</option>)}
+                    </select>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="p-6 border-t border-slate-100 bg-white flex gap-3">
+          <button onClick={onClose} className="flex-1 py-3 text-[11px] font-bold text-slate-500 hover:bg-slate-50 rounded-lg border border-slate-200 transition-colors ">Cancelar</button>
+          <button onClick={handleSalvar} disabled={salvando || Object.values(selecionados).filter(s => s.ativo).length === 0}
+            className="flex-[2] py-3 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold rounded-lg transition-all shadow-sm shadow-blue-500/10 flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] ">
+            {salvando ? <RefreshCw className="animate-spin" size={16} /> : <span>VINCULAR OBRIGAÇÕES</span>}
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+// ── Modal de Baixa em Lote ────────────────────────────────
+function ModalBaixaLote({
+  count,
+  onClose,
+  onConfirm
+}: {
+  count: number;
+  onClose: () => void;
+  onConfirm: (j: string) => Promise<void>;
+}) {
+  const [justificativa, setJustificativa] = useState('');
+  const [carregando, setCarregando] = useState(false);
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+      className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[300] flex items-center justify-center p-4">
+      <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }}
+        className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-100">
+        <div className="p-8 space-y-6">
+          <div className="text-center space-y-2">
+            <div className="w-16 h-16 bg-amber-50 rounded-lg flex items-center justify-center mx-auto mb-4 border border-amber-100">
+              <AlertCircle size={32} className="text-amber-600" />
+            </div>
+            <h2 className="text-xl font-bold text-slate-800 ">Baixa Justificada em Lote</h2>
+            <p className="text-xs text-slate-500 font-bold ">Você selecionou {count} obrigações</p>
+          </div>
+
+          <div className="space-y-3">
+            <label className="block text-[10px] font-bold text-slate-400 ml-1">Justificativa Padrão</label>
+            <textarea
+              value={justificativa}
+              onChange={e => setJustificativa(e.target.value)}
+              placeholder="Ex: Todas as empresas selecionadas estão inativas ou não faturaram no período..."
+              className="w-full border border-slate-200 rounded-lg px-4 py-3 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 min-h-[120px] resize-none bg-slate-50"
+            />
+          </div>
+
+          <div className="flex gap-3">
+            <button
+              onClick={onClose}
+              className="flex-1 py-3 text-xs font-bold text-slate-500 hover:bg-slate-50 rounded-lg border border-slate-200 "
+            >
+              Cancelar
+            </button>
+            <button
+              onClick={() => { setCarregando(true); onConfirm(justificativa).finally(() => setCarregando(false)); }}
+              disabled={!justificativa || carregando}
+              className="flex-[2] py-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-lg disabled:opacity-50 flex items-center justify-center gap-2 "
+            >
+              {carregando ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}
+              Confirmar Baixa
+            </button>
+          </div>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+function ModalExcluirLote({
+  count,
+  onClose,
+  onConfirm
+}: {
+  count: number;
+  onClose: () => void;
+  onConfirm: () => Promise<void>;
+}) {
+  const [carregando, setCarregando] = useState(false);
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+      className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[300] flex items-center justify-center p-4">
+      <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }}
+        className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-100">
+        <div className="p-8 space-y-6">
+          <div className="text-center space-y-2">
+            <div className="w-16 h-16 bg-rose-50 rounded-lg flex items-center justify-center mx-auto mb-4 border border-rose-100">
+              <Trash2 size={30} className="text-rose-600" />
+            </div>
+            <h2 className="text-xl font-bold text-slate-800 ">Excluir em Lote</h2>
+            <p className="text-xs text-slate-500 font-bold ">
+              Você está prestes a excluir {count} obrigações selecionadas.
+            </p>
+            <p className="text-[11px] text-rose-500 font-semibold">
+              Esta ação não pode ser desfeita.
+            </p>
+          </div>
+
+          <div className="flex gap-3">
+            <button
+              onClick={onClose}
+              className="flex-1 py-3 text-xs font-bold text-slate-500 hover:bg-slate-50 rounded-lg border border-slate-200 "
+            >
+              Cancelar
+            </button>
+            <button
+              onClick={() => { setCarregando(true); onConfirm().finally(() => setCarregando(false)); }}
+              disabled={carregando}
+              className="flex-[2] py-3 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg shadow-lg disabled:opacity-50 flex items-center justify-center gap-2 "
+            >
+              {carregando ? <RefreshCw size={16} className="animate-spin" /> : <Trash2 size={16} />}
+              Excluir Selecionadas
+            </button>
+          </div>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}

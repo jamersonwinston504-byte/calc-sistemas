@@ -1,0 +1,308 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Funções Auxiliares ──
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function isAdminOrManager() {
+      return request.auth != null && (
+        exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('role', 'staff') in ['admin', 'manager', 'leader', 'owner'] ||
+        (exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('officeId', '') == '') ||
+        (exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('officeId', request.auth.uid) == request.auth.uid)
+      );
+    }
+
+    function isResourceOwner(userId) {
+       return request.auth != null && (
+         request.auth.uid == userId || 
+         (exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)) && 
+          get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('officeId', request.auth.uid) == userId)
+       );
+    }
+
+    function notTouchingProtectedFields() {
+      return !request.resource.data.diff(resource.data).affectedKeys()
+        .hasAny(['planoAtual', 'status', 'stripeCustomerId', 'role', 'stripeSubscriptionId', 'proximaRenovacao', 'trialFim', 'billingOverride', 'billingOverridePlan', 'billingOverrideReason']);
+    }
+
+    function notSettingProtectedFieldsOnCreate() {
+      return !request.resource.data.keys()
+        .hasAny(['planoAtual', 'stripeCustomerId', 'role', 'status', 'stripeSubscriptionId', 'proximaRenovacao', 'trialFim', 'billingOverride', 'billingOverridePlan', 'billingOverrideReason']);
+    }
+
+    function hasValidUserStatusOnCreate() {
+      return !('status' in request.resource.data) ||
+             (request.resource.data.status in ['pendente', 'ativo', 'inativo']);
+    }
+
+    function isPortalClientOf(contadorUserId) {
+      return request.auth != null &&
+             exists(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.contadorUserId == contadorUserId;
+    }
+
+    // ── Perfil do Usuário ──
+    match /usuarios/{uid} {
+      // Permite leitura se for o dono ou se for um Admin/Manager do mesmo escritório
+      allow get: if isOwner(uid) ||
+                  isPortalClientOf(uid) ||
+                  (isAdminOrManager() && 
+                   get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('officeId', request.auth.uid) == 
+                   get(/databases/$(database)/documents/usuarios/$(uid)).data.get('officeId', uid));
+      
+      // Permite listagem para Admins/Managers (filtragem adicional deve ser feita no código para segurança)
+      allow list: if isAdminOrManager();
+      
+      // Permitir criação se for o dono (auto-cadastro) 
+      // OU se for um Admin/Manager "convidando" um novo membro para o seu próprio escritório
+      allow create: if isOwner(uid) || 
+                    (isAdminOrManager() && 
+                     request.resource.data.officeId == get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('officeId', request.auth.uid));
+      
+      // Permitir atualização:
+      // 1. O próprio usuário pode atualizar (desde que não altere campos protegidos)
+      // 2. Um Administrador pode atualizar qualquer campo de usuários do seu escritório (incluindo cargo/role)
+      // 3. Um Gestor pode atualizar usuários do seu escritório, desde que não altere campos protegidos
+      allow update: if (isOwner(uid) && notTouchingProtectedFields()) || 
+                      (isAdminOrManager() && 
+                       get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('officeId', request.auth.uid) == resource.data.get('officeId', uid) &&
+                       (get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.role == 'admin' || notTouchingProtectedFields()));
+      
+      // Somente Admin/Manager pode deletar membros do seu escritório
+      allow delete: if isAdminOrManager() && 
+                    get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('officeId', request.auth.uid) == resource.data.get('officeId', uid);
+    }
+
+    // ── Clientes ──
+    match /clientes/{docId} {
+      allow get: if isResourceOwner(resource.data.userId);
+      allow list: if isResourceOwner(resource.data.userId);
+      allow delete: if isResourceOwner(resource.data.userId) && (isAdminOrManager() || request.auth.uid == resource.data.userId);
+      allow create: if request.auth != null && isResourceOwner(request.resource.data.userId);
+      allow update: if isResourceOwner(resource.data.userId) && isResourceOwner(request.resource.data.userId);
+
+      match /documentos/{docGedId} {
+        allow read: if isResourceOwner(resource.data.userId) || (
+          request.auth != null && 
+          exists(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)) && 
+          get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.clienteId == docId
+        );
+        allow delete: if isResourceOwner(resource.data.userId);
+        allow create: if isResourceOwner(request.resource.data.userId);
+        allow update: if isResourceOwner(resource.data.userId) && isResourceOwner(request.resource.data.userId);
+      }
+    }
+
+    // ── Simulações ──
+    match /simulacoes/{docId} {
+      allow read, delete: if isResourceOwner(resource.data.userId);
+      allow create: if isResourceOwner(request.resource.data.userId);
+      allow update: if isResourceOwner(resource.data.userId) && isResourceOwner(request.resource.data.userId);
+    }
+
+    // ── Financeiro ──
+    match /contas/{docId} {
+      allow read: if isResourceOwner(resource.data.userId);
+      allow create: if isResourceOwner(request.resource.data.userId);
+      allow update: if isResourceOwner(resource.data.userId);
+      allow delete: if isResourceOwner(resource.data.userId) && (isAdminOrManager() || request.auth.uid == resource.data.userId);
+    }
+
+    match /movimentacoes/{docId} {
+      allow read, delete: if isResourceOwner(resource.data.userId);
+      allow create: if isResourceOwner(request.resource.data.userId);
+      allow update: if isResourceOwner(resource.data.userId);
+    }
+
+    match /financeiro_config/{uid} {
+      allow read: if isResourceOwner(uid);
+      allow write: if isAdminOrManager() && isResourceOwner(uid);
+    }
+
+    // ── Departamentos e Equipe ──
+    match /departamentos/{docId} {
+      allow read: if isResourceOwner(resource.data.userId);
+      allow create: if isAdminOrManager() && isResourceOwner(request.resource.data.userId);
+      allow update, delete: if isResourceOwner(resource.data.userId) && (isAdminOrManager() || request.auth.uid == resource.data.userId);
+    }
+
+    match /funcionarios/{docId} {
+      allow read: if isResourceOwner(resource.data.userId) || isPortalClientOf(resource.data.userId);
+      allow create: if isAdminOrManager() && isResourceOwner(request.resource.data.userId);
+      allow update, delete: if isResourceOwner(resource.data.userId) && (isAdminOrManager() || request.auth.uid == resource.data.userId);
+    }
+
+    // ── Biblioteca Blindada (Modelos, Kits, Tags) ──
+    match /tags_obrigacoes/{docId} {
+      allow read, delete: if isResourceOwner(resource.data.userId);
+      allow create: if isResourceOwner(request.resource.data.userId);
+      allow update: if isAdminOrManager() && isResourceOwner(resource.data.userId);
+    }
+
+    match /modelos_obrigacoes/{docId} {
+      allow read, delete: if isResourceOwner(resource.data.userId);
+      allow create: if isResourceOwner(request.resource.data.userId);
+      allow update: if isAdminOrManager() && isResourceOwner(resource.data.userId);
+    }
+
+    match /grupos_obrigacoes/{docId} {
+      allow read, delete: if isResourceOwner(resource.data.userId);
+      allow create: if isResourceOwner(request.resource.data.userId);
+      allow update: if isAdminOrManager() && isResourceOwner(resource.data.userId);
+    }
+
+    // ── Vínculos de Obrigações ──
+    match /vinculos_obrigacoes/{docId} {
+      allow read, delete: if isResourceOwner(resource.data.userId);
+      allow create: if isResourceOwner(request.resource.data.userId);
+      allow update: if isResourceOwner(resource.data.userId);
+    }
+
+    // ── Obrigações (Blindagem de Instância) ──
+    match /obrigacoes/{docId} {
+      allow read: if isResourceOwner(resource.data.userId) || (
+        request.auth != null && 
+        exists(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)) && 
+        get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.clienteId == resource.data.clienteId &&
+        resource.data.exibirPortalCliente == true
+      );
+      allow delete: if isResourceOwner(resource.data.userId);
+      allow create: if isResourceOwner(request.resource.data.userId);
+      allow update: if 
+        (isResourceOwner(resource.data.userId) && (
+          isAdminOrManager() || 
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['titulo', 'prioridade', 'recorrencia', 'modeloId', 'clienteId', 'dataVencimento']) || 
+          resource.data.modeloId == null
+        )) || (
+          // Regra para o Cliente no Portal (Marcar como Pago/Concluído)
+          request.auth != null && 
+          exists(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)) && 
+          get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.clienteId == resource.data.clienteId &&
+          resource.data.exibirPortalCliente == true &&
+          // Só pode alterar status e campos de pagamento
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'titulo', 'prioridade', 'recorrencia', 'modeloId', 'clienteId', 'dataVencimento', 'userId', 'mesCompetencia', 'descricao'
+          ])
+        );
+    }
+
+    match /vencimentos_gerados/{docId} {
+      allow read, delete: if isResourceOwner(resource.data.userId);
+      allow create: if isResourceOwner(request.resource.data.userId);
+      allow update: if isResourceOwner(resource.data.userId);
+    }
+
+    // ── Stripe ──
+    match /customers/{uid} {
+      allow read: if isOwner(uid);
+
+      match /checkout_sessions/{sessionId} {
+        allow read, create: if isOwner(uid);
+      }
+
+      match /subscriptions/{subscriptionId} {
+        allow read: if isOwner(uid);
+      }
+
+      match /payments/{paymentId} {
+        allow read: if isOwner(uid);
+      }
+    }
+
+    // ── Processamento de Eventos (Somente Admin) ──
+    match /processedEvents/{eventId} {
+      allow read, write: if false;
+    }
+
+    // ── Produtos e Preços (Públicos) ──
+    match /products/{productId} {
+      allow read: if true;
+
+      match /prices/{priceId} {
+        allow read: if true;
+      }
+    }
+
+    // ── Processos ──
+    match /processos/{docId} {
+      allow read: if isResourceOwner(resource.data.userId)
+                  || (
+                    request.auth != null && 
+                    exists(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)) && 
+                    get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.clienteId == resource.data.clienteId &&
+                    resource.data.exibirPortalCliente == true
+                  );
+      
+      allow delete: if isResourceOwner(resource.data.userId) && (isAdminOrManager() || request.auth.uid == resource.data.userId);
+      allow create: if isResourceOwner(request.resource.data.userId);
+      allow update: if isResourceOwner(resource.data.userId) && isResourceOwner(request.resource.data.userId);
+    }
+
+    match /templates_processos/{docId} {
+      allow read, delete: if isResourceOwner(resource.data.userId);
+      allow create: if isResourceOwner(request.resource.data.userId);
+      allow update: if isResourceOwner(resource.data.userId) && isResourceOwner(request.resource.data.userId);
+    }
+
+    match /comentarios_processos/{docId} {
+      allow read, delete: if isResourceOwner(resource.data.userId);
+      allow create: if isResourceOwner(request.resource.data.userId);
+      allow update: if isResourceOwner(resource.data.userId) && isResourceOwner(request.resource.data.userId);
+    }
+
+    // ── Portal do Cliente: Mapeamento de Acesso ──
+    match /clientes_portal/{clienteAuthUid} {
+      allow get: if request.auth != null && request.auth.uid == clienteAuthUid;
+      allow list: if request.auth != null && request.auth.uid == resource.data.contadorUserId;
+      allow create, delete: if false;
+      allow update: if request.auth != null && request.auth.uid == clienteAuthUid
+                    && request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['primeiroAcesso', 'updatedAt']);
+    }
+
+    // ── Portal do Cliente: Calendário de Tributos ──
+    match /tributos_calendario/{docId} {
+      allow read:   if request.auth != null && request.auth.uid == resource.data.contadorUserId;
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.contadorUserId;
+      allow update: if request.auth != null && (
+        (request.auth.uid == resource.data.contadorUserId && request.auth.uid == request.resource.data.contadorUserId) ||
+        (request.auth.uid == resource.data.clienteAuthUid && request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['status', 'marcadoPagoEm', 'marcadoPagoPor', 'comprovanteUrl', 'comprovantePath', 'updatedAt']))
+      );
+      allow delete: if request.auth != null && request.auth.uid == resource.data.contadorUserId;
+    }
+
+    // ── Bloqueio Geral ──
+    match /memorias_calculo_portal/{docId} {
+      allow read: if request.auth != null && (
+        request.auth.uid == resource.data.contadorUserId ||
+        (
+          exists(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.clienteId == resource.data.clienteId &&
+          get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.contadorUserId == resource.data.contadorUserId
+        )
+      );
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.contadorUserId;
+      allow update: if request.auth != null && request.auth.uid == resource.data.contadorUserId;
+      allow delete: if request.auth != null && (
+        request.auth.uid == resource.data.contadorUserId ||
+        (
+          exists(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.clienteId == resource.data.clienteId &&
+          get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.contadorUserId == resource.data.contadorUserId
+        )
+      );
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
