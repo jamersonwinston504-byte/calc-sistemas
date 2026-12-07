@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Building2,
@@ -8,6 +8,7 @@ import {
   Clock3,
   FileCheck2,
   Filter,
+  Play,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -19,6 +20,14 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useAuth } from '../contexts/AuthContext';
 import { db } from '../services/firebase';
 import { Cliente } from '../types';
+import {
+  ExecucaoMonitorFiscalApi,
+  iniciarMonitoramentoFiscal,
+  monitorFiscalConfigurado,
+  obterCarteiraMonitorFiscal,
+  obterExecucaoMonitorFiscal,
+  sincronizarClientesMonitorFiscal,
+} from '../services/monitorFiscalService';
 
 type SituacaoFiscal = 'regular' | 'atencao' | 'critico' | 'nao_monitorado';
 type FiltroSituacao = 'todos' | SituacaoFiscal;
@@ -107,6 +116,46 @@ export default function MonitorFiscal() {
   const [clienteSelecionado, setClienteSelecionado] = useState<ClienteMonitorado | null>(null);
   const [atualizando, setAtualizando] = useState(false);
   const [ultimaAtualizacao, setUltimaAtualizacao] = useState(new Date());
+  const [erroIntegracao, setErroIntegracao] = useState('');
+  const [integracao, setIntegracao] = useState<'visual' | 'conectando' | 'conectada' | 'erro'>(
+    monitorFiscalConfigurado() ? 'conectando' : 'visual',
+  );
+  const [execucao, setExecucao] = useState<ExecucaoMonitorFiscalApi | null>(null);
+  const apiConfigurada = monitorFiscalConfigurado();
+
+  const aplicarCarteiraFiscal = useCallback((carteira: Awaited<ReturnType<typeof obterCarteiraMonitorFiscal>>) => {
+    const porCliente = new Map(carteira.clientes.map(cliente => [cliente.id, cliente]));
+    setClientes(atuais => atuais.map(cliente => {
+      const fiscal = porCliente.get(cliente.id);
+      if (!fiscal) return cliente;
+      return {
+        ...cliente,
+        monitorFiscal: {
+          status: fiscal.situacao,
+          pendencias: fiscal.pendencias,
+          ultimaConsulta: fiscal.ultima_atualizacao,
+          fontesConsultadas: fiscal.ultima_atualizacao ? 1 : 0,
+        },
+      };
+    }));
+    setUltimaAtualizacao(new Date());
+  }, []);
+
+  const sincronizarECarregar = useCallback(async (lista: ClienteMonitorado[]) => {
+    if (!currentUser || !apiConfigurada) return;
+    setIntegracao('conectando');
+    setErroIntegracao('');
+    try {
+      await sincronizarClientesMonitorFiscal(currentUser, lista);
+      const carteira = await obterCarteiraMonitorFiscal(currentUser);
+      aplicarCarteiraFiscal(carteira);
+      setIntegracao('conectada');
+    } catch (error) {
+      console.error('Erro na integração do Monitor Fiscal:', error);
+      setIntegracao('erro');
+      setErroIntegracao(error instanceof Error ? error.message : 'Não foi possível conectar à API do Monitor Fiscal.');
+    }
+  }, [apiConfigurada, aplicarCarteiraFiscal, currentUser]);
 
   useEffect(() => {
     if (!currentUser) {
@@ -130,6 +179,7 @@ export default function MonitorFiscal() {
         setClientes(lista);
         setUltimaAtualizacao(new Date());
         setCarregando(false);
+        if (apiConfigurada) void sincronizarECarregar(lista);
       },
       error => {
         console.error('Erro ao carregar clientes no Monitor Fiscal:', error);
@@ -137,7 +187,30 @@ export default function MonitorFiscal() {
         setCarregando(false);
       },
     );
-  }, [currentUser?.uid, userData?.officeId]);
+  }, [apiConfigurada, currentUser?.uid, sincronizarECarregar, userData?.officeId]);
+
+  useEffect(() => {
+    if (!currentUser || !execucao || !['pendente', 'processando'].includes(execucao.status)) return;
+
+    const timer = window.setInterval(async () => {
+      try {
+        const atual = await obterExecucaoMonitorFiscal(currentUser, execucao.id);
+        setExecucao(atual);
+        if (atual.status === 'concluida') {
+          const carteira = await obterCarteiraMonitorFiscal(currentUser);
+          aplicarCarteiraFiscal(carteira);
+          setIntegracao('conectada');
+        } else if (atual.status === 'falhou') {
+          setErroIntegracao(atual.mensagem_erro || 'O monitoramento não foi concluído.');
+        }
+      } catch (error) {
+        console.error('Erro ao acompanhar o monitoramento:', error);
+        setErroIntegracao(error instanceof Error ? error.message : 'Não foi possível acompanhar o monitoramento.');
+      }
+    }, 2000);
+
+    return () => window.clearInterval(timer);
+  }, [aplicarCarteiraFiscal, currentUser, execucao]);
 
   const totais = useMemo(() => {
     const base = { regular: 0, atencao: 0, critico: 0, nao_monitorado: 0 };
@@ -158,12 +231,41 @@ export default function MonitorFiscal() {
     });
   }, [busca, clientes, filtro]);
 
-  const atualizarPainel = () => {
-    setAtualizando(true);
-    window.setTimeout(() => {
+  const atualizarPainel = async () => {
+    if (!currentUser || !apiConfigurada) {
       setUltimaAtualizacao(new Date());
+      return;
+    }
+
+    setAtualizando(true);
+    setErroIntegracao('');
+    try {
+      const carteira = await obterCarteiraMonitorFiscal(currentUser);
+      aplicarCarteiraFiscal(carteira);
+      setIntegracao('conectada');
+    } catch (error) {
+      setIntegracao('erro');
+      setErroIntegracao(error instanceof Error ? error.message : 'Não foi possível atualizar o painel.');
+    } finally {
       setAtualizando(false);
-    }, 650);
+    }
+  };
+
+  const monitorarCarteira = async () => {
+    if (!currentUser || !apiConfigurada || atualizando) return;
+    setAtualizando(true);
+    setErroIntegracao('');
+    try {
+      await sincronizarClientesMonitorFiscal(currentUser, clientes);
+      const novaExecucao = await iniciarMonitoramentoFiscal(currentUser);
+      setExecucao(novaExecucao);
+      setIntegracao('conectada');
+    } catch (error) {
+      setIntegracao('erro');
+      setErroIntegracao(error instanceof Error ? error.message : 'Não foi possível iniciar o monitoramento.');
+    } finally {
+      setAtualizando(false);
+    }
   };
 
   return (
@@ -178,7 +280,15 @@ export default function MonitorFiscal() {
             <div>
               <div className="mb-1 flex flex-wrap items-center gap-2">
                 <h2 className="text-2xl font-bold tracking-tight text-slate-900">Monitor Fiscal</h2>
-                <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-blue-700">Módulo visual</span>
+                <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${
+                  integracao === 'conectada'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    : integracao === 'erro'
+                      ? 'border-rose-200 bg-rose-50 text-rose-700'
+                      : 'border-blue-200 bg-blue-50 text-blue-700'
+                }`}>
+                  {integracao === 'conectada' ? 'API conectada' : integracao === 'erro' ? 'API indisponível' : integracao === 'conectando' ? 'Conectando' : 'Módulo visual'}
+                </span>
               </div>
               <p className="max-w-2xl text-sm leading-relaxed text-slate-500">
                 Visão consolidada da situação fiscal da sua carteira, usando os mesmos clientes e acessos do portal Calc.
@@ -189,6 +299,17 @@ export default function MonitorFiscal() {
             <span className="text-[11px] font-medium text-slate-400">
               Atualizado às {ultimaAtualizacao.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
             </span>
+            {apiConfigurada && (
+              <button
+                type="button"
+                onClick={monitorarCarteira}
+                disabled={atualizando || Boolean(execucao && ['pendente', 'processando'].includes(execucao.status))}
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Play size={15} />
+                {execucao && ['pendente', 'processando'].includes(execucao.status) ? 'Monitorando...' : 'Monitorar carteira'}
+              </button>
+            )}
             <button
               type="button"
               onClick={atualizarPainel}
@@ -201,6 +322,29 @@ export default function MonitorFiscal() {
           </div>
         </div>
       </section>
+
+      {erroIntegracao && (
+        <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+          <AlertTriangle size={17} className="mt-0.5 shrink-0" />
+          <div>
+            <p className="font-bold">Integração temporariamente indisponível</p>
+            <p className="mt-0.5">{erroIntegracao} A carteira do Calc continua disponível em modo visual.</p>
+          </div>
+        </div>
+      )}
+
+      {execucao && ['pendente', 'processando'].includes(execucao.status) && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3">
+          <div className="flex items-center justify-between gap-4 text-xs">
+            <span className="font-bold text-blue-800">Monitoramento em andamento</span>
+            <span className="font-bold text-blue-700">{execucao.progresso}%</span>
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-blue-100">
+            <div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${execucao.progresso}%` }} />
+          </div>
+          <p className="mt-1.5 text-[10px] text-blue-700/80">{execucao.processados} de {execucao.total || clientes.length} clientes processados</p>
+        </div>
+      )}
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {([
@@ -398,9 +542,11 @@ function DetalhesCliente({ cliente, onClose }: { cliente: ClienteMonitorado; onC
         </div>
 
         <div className="rounded-xl border border-blue-100 bg-blue-50 p-4">
-          <p className="text-xs font-bold text-blue-800">Integração preparada</p>
+          <p className="text-xs font-bold text-blue-800">{monitorFiscalConfigurado() ? 'Integração ativa' : 'Integração preparada'}</p>
           <p className="mt-1.5 text-[11px] leading-relaxed text-blue-700/80">
-            Esta visão já usa o cliente e o escritório autenticado no Calc. A consulta automática aos órgãos fiscais será conectada na próxima etapa.
+            {monitorFiscalConfigurado()
+              ? 'Os resultados são fornecidos pela API autenticada do Monitor Fiscal e permanecem separados por escritório.'
+              : 'Configure VITE_MONITOR_FISCAL_API_URL para ativar as consultas automáticas.'}
           </p>
         </div>
       </div>
