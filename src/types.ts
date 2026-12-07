@@ -550,6 +550,7 @@ export interface TemplateProcesso {
 
 export type Page =
   | 'dashboard'
+  | 'monitor-fiscal'
   | 'clientes'
   | 'equipe'
   | 'departamentos'

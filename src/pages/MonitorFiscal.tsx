@@ -1,0 +1,409 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Building2,
+  CheckCircle2,
+  ChevronRight,
+  CircleDashed,
+  Clock3,
+  FileCheck2,
+  Filter,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { AnimatePresence, motion } from 'motion/react';
+import { useAuth } from '../contexts/AuthContext';
+import { db } from '../services/firebase';
+import { Cliente } from '../types';
+
+type SituacaoFiscal = 'regular' | 'atencao' | 'critico' | 'nao_monitorado';
+type FiltroSituacao = 'todos' | SituacaoFiscal;
+
+interface DadosMonitorFiscal {
+  status?: SituacaoFiscal | 'pendente' | 'irregular' | 'sem_dados';
+  pendencias?: number;
+  certidoesVencendo?: number;
+  obrigacoesAtrasadas?: number;
+  ultimaConsulta?: unknown;
+  fontesConsultadas?: number;
+}
+
+interface ClienteMonitorado extends Cliente {
+  monitorFiscal?: DadosMonitorFiscal;
+  monitor_fiscal?: DadosMonitorFiscal;
+}
+
+const STATUS_CONFIG: Record<SituacaoFiscal, { label: string; descricao: string; classe: string; ponto: string }> = {
+  regular: {
+    label: 'Regular',
+    descricao: 'Nenhuma ocorrência fiscal identificada',
+    classe: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+    ponto: 'bg-emerald-500',
+  },
+  atencao: {
+    label: 'Atenção',
+    descricao: 'Existem itens que precisam de acompanhamento',
+    classe: 'border-amber-200 bg-amber-50 text-amber-700',
+    ponto: 'bg-amber-500',
+  },
+  critico: {
+    label: 'Crítico',
+    descricao: 'Há pendências fiscais prioritárias',
+    classe: 'border-rose-200 bg-rose-50 text-rose-700',
+    ponto: 'bg-rose-500',
+  },
+  nao_monitorado: {
+    label: 'Não monitorado',
+    descricao: 'Aguardando a primeira consulta fiscal',
+    classe: 'border-slate-200 bg-slate-50 text-slate-600',
+    ponto: 'bg-slate-400',
+  },
+};
+
+function normalizarStatus(dados?: DadosMonitorFiscal): SituacaoFiscal {
+  if (!dados?.status || dados.status === 'sem_dados') return 'nao_monitorado';
+  if (dados.status === 'pendente') return 'atencao';
+  if (dados.status === 'irregular') return 'critico';
+  return dados.status;
+}
+
+function obterDadosMonitor(cliente: ClienteMonitorado): DadosMonitorFiscal | undefined {
+  return cliente.monitorFiscal || cliente.monitor_fiscal;
+}
+
+function formatarData(valor: unknown): string {
+  if (!valor) return 'Ainda não consultado';
+  let data: Date;
+  if (valor instanceof Date) data = valor;
+  else if (typeof valor === 'object' && valor && 'toDate' in valor && typeof (valor as { toDate: () => Date }).toDate === 'function') {
+    data = (valor as { toDate: () => Date }).toDate();
+  } else if (typeof valor === 'string' || typeof valor === 'number') data = new Date(valor);
+  else return 'Ainda não consultado';
+  if (Number.isNaN(data.getTime())) return 'Ainda não consultado';
+  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(data);
+}
+
+function apenasNumeros(valor?: string): string {
+  return (valor || '').replace(/\D/g, '');
+}
+
+function formatarCnpj(cnpj?: string): string {
+  const numero = apenasNumeros(cnpj);
+  if (numero.length !== 14) return cnpj || 'CNPJ não informado';
+  return numero.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+}
+
+export default function MonitorFiscal() {
+  const { currentUser, userData } = useAuth();
+  const [clientes, setClientes] = useState<ClienteMonitorado[]>([]);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState('');
+  const [busca, setBusca] = useState('');
+  const [filtro, setFiltro] = useState<FiltroSituacao>('todos');
+  const [clienteSelecionado, setClienteSelecionado] = useState<ClienteMonitorado | null>(null);
+  const [atualizando, setAtualizando] = useState(false);
+  const [ultimaAtualizacao, setUltimaAtualizacao] = useState(new Date());
+
+  useEffect(() => {
+    if (!currentUser) {
+      setClientes([]);
+      setCarregando(false);
+      return;
+    }
+
+    setCarregando(true);
+    setErro('');
+    const officeId = userData?.officeId || currentUser.uid;
+    const consulta = query(collection(db, 'clientes'), where('userId', '==', officeId));
+
+    return onSnapshot(
+      consulta,
+      snapshot => {
+        const lista = snapshot.docs
+          .map(documento => ({ id: documento.id, ...documento.data() }) as ClienteMonitorado)
+          .filter(cliente => (cliente.status ?? 'ativo') !== 'inativo')
+          .sort((a, b) => a.nome_empresa.localeCompare(b.nome_empresa, 'pt-BR'));
+        setClientes(lista);
+        setUltimaAtualizacao(new Date());
+        setCarregando(false);
+      },
+      error => {
+        console.error('Erro ao carregar clientes no Monitor Fiscal:', error);
+        setErro('Não foi possível carregar a carteira de clientes agora.');
+        setCarregando(false);
+      },
+    );
+  }, [currentUser?.uid, userData?.officeId]);
+
+  const totais = useMemo(() => {
+    const base = { regular: 0, atencao: 0, critico: 0, nao_monitorado: 0 };
+    clientes.forEach(cliente => { base[normalizarStatus(obterDadosMonitor(cliente))] += 1; });
+    return base;
+  }, [clientes]);
+
+  const clientesFiltrados = useMemo(() => {
+    const termo = busca.trim().toLocaleLowerCase('pt-BR');
+    const termoNumerico = apenasNumeros(busca);
+    return clientes.filter(cliente => {
+      const situacao = normalizarStatus(obterDadosMonitor(cliente));
+      const correspondeFiltro = filtro === 'todos' || situacao === filtro;
+      const correspondeBusca = !termo
+        || cliente.nome_empresa.toLocaleLowerCase('pt-BR').includes(termo)
+        || (termoNumerico.length > 2 && apenasNumeros(cliente.cnpj).includes(termoNumerico));
+      return correspondeFiltro && correspondeBusca;
+    });
+  }, [busca, clientes, filtro]);
+
+  const atualizarPainel = () => {
+    setAtualizando(true);
+    window.setTimeout(() => {
+      setUltimaAtualizacao(new Date());
+      setAtualizando(false);
+    }, 650);
+  };
+
+  return (
+    <div className="space-y-6 pb-10">
+      <section className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white px-5 py-6 shadow-sm sm:px-7">
+        <div className="absolute inset-y-0 right-0 hidden w-72 bg-gradient-to-l from-blue-50/90 to-transparent lg:block" />
+        <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+          <div className="flex items-start gap-4">
+            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-200">
+              <ShieldCheck size={24} />
+            </div>
+            <div>
+              <div className="mb-1 flex flex-wrap items-center gap-2">
+                <h2 className="text-2xl font-bold tracking-tight text-slate-900">Monitor Fiscal</h2>
+                <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-blue-700">Módulo visual</span>
+              </div>
+              <p className="max-w-2xl text-sm leading-relaxed text-slate-500">
+                Visão consolidada da situação fiscal da sua carteira, usando os mesmos clientes e acessos do portal Calc.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center">
+            <span className="text-[11px] font-medium text-slate-400">
+              Atualizado às {ultimaAtualizacao.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+            </span>
+            <button
+              type="button"
+              onClick={atualizarPainel}
+              disabled={atualizando}
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700 disabled:opacity-60"
+            >
+              <RefreshCw size={15} className={atualizando ? 'animate-spin' : ''} />
+              Atualizar painel
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {([
+          ['regular', 'Regulares', totais.regular, CheckCircle2, 'text-emerald-600', 'bg-emerald-50'],
+          ['atencao', 'Em atenção', totais.atencao, Clock3, 'text-amber-600', 'bg-amber-50'],
+          ['critico', 'Críticos', totais.critico, AlertTriangle, 'text-rose-600', 'bg-rose-50'],
+          ['nao_monitorado', 'Não monitorados', totais.nao_monitorado, CircleDashed, 'text-slate-500', 'bg-slate-100'],
+        ] as const).map(([id, label, valor, Icon, cor, fundo]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setFiltro(filtro === id ? 'todos' : id)}
+            className={`rounded-xl border bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${filtro === id ? 'border-blue-400 ring-2 ring-blue-100' : 'border-slate-200'}`}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">{label}</p>
+                <p className="mt-2 text-2xl font-bold text-slate-900">{valor}</p>
+              </div>
+              <div className={`flex size-10 items-center justify-center rounded-xl ${fundo} ${cor}`}><Icon size={19} /></div>
+            </div>
+          </button>
+        ))}
+      </section>
+
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-col gap-4 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900">Carteira fiscal</h3>
+            <p className="mt-0.5 text-xs text-slate-400">{clientesFiltrados.length} de {clientes.length} clientes ativos</p>
+          </div>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            <div className="relative min-w-0 sm:w-72">
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                value={busca}
+                onChange={event => setBusca(event.target.value)}
+                placeholder="Buscar por empresa ou CNPJ"
+                className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs font-medium text-slate-700 outline-none transition focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100"
+              />
+            </div>
+            <div className="relative">
+              <Filter size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <select
+                value={filtro}
+                onChange={event => setFiltro(event.target.value as FiltroSituacao)}
+                className="h-10 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-9 pr-8 text-xs font-bold text-slate-600 outline-none focus:border-blue-400 sm:w-44"
+              >
+                <option value="todos">Todas as situações</option>
+                <option value="regular">Regulares</option>
+                <option value="atencao">Em atenção</option>
+                <option value="critico">Críticos</option>
+                <option value="nao_monitorado">Não monitorados</option>
+              </select>
+              <ChevronRight size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rotate-90 text-slate-400" />
+            </div>
+          </div>
+        </div>
+
+        {carregando ? (
+          <div className="flex min-h-72 items-center justify-center gap-3 text-sm font-medium text-slate-500">
+            <RefreshCw size={18} className="animate-spin text-blue-600" /> Carregando carteira fiscal...
+          </div>
+        ) : erro ? (
+          <div className="flex min-h-72 flex-col items-center justify-center gap-3 px-6 text-center">
+            <AlertTriangle size={28} className="text-rose-500" />
+            <p className="text-sm font-bold text-slate-700">{erro}</p>
+          </div>
+        ) : clientesFiltrados.length === 0 ? (
+          <div className="flex min-h-72 flex-col items-center justify-center gap-3 px-6 text-center">
+            <SlidersHorizontal size={28} className="text-slate-300" />
+            <div>
+              <p className="text-sm font-bold text-slate-700">Nenhum cliente encontrado</p>
+              <p className="mt-1 text-xs text-slate-400">Ajuste a busca ou os filtros para ver outros resultados.</p>
+            </div>
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {clientesFiltrados.map(cliente => {
+              const dados = obterDadosMonitor(cliente);
+              const situacao = normalizarStatus(dados);
+              const status = STATUS_CONFIG[situacao];
+              const pendencias = Number(dados?.pendencias || 0);
+              return (
+                <button
+                  key={cliente.id}
+                  type="button"
+                  onClick={() => setClienteSelecionado(cliente)}
+                  className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 py-4 text-left transition hover:bg-slate-50 sm:px-6 lg:grid-cols-[minmax(260px,1.4fr)_minmax(160px,.7fr)_minmax(140px,.6fr)_40px]"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 shadow-sm"><Building2 size={18} /></div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-slate-800">{cliente.nome_empresa}</p>
+                      <p className="mt-0.5 truncate text-[11px] font-medium text-slate-400">{formatarCnpj(cliente.cnpj)} · {cliente.regime_tributario || 'Regime não informado'}</p>
+                    </div>
+                  </div>
+                  <div className="hidden lg:block">
+                    <span className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[10px] font-bold ${status.classe}`}>
+                      <span className={`size-1.5 rounded-full ${status.ponto}`} />{status.label}
+                    </span>
+                  </div>
+                  <div className="hidden lg:block">
+                    <p className="text-xs font-bold text-slate-700">{pendencias} {pendencias === 1 ? 'pendência' : 'pendências'}</p>
+                    <p className="mt-0.5 text-[10px] text-slate-400">{formatarData(dados?.ultimaConsulta)}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[9px] font-bold lg:hidden ${status.classe}`}><span className={`size-1.5 rounded-full ${status.ponto}`} />{status.label}</span>
+                    <ChevronRight size={16} className="text-slate-300" />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <AnimatePresence>
+        {clienteSelecionado && (
+          <>
+            <motion.button
+              type="button"
+              aria-label="Fechar detalhes"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setClienteSelecionado(null)}
+              className="fixed inset-0 z-40 bg-slate-950/30 backdrop-blur-[2px]"
+            />
+            <DetalhesCliente cliente={clienteSelecionado} onClose={() => setClienteSelecionado(null)} />
+          </>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function DetalhesCliente({ cliente, onClose }: { cliente: ClienteMonitorado; onClose: () => void }) {
+  const dados = obterDadosMonitor(cliente);
+  const situacao = normalizarStatus(dados);
+  const status = STATUS_CONFIG[situacao];
+  const indicadores = [
+    { label: 'Pendências encontradas', valor: Number(dados?.pendencias || 0), icon: AlertTriangle },
+    { label: 'Certidões a vencer', valor: Number(dados?.certidoesVencendo || 0), icon: FileCheck2 },
+    { label: 'Obrigações atrasadas', valor: Number(dados?.obrigacoesAtrasadas || 0), icon: Clock3 },
+  ];
+
+  return (
+    <motion.aside
+      initial={{ x: '100%' }}
+      animate={{ x: 0 }}
+      exit={{ x: '100%' }}
+      transition={{ type: 'spring', damping: 30, stiffness: 280 }}
+      className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col overflow-y-auto border-l border-slate-200 bg-white shadow-2xl"
+    >
+      <div className="flex items-start justify-between border-b border-slate-100 p-5">
+        <div className="min-w-0 pr-4">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-blue-600">Detalhes fiscais</p>
+          <h3 className="mt-1 truncate text-lg font-bold text-slate-900">{cliente.nome_empresa}</h3>
+          <p className="mt-1 text-xs text-slate-400">{formatarCnpj(cliente.cnpj)}</p>
+        </div>
+        <button type="button" onClick={onClose} className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"><X size={18} /></button>
+      </div>
+
+      <div className="space-y-6 p-5">
+        <div className={`rounded-xl border p-4 ${status.classe}`}>
+          <div className="flex items-center gap-2 text-sm font-bold"><span className={`size-2 rounded-full ${status.ponto}`} />{status.label}</div>
+          <p className="mt-1.5 text-xs opacity-80">{status.descricao}</p>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          {indicadores.map(({ label, valor, icon: Icon }) => (
+            <div key={label} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <Icon size={15} className="text-slate-400" />
+              <p className="mt-3 text-xl font-bold text-slate-900">{valor}</p>
+              <p className="mt-1 text-[9px] font-bold leading-tight text-slate-400">{label}</p>
+            </div>
+          ))}
+        </div>
+
+        <div>
+          <h4 className="text-xs font-bold uppercase tracking-wide text-slate-400">Cobertura do monitoramento</h4>
+          <div className="mt-3 space-y-2">
+            {[
+              ['Cadastro federal', situacao !== 'nao_monitorado'],
+              ['Certidões fiscais', situacao !== 'nao_monitorado'],
+              ['Obrigações da carteira', situacao !== 'nao_monitorado'],
+            ].map(([label, ativo]) => (
+              <div key={String(label)} className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-3">
+                <span className="text-xs font-semibold text-slate-600">{label}</span>
+                {ativo ? <CheckCircle2 size={16} className="text-emerald-500" /> : <CircleDashed size={16} className="text-slate-300" />}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-blue-100 bg-blue-50 p-4">
+          <p className="text-xs font-bold text-blue-800">Integração preparada</p>
+          <p className="mt-1.5 text-[11px] leading-relaxed text-blue-700/80">
+            Esta visão já usa o cliente e o escritório autenticado no Calc. A consulta automática aos órgãos fiscais será conectada na próxima etapa.
+          </p>
+        </div>
+      </div>
+    </motion.aside>
+  );
+}

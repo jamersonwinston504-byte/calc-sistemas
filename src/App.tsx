@@ -35,6 +35,7 @@ import PortalCliente from './pages/PortalCliente';
 import CentralAjuda from './pages/CentralAjuda';
 import BaseJuridica from './pages/BaseJuridica';
 import GuiasManuais from './pages/GuiasManuais';
+import MonitorFiscal from './pages/MonitorFiscal';
 
 // Components
 import { Sidebar } from './components/Sidebar';
@@ -52,6 +53,7 @@ import { PainelGestao } from './components/PainelGestao';
 
 const PAGE_TITLES: Record<string, string> = {
   dashboard: 'Painel de controle',
+  'monitor-fiscal': 'Monitor Fiscal',
   financeiro: 'Movimentação financeira',
   obrigacoes: 'Cronograma de obrigações',
   processos: 'Gestão de processos',
@@ -198,6 +200,7 @@ export default function App() {
 
   const searchItems = useMemo(() => ([
     { page: 'dashboard' as Page, title: 'Painel de Controle', keywords: 'inicio dashboard resumo indicadores' },
+    { page: 'monitor-fiscal' as Page, title: 'Monitor Fiscal', keywords: 'fiscal pendencias certidoes regularidade clientes cnpj' },
     { page: 'obrigacoes' as Page, title: 'ObrigaÃ§Ãµes', keywords: 'matriz agenda prazos vencimentos tarefas modelos vinculos' },
     { page: 'processos' as Page, title: 'Processos', keywords: 'legalizacao abertura alteracao acompanhamento etapas' },
     { page: 'clientes' as Page, title: 'Clientes', keywords: 'crm empresas carteira cadastro contatos documentos' },
@@ -372,6 +375,9 @@ export default function App() {
             loading={loading}
           />
         );
+
+      case 'monitor-fiscal':
+        return <MonitorFiscal />;
 
       case 'reports':
         return (
