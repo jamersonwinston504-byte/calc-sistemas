@@ -260,6 +260,12 @@ export default function MonitorFiscal() {
       const novaExecucao = await iniciarMonitoramentoFiscal(currentUser);
       setExecucao(novaExecucao);
       setIntegracao('conectada');
+      if (novaExecucao.status === 'concluida') {
+        const carteira = await obterCarteiraMonitorFiscal(currentUser);
+        aplicarCarteiraFiscal(carteira);
+      } else if (novaExecucao.status === 'falhou') {
+        setErroIntegracao(novaExecucao.mensagem_erro || 'O monitoramento não foi concluído.');
+      }
     } catch (error) {
       setIntegracao('erro');
       setErroIntegracao(error instanceof Error ? error.message : 'Não foi possível iniciar o monitoramento.');
