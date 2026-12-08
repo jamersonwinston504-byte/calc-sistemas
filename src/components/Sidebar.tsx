@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { 
-  LayoutGrid, CheckSquare, Layers, Calculator, Zap, 
+  LayoutGrid, CheckSquare, Layers, Calculator, Zap, ShieldCheck,
   Users, CreditCard, HelpCircle, User, LogOut,
   Receipt, Contact, BarChart3, FileText, DollarSign,
   ChevronDown, ChevronRight, BookOpen, Lock
@@ -73,6 +73,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const menuItems: MenuItem[] = [
     { id: 'dashboard', label: 'Painel', icon: LayoutGrid },
+    { id: 'monitor-fiscal', label: 'Monitor Fiscal', icon: ShieldCheck },
     { id: 'obrigacoes', label: 'Obrigações', icon: CheckSquare },
     { id: 'processos', label: 'Processos', icon: Layers },
     { 
