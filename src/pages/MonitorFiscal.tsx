@@ -16,16 +16,20 @@ import {
   X,
 } from 'lucide-react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import type { User } from 'firebase/auth';
 import { AnimatePresence, motion } from 'motion/react';
 import { useAuth } from '../contexts/AuthContext';
 import { db } from '../services/firebase';
 import { Cliente } from '../types';
 import {
   ExecucaoMonitorFiscalApi,
+  HistoricoMonitorFiscalApi,
+  consultarClienteMonitorFiscal,
   iniciarMonitoramentoFiscal,
   monitorFiscalConfigurado,
   obterCarteiraMonitorFiscal,
   obterExecucaoMonitorFiscal,
+  obterHistoricoMonitorFiscal,
   sincronizarClientesMonitorFiscal,
 } from '../services/monitorFiscalService';
 
@@ -503,7 +507,12 @@ export default function MonitorFiscal() {
               onClick={() => setClienteSelecionado(null)}
               className="fixed inset-0 z-40 bg-slate-950/30 backdrop-blur-[2px]"
             />
-            <DetalhesCliente cliente={clienteSelecionado} onClose={() => setClienteSelecionado(null)} />
+            <DetalhesCliente
+              cliente={clienteSelecionado}
+              user={currentUser}
+              onAtualizado={atualizarPainel}
+              onClose={() => setClienteSelecionado(null)}
+            />
           </>
         )}
       </AnimatePresence>
@@ -511,15 +520,67 @@ export default function MonitorFiscal() {
   );
 }
 
-function DetalhesCliente({ cliente, onClose }: { cliente: ClienteMonitorado; onClose: () => void }) {
+function DetalhesCliente({
+  cliente,
+  user,
+  onAtualizado,
+  onClose,
+}: {
+  cliente: ClienteMonitorado;
+  user: User | null;
+  onAtualizado: () => Promise<void>;
+  onClose: () => void;
+}) {
   const dados = obterDadosMonitor(cliente);
   const situacao = normalizarStatus(dados);
   const status = STATUS_CONFIG[situacao];
+  const [historico, setHistorico] = useState<HistoricoMonitorFiscalApi[]>([]);
+  const [carregandoHistorico, setCarregandoHistorico] = useState(false);
+  const [consultando, setConsultando] = useState(false);
+  const [erroHistorico, setErroHistorico] = useState('');
   const indicadores = [
     { label: 'Alterações detectadas', valor: Number(dados?.pendencias || 0), icon: AlertTriangle },
     { label: 'Certidões consultadas', valor: 0, icon: FileCheck2 },
     { label: 'Obrigações consultadas', valor: 0, icon: Clock3 },
   ];
+
+  const carregarHistorico = useCallback(async () => {
+    if (!user || !monitorFiscalConfigurado()) return;
+    setCarregandoHistorico(true);
+    setErroHistorico('');
+    try {
+      setHistorico(await obterHistoricoMonitorFiscal(user, cliente.id));
+    } catch (error) {
+      setErroHistorico(error instanceof Error ? error.message : 'Não foi possível carregar o histórico.');
+    } finally {
+      setCarregandoHistorico(false);
+    }
+  }, [cliente.id, user]);
+
+  useEffect(() => {
+    void carregarHistorico();
+  }, [carregarHistorico]);
+
+  const consultarAgora = async () => {
+    if (!user || consultando) return;
+    setConsultando(true);
+    setErroHistorico('');
+    try {
+      let atual = await consultarClienteMonitorFiscal(user, cliente.id);
+      for (let tentativa = 0; tentativa < 150 && ['pendente', 'processando'].includes(atual.status); tentativa += 1) {
+        await new Promise(resolve => window.setTimeout(resolve, 2000));
+        atual = await obterExecucaoMonitorFiscal(user, atual.id);
+      }
+      if (atual.status === 'falhou') {
+        throw new Error(atual.mensagem_erro || 'A consulta individual não foi concluída.');
+      }
+      await Promise.all([carregarHistorico(), onAtualizado()]);
+    } catch (error) {
+      setErroHistorico(error instanceof Error ? error.message : 'Não foi possível consultar este cliente.');
+    } finally {
+      setConsultando(false);
+    }
+  };
 
   return (
     <motion.aside
@@ -543,6 +604,24 @@ function DetalhesCliente({ cliente, onClose }: { cliente: ClienteMonitorado; onC
           <div className="flex items-center gap-2 text-sm font-bold"><span className={`size-2 rounded-full ${status.ponto}`} />{status.label}</div>
           <p className="mt-1.5 text-xs opacity-80">{status.descricao}</p>
         </div>
+
+        {user && monitorFiscalConfigurado() && (
+          <button
+            type="button"
+            onClick={consultarAgora}
+            disabled={consultando || !cliente.cnpj}
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-xs font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <RefreshCw size={15} className={consultando ? 'animate-spin' : ''} />
+            {consultando ? 'Consultando cliente...' : 'Consultar este cliente'}
+          </button>
+        )}
+
+        {erroHistorico && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+            {erroHistorico}
+          </div>
+        )}
 
         <div className="grid grid-cols-3 gap-2">
           {indicadores.map(({ label, valor, icon: Icon }) => (
@@ -569,6 +648,40 @@ function DetalhesCliente({ cliente, onClose }: { cliente: ClienteMonitorado; onC
               </div>
             ))}
           </div>
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between gap-3">
+            <h4 className="text-xs font-bold uppercase tracking-wide text-slate-400">Histórico de consultas</h4>
+            <button type="button" onClick={carregarHistorico} className="text-[10px] font-bold text-blue-600 hover:text-blue-800">
+              Atualizar
+            </button>
+          </div>
+          {carregandoHistorico ? (
+            <div className="mt-3 flex items-center gap-2 text-xs text-slate-400"><RefreshCw size={14} className="animate-spin" /> Carregando histórico...</div>
+          ) : historico.length === 0 ? (
+            <p className="mt-3 rounded-lg border border-dashed border-slate-200 px-3 py-4 text-center text-[11px] text-slate-400">Nenhuma consulta registrada.</p>
+          ) : (
+            <div className="mt-3 space-y-2">
+              {historico.slice(0, 10).map(item => (
+                <div key={item.id} className={`rounded-lg border px-3 py-3 ${item.sucesso ? 'border-slate-200 bg-white' : 'border-amber-200 bg-amber-50'}`}>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className={`text-[11px] font-bold ${item.sucesso ? 'text-slate-700' : 'text-amber-800'}`}>
+                      {item.sucesso ? item.status_fiscal || 'Consulta concluída' : 'Falha na consulta'}
+                    </span>
+                    <span className="text-[9px] text-slate-400">{formatarData(item.data_consulta)}</span>
+                  </div>
+                  <p className="mt-1 text-[10px] text-slate-500">Fonte: {item.fonte}</p>
+                  {item.mensagem_erro && <p className="mt-1 text-[10px] text-amber-700">{item.mensagem_erro}</p>}
+                  {item.sucesso && (item.data_inclusao || item.data_exclusao) && (
+                    <p className="mt-1 text-[10px] text-slate-500">
+                      Opção: {item.data_inclusao ? formatarData(item.data_inclusao) : 'não informada'} · Exclusão: {item.data_exclusao ? formatarData(item.data_exclusao) : 'não informada'}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="rounded-xl border border-blue-100 bg-blue-50 p-4">

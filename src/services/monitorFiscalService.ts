@@ -31,6 +31,7 @@ export interface CarteiraMonitorFiscalApi {
 
 export interface ExecucaoMonitorFiscalApi {
   id: number;
+  origem?: 'manual' | 'automatica' | 'individual';
   status: 'pendente' | 'processando' | 'concluida' | 'falhou';
   progresso: number;
   processados: number;
@@ -41,6 +42,18 @@ export interface ExecucaoMonitorFiscalApi {
   mensagem_erro: string | null;
   criada_em: string;
   finalizada_em: string | null;
+}
+
+export interface HistoricoMonitorFiscalApi {
+  id: number;
+  sucesso: boolean;
+  fonte: string;
+  status_fiscal: string | null;
+  regime_fiscal: string | null;
+  data_inclusao: string | null;
+  data_exclusao: string | null;
+  mensagem_erro: string | null;
+  data_consulta: string;
 }
 
 export function monitorFiscalConfigurado(): boolean {
@@ -106,6 +119,27 @@ export function iniciarMonitoramentoFiscal(user: User): Promise<ExecucaoMonitorF
     method: 'POST',
     body: JSON.stringify({}),
   });
+}
+
+export function consultarClienteMonitorFiscal(
+  user: User,
+  clienteId: string,
+): Promise<ExecucaoMonitorFiscalApi> {
+  return requisicao(user, `/api/v1/monitor/clientes/${encodeURIComponent(clienteId)}/consultar/`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
+
+export async function obterHistoricoMonitorFiscal(
+  user: User,
+  clienteId: string,
+): Promise<HistoricoMonitorFiscalApi[]> {
+  const resposta = await requisicao<{ historico: HistoricoMonitorFiscalApi[] }>(
+    user,
+    `/api/v1/monitor/clientes/${encodeURIComponent(clienteId)}/historico/`,
+  );
+  return resposta.historico;
 }
 
 export function obterExecucaoMonitorFiscal(
