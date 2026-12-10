@@ -93,7 +93,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       label: 'Utilidades', 
       icon: Zap,
       children: [
-        { id: 'ferramentas-pdf', label: 'Ferramentas PDF', icon: FileText },
+        { id: 'ferramentas-pdf', label: 'Utilitários de Escritório', icon: FileText },
       ]
     },
     { 

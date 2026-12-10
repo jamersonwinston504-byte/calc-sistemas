@@ -283,7 +283,7 @@ export default function Dashboard({
   const popularTools = [
     { label: 'Novo Processo', sub: 'Serviços', action: () => onNavigate('processos', { action: 'new' }) },
     { label: 'Fluxo de Processos', sub: 'Gestão', action: () => onNavigate('processos') },
-    { label: 'Ferramentas de PDF', sub: 'Utilitários', action: () => onNavigate('ferramentas-pdf') },
+    { label: 'Utilitários de Escritório', sub: 'PDF, XML e Dados', action: () => onNavigate('ferramentas-pdf') },
     { label: 'Financeiro', sub: 'Gestão de Caixa', action: () => onNavigate('financeiro') },
   ];
 
