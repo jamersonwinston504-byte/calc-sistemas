@@ -532,7 +532,7 @@ export function FerramentasPdf({ onNavigate }: FerramentasPdfProps) {
       category: 'fiscal' as const,
       title: 'Leitor de XML (NF-e / NFC-e)',
       icon: FileCode2,
-      desc: 'Inspecionar notas, conferir impostos e exportar itens para Excel (CSV).',
+      desc: 'Inspecionar notas, resumo por CFOP/NCM, impostos e exportar para Excel (CSV).',
       badge: 'Novo',
     },
     {
@@ -548,7 +548,7 @@ export function FerramentasPdf({ onNavigate }: FerramentasPdfProps) {
       category: 'data' as const,
       title: 'Validador CPF / CNPJ / Chave',
       icon: ShieldCheck,
-      desc: 'Validar, formatar e detectar duplicidades em listas de documentos em lote.',
+      desc: 'Validar CPF, CNPJ (inclusive alfanumérico) e Chave NF-e em lote.',
       badge: 'Novo',
     },
     {

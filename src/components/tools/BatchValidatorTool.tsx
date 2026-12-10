@@ -6,6 +6,7 @@ import { downloadBlobFile } from '../../utils/pdfToolsHelper';
 const KIND_LABELS = {
   CPF: 'CPF',
   CNPJ: 'CNPJ',
+  CNPJ_ALFA: 'CNPJ Alfanumérico',
   CHAVE_NFE: 'Chave NF-e',
   DESCONHECIDO: 'Inválido',
 } as const;
@@ -60,7 +61,7 @@ export function BatchValidatorTool() {
       <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label className="text-xs font-bold text-slate-700">
-            Cole uma lista de CPFs, CNPJs ou Chaves de NF-e (um por linha, vírgula ou ponto e vírgula)
+            Cole uma lista de CPFs, CNPJs (numérico ou alfanumérico) ou Chaves de NF-e
           </label>
           <div className="flex items-center gap-2">
             <button
@@ -93,7 +94,7 @@ export function BatchValidatorTool() {
           rows={6}
           value={rawInput}
           onChange={(e) => setRawInput(e.target.value)}
-          placeholder={'Exemplo:\n11.222.333/0001-81\n52998224725\n35240511222333000181550010000001231000001234'}
+          placeholder={'Exemplo:\n11.222.333/0001-81\n12.ABC.345/01DE-35\n52998224725\n35240511222333000181550010000001231000001234'}
           className="w-full bg-white border border-slate-200 rounded-xl p-4 text-xs font-mono text-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none"
         />
       </div>

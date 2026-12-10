@@ -9,6 +9,8 @@ export interface NfeItem {
   quantidade: number;
   valorUnitario: number;
   valorTotal: number;
+  valorIcms: number;
+  valorIpi: number;
 }
 
 export interface ParsedNfeDocument {
@@ -41,15 +43,29 @@ export interface NfeParseFailure {
 }
 
 /**
- * Formats a numeric string as Brazilian CPF (11 digits) or CNPJ (14 digits).
+ * Formats a CPF (11 digits) or numeric/alphanumeric CNPJ (14 chars).
  */
 export function formatCpfCnpj(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
-  if (digits.length === 11) {
-    return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+  const cleaned = raw.toUpperCase().replace(/[.\-\/\s]/g, '');
+  if (/^\d{11}$/.test(cleaned)) {
+    return cleaned.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
   }
-  if (digits.length === 14) {
-    return digits.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
+  if (/^[A-Z0-9]{14}$/.test(cleaned)) {
+    return cleaned.replace(
+      /^([A-Z0-9]{2})([A-Z0-9]{3})([A-Z0-9]{3})([A-Z0-9]{4})([A-Z0-9]{2})$/,
+      '$1.$2.$3/$4-$5'
+    );
+  }
+  return raw;
+}
+
+/**
+ * Formats an 8-digit NCM code as XXXX.XX.XX for readability.
+ */
+export function formatNcm(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length === 8) {
+    return digits.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3');
   }
   return raw;
 }
@@ -146,6 +162,7 @@ export async function parseNfeXmlFiles(
         const prod = getFirstElementByLocalName(det, 'prod');
         const imposto = getFirstElementByLocalName(det, 'imposto');
         const icmsGroup = getFirstElementByLocalName(imposto, 'ICMS');
+        const ipiGroup = getFirstElementByLocalName(imposto, 'IPI');
         const cst = getText(icmsGroup, 'CST') || getText(icmsGroup, 'CSOSN') || '-';
 
         return {
@@ -159,6 +176,8 @@ export async function parseNfeXmlFiles(
           quantidade: getNumber(prod, 'qCom'),
           valorUnitario: getNumber(prod, 'vUnCom'),
           valorTotal: getNumber(prod, 'vProd'),
+          valorIcms: getNumber(icmsGroup, 'vICMS'),
+          valorIpi: getNumber(ipiGroup, 'vIPI'),
         };
       });
 
@@ -281,6 +300,8 @@ export function buildNfeItemsCsvBlob(docs: ParsedNfeDocument[]): Blob {
     'Quantidade',
     'Valor Unitario',
     'Valor Total Item',
+    'ICMS Item',
+    'IPI Item',
   ];
 
   const rows: Array<Array<string | number>> = [];
@@ -302,9 +323,142 @@ export function buildNfeItemsCsvBlob(docs: ParsedNfeDocument[]): Blob {
         formatPtBrNumber(item.quantidade, 4),
         formatPtBrNumber(item.valorUnitario, 4),
         formatPtBrNumber(item.valorTotal),
+        formatPtBrNumber(item.valorIcms),
+        formatPtBrNumber(item.valorIpi),
       ]);
     });
   });
+
+  return buildCsvBlob(headers, rows, ';');
+}
+
+export interface NfeFiscalGroupSummary {
+  key: string;
+  notasCount: number;
+  itensCount: number;
+  quantidadeTotal: number;
+  valorTotal: number;
+  valorIcms: number;
+  valorIpi: number;
+  percentual: number;
+  relatedCodes: string[];
+}
+
+function aggregateNfeItems(
+  docs: ParsedNfeDocument[],
+  getKey: (item: NfeItem) => string,
+  getRelatedCode: (item: NfeItem) => string
+): NfeFiscalGroupSummary[] {
+  const groups = new Map<
+    string,
+    {
+      docIds: Set<string>;
+      itensCount: number;
+      quantidadeTotal: number;
+      valorTotal: number;
+      valorIcms: number;
+      valorIpi: number;
+      related: Set<string>;
+    }
+  >();
+
+  let grandTotal = 0;
+
+  docs.forEach((doc) => {
+    doc.itens.forEach((item) => {
+      const key = getKey(item) || '-';
+      grandTotal += item.valorTotal;
+      let bucket = groups.get(key);
+      if (!bucket) {
+        bucket = {
+          docIds: new Set<string>(),
+          itensCount: 0,
+          quantidadeTotal: 0,
+          valorTotal: 0,
+          valorIcms: 0,
+          valorIpi: 0,
+          related: new Set<string>(),
+        };
+        groups.set(key, bucket);
+      }
+
+      bucket.docIds.add(doc.id);
+      bucket.itensCount += 1;
+      bucket.quantidadeTotal += item.quantidade;
+      bucket.valorTotal += item.valorTotal;
+      bucket.valorIcms += item.valorIcms;
+      bucket.valorIpi += item.valorIpi;
+      const relatedCode = getRelatedCode(item);
+      if (relatedCode && relatedCode !== '-') {
+        bucket.related.add(relatedCode);
+      }
+    });
+  });
+
+  return Array.from(groups.entries())
+    .map(([key, bucket]) => ({
+      key,
+      notasCount: bucket.docIds.size,
+      itensCount: bucket.itensCount,
+      quantidadeTotal: bucket.quantidadeTotal,
+      valorTotal: bucket.valorTotal,
+      valorIcms: bucket.valorIcms,
+      valorIpi: bucket.valorIpi,
+      percentual: grandTotal > 0 ? (bucket.valorTotal / grandTotal) * 100 : 0,
+      relatedCodes: Array.from(bucket.related).sort(),
+    }))
+    .sort((a, b) => b.valorTotal - a.valorTotal);
+}
+
+/**
+ * Aggregates loaded NF-e items grouped by CFOP.
+ */
+export function summarizeNfeByCfop(docs: ParsedNfeDocument[]): NfeFiscalGroupSummary[] {
+  return aggregateNfeItems(
+    docs,
+    (item) => item.cfop,
+    (item) => item.cst
+  );
+}
+
+/**
+ * Aggregates loaded NF-e items grouped by NCM.
+ */
+export function summarizeNfeByNcm(docs: ParsedNfeDocument[]): NfeFiscalGroupSummary[] {
+  return aggregateNfeItems(
+    docs,
+    (item) => item.ncm,
+    (item) => item.cfop
+  );
+}
+
+export function buildNfeGroupSummaryCsvBlob(
+  summaries: NfeFiscalGroupSummary[],
+  mode: 'cfop' | 'ncm'
+): Blob {
+  const headers = [
+    mode === 'cfop' ? 'CFOP' : 'NCM',
+    mode === 'cfop' ? 'CST/CSOSN Encontrados' : 'CFOPs Encontrados',
+    'Qtd Notas',
+    'Qtd Itens',
+    'Quantidade Total',
+    'Valor Produtos',
+    'Total ICMS',
+    'Total IPI',
+    'Participacao (%)',
+  ];
+
+  const rows = summaries.map((row) => [
+    mode === 'ncm' ? formatNcm(row.key) : row.key,
+    row.relatedCodes.join(', ') || '-',
+    row.notasCount,
+    row.itensCount,
+    formatPtBrNumber(row.quantidadeTotal, 4),
+    formatPtBrNumber(row.valorTotal),
+    formatPtBrNumber(row.valorIcms),
+    formatPtBrNumber(row.valorIpi),
+    formatPtBrNumber(row.percentual),
+  ]);
 
   return buildCsvBlob(headers, rows, ';');
 }
@@ -432,7 +586,7 @@ export function parseCsvBuffer(
   };
 }
 
-export type DocumentKind = 'CPF' | 'CNPJ' | 'CHAVE_NFE' | 'DESCONHECIDO';
+export type DocumentKind = 'CPF' | 'CNPJ' | 'CNPJ_ALFA' | 'CHAVE_NFE' | 'DESCONHECIDO';
 
 export interface ValidatedDocumentEntry {
   index: number;
@@ -465,20 +619,25 @@ export function isValidCpf(digits: string): boolean {
   return remainder === Number(digits[10]);
 }
 
-export function isValidCnpj(digits: string): boolean {
-  if (digits.length !== 14 || /^(\d)\1{13}$/.test(digits)) return false;
+/**
+ * Validates both traditional numeric CNPJs and Receita Federal alphanumeric CNPJs (ASCII - 48, Modulo 11).
+ */
+export function isValidCnpj(rawCnpj: string): boolean {
+  const cnpj = rawCnpj.toUpperCase().replace(/[.\-\/\s]/g, '');
+  if (!/^[A-Z0-9]{12}\d{2}$/.test(cnpj)) return false;
+  if (/^([A-Z0-9])\1{13}$/.test(cnpj)) return false;
 
   const calcDigit = (base: string, weights: number[]): number => {
-    const sum = weights.reduce((acc, weight, idx) => acc + Number(base[idx]) * weight, 0);
+    const sum = weights.reduce((acc, weight, idx) => acc + (base.charCodeAt(idx) - 48) * weight, 0);
     const mod = sum % 11;
     return mod < 2 ? 0 : 11 - mod;
   };
 
-  const d1 = calcDigit(digits, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
-  if (d1 !== Number(digits[12])) return false;
+  const d1 = calcDigit(cnpj, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+  if (d1 !== Number(cnpj[12])) return false;
 
-  const d2 = calcDigit(digits, [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
-  return d2 === Number(digits[13]);
+  const d2 = calcDigit(cnpj, [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+  return d2 === Number(cnpj[13]);
 }
 
 export function isValidChaveNfe(digits: string): boolean {
@@ -496,7 +655,7 @@ export function isValidChaveNfe(digits: string): boolean {
 }
 
 /**
- * Splits raw pasted text into tokens and validates CPF, CNPJ, and 44-digit NF-e access keys.
+ * Splits raw pasted text into tokens and validates CPF, numeric/alphanumeric CNPJ, and 44-digit NF-e keys.
  */
 export function validateDocumentBatch(rawText: string): ValidatedDocumentEntry[] {
   const tokens = rawText
@@ -507,39 +666,49 @@ export function validateDocumentBatch(rawText: string): ValidatedDocumentEntry[]
   const seen = new Set<string>();
 
   return tokens.map((raw, idx) => {
-    const digits = raw.replace(/\D/g, '');
+    const cleaned = raw.toUpperCase().replace(/[.\-\/\s]/g, '');
     let kind: DocumentKind = 'DESCONHECIDO';
     let isValid = false;
     let formatted = raw;
     let reason = '';
 
-    if (digits.length === 11) {
+    if (/^\d{11}$/.test(cleaned)) {
       kind = 'CPF';
-      formatted = formatCpfCnpj(digits);
-      isValid = isValidCpf(digits);
+      formatted = formatCpfCnpj(cleaned);
+      isValid = isValidCpf(cleaned);
       reason = isValid ? 'CPF válido' : 'Dígito verificador ou sequência inválida';
-    } else if (digits.length === 14) {
-      kind = 'CNPJ';
-      formatted = formatCpfCnpj(digits);
-      isValid = isValidCnpj(digits);
-      reason = isValid ? 'CNPJ válido' : 'Dígito verificador ou sequência inválida';
-    } else if (digits.length === 44) {
+    } else if (/^[A-Z0-9]{14}$/.test(cleaned)) {
+      const hasLetters = /[A-Z]/.test(cleaned);
+      kind = hasLetters ? 'CNPJ_ALFA' : 'CNPJ';
+      formatted = formatCpfCnpj(cleaned);
+      if (!/\d{2}$/.test(cleaned)) {
+        isValid = false;
+        reason = 'Os 2 dígitos verificadores finais do CNPJ devem ser numéricos';
+      } else {
+        isValid = isValidCnpj(cleaned);
+        if (isValid) {
+          reason = hasLetters ? 'CNPJ alfanumérico válido (padrão RFB)' : 'CNPJ válido';
+        } else {
+          reason = 'Dígito verificador ou sequência inválida';
+        }
+      }
+    } else if (/^\d{44}$/.test(cleaned)) {
       kind = 'CHAVE_NFE';
-      formatted = formatChaveAcesso(digits);
-      isValid = isValidChaveNfe(digits);
+      formatted = formatChaveAcesso(cleaned);
+      isValid = isValidChaveNfe(cleaned);
       reason = isValid ? 'Chave NF-e válida' : 'Dígito verificador da chave inválido';
     } else {
-      reason = `Quantidade de dígitos (${digits.length}) não corresponde a CPF (11), CNPJ (14) ou Chave NF-e (44)`;
+      reason = `Formato ou tamanho (${cleaned.length} caracteres) inválido para CPF (11), CNPJ (14) ou Chave NF-e (44)`;
     }
 
-    const dedupeKey = digits || raw;
+    const dedupeKey = cleaned || raw;
     const isDuplicate = seen.has(dedupeKey);
     seen.add(dedupeKey);
 
     return {
       index: idx + 1,
       raw,
-      digits,
+      digits: cleaned,
       formatted,
       kind,
       isValid,
