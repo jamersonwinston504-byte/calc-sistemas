@@ -495,6 +495,15 @@ export interface ComentarioProcesso {
  data: any;
 }
 
+export interface AuditoriaProcesso {
+ id: string;
+ acao: string;
+ detalhes?: string;
+ data: string;
+ autorId?: string;
+ autorNome: string;
+}
+
 export interface Etapa {
  id: string;
  titulo: string;
@@ -533,6 +542,10 @@ export interface Processo {
  closedBy?: string;
  createdAt?: any;
  updatedAt?: any;
+ arquivado?: boolean;
+ arquivadoEm?: any;
+ arquivadoPor?: string;
+ auditoria?: AuditoriaProcesso[];
 }
 
 export interface TemplateEtapa {

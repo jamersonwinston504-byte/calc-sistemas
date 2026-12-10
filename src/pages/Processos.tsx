@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { db, auth } from '../services/firebase';
 import { useAuth } from '../contexts/AuthContext';
-import { collection, query, where, onSnapshot, addDoc, updateDoc, doc, serverTimestamp, deleteDoc, limit } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, addDoc, updateDoc, doc, serverTimestamp, deleteDoc, limit, arrayUnion } from 'firebase/firestore';
 import { Processo, Cliente, TemplateProcesso, TemplateEtapa, ComentarioProcesso, Page } from '../types';
 import {
  Plus, Search, Filter, Clock, CheckCircle,
@@ -220,6 +220,8 @@ export default function Processos({ onNavigate, initialAction }: ProcessosPagePr
 
   const processosFiltrados = useMemo(() => {
     return processos.filter(p => {
+      const arquivado = p.arquivado === true;
+      if (filtroStatus === 'arquivados' ? !arquivado : arquivado) return false;
       // Regras de RBAC
       const isManager = userData?.role === 'manager';
       const isStaff = userData?.role === 'staff';
@@ -250,7 +252,7 @@ export default function Processos({ onNavigate, initialAction }: ProcessosPagePr
         (p.titulo || '').toLowerCase().includes(buscaLower) ||
         clientes.find(c => c.id === p.clienteId)?.nome_empresa?.toLowerCase().includes(buscaLower);
       
-      const matchStatus = filtroStatus === 'todos' || p.status === filtroStatus;
+      const matchStatus = filtroStatus === 'todos' || filtroStatus === 'arquivados' || p.status === filtroStatus;
       
       const filtroDepLower = filtroDepartamento.toLowerCase().trim();
       
@@ -343,12 +345,12 @@ export default function Processos({ onNavigate, initialAction }: ProcessosPagePr
   </div>
 
   <div className="flex flex-wrap gap-2">
-  {['todos', 'em_andamento', 'suspenso', 'concluido'].map(id => (
+  {[...['todos', 'em_andamento', 'suspenso', 'concluido'], ...(isAdminUser ? ['arquivados'] : [])].map(id => (
   <button
   key={id} onClick={() => setFiltroStatus(id)}
   className={`px-4 py-2 rounded-lg text-xs font-semibold transition-all shadow-sm ${filtroStatus === id ? 'bg-blue-600 text-white' : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-50'}`}
   >
-  {id === 'todos' ? 'Todos' : id === 'em_andamento' ? 'Em andamento' : id === 'suspenso' ? 'Impedidos' : 'Concluídos'}
+  {id === 'todos' ? 'Todos' : id === 'em_andamento' ? 'Em andamento' : id === 'suspenso' ? 'Impedidos' : id === 'arquivados' ? 'Arquivados' : 'Concluídos'}
   </button>
   ))}
   </div>
@@ -444,6 +446,8 @@ export default function Processos({ onNavigate, initialAction }: ProcessosPagePr
   departamentos={departamentos}
   effectiveId={effectiveId}
   hasAccessAcompanhamento={hasAccessAcompanhamento} isEscritorio={isEscritorio}
+  isAdminUser={isAdminUser}
+  actor={{ id: currentUser?.uid || '', nome: userData?.nome || currentUser?.displayName || currentUser?.email || 'Usuário' }}
   onClose={() => { setShowModal(false); setEditando(null); }}
   />
   )}
@@ -457,7 +461,7 @@ export default function Processos({ onNavigate, initialAction }: ProcessosPagePr
 
 // --- Componentes Auxiliares ---
 
-function ProcessoViewModal({ processo, templates, clientes, funcionarios = [], departamentos = [], effectiveId, hasAccessAcompanhamento, isEscritorio, onClose }: any) {
+function ProcessoViewModal({ processo, templates, clientes, funcionarios = [], departamentos = [], effectiveId, hasAccessAcompanhamento, isEscritorio, isAdminUser = false, actor, onClose }: any) {
   const [saving, setSaving] = useState(false);
   const [step, setStep] = useState(processo ? 2 : 1);
   const [novoComentario, setNovoComentario] = useState('');
@@ -482,6 +486,7 @@ function ProcessoViewModal({ processo, templates, clientes, funcionarios = [], d
 
   const clienteSelecionado = clientes.find(c => c.id === form.clienteId);
   const responsavelNome = funcionarios.find((f: any) => f.id === form.responsavelId || f.uid === form.responsavelId)?.nome || 'Equipe Calc';
+  const criarAuditoria = (acao: string, detalhes?: string) => ({ id: crypto.randomUUID(), acao, detalhes: detalhes || undefined, data: new Date().toISOString(), autorId: actor?.id || undefined, autorNome: actor?.nome || 'Usuário' });
 
   const handleApplyTemplate = (template: TemplateProcesso) => {
   setForm({
@@ -518,10 +523,16 @@ function ProcessoViewModal({ processo, templates, clientes, funcionarios = [], d
   publicExpiresAt = expireDate.toISOString();
   }
 
+  const clienteOriginal = processo ? clientes.find(c => c.id === processo.clienteId) : null;
+  if (processo && processo.clienteId !== form.clienteId && !window.confirm(`Trocar o cliente deste processo de “${clienteOriginal?.nome_empresa || 'cliente atual'}” para “${clienteSelecionado?.nome_empresa || 'novo cliente'}”? As etapas e o histórico serão preservados.`)) {
+    setSaving(false);
+    return;
+  }
   const dataInicio = dateOnly(form.dataInicio) || hojeProcesso();
   const etapas = programarEtapas(form.etapas || [], dataInicio);
+  const { auditoria: _, ...formSemAuditoria } = form as any;
   const payload = sanitize({
-  ...form,
+  ...formSemAuditoria,
   dataInicio,
   dataEntregaEstimada: dateOnly(form.dataEntregaEstimada) || null,
   etapas,
@@ -532,12 +543,18 @@ function ProcessoViewModal({ processo, templates, clientes, funcionarios = [], d
   });
 
   if (processo) {
-  await updateDoc(doc(db, 'processos', processo.id), payload);
+  const auditorias = [] as any[];
+  if (processo.clienteId !== form.clienteId) auditorias.push(criarAuditoria('Cliente alterado', `${clienteOriginal?.nome_empresa || 'Cliente anterior'} → ${clienteSelecionado?.nome_empresa || 'Novo cliente'}`));
+  if ((processo.responsavelId || '') !== (form.responsavelId || '')) auditorias.push(criarAuditoria('Responsável alterado', `${funcionarios.find((f: any) => f.id === processo.responsavelId || f.uid === processo.responsavelId)?.nome || 'Sem responsável'} → ${responsavelNome}`));
+  if (dateOnly(processo.dataEntregaEstimada) !== dateOnly(form.dataEntregaEstimada)) auditorias.push(criarAuditoria('Prazo final alterado', `${formatProcessDate(processo.dataEntregaEstimada)} → ${formatProcessDate(form.dataEntregaEstimada)}`));
+  if (processo.status !== (isFinished ? 'concluido' : form.status === 'suspenso' ? 'suspenso' : 'em_andamento')) auditorias.push(criarAuditoria(isFinished ? 'Processo concluído' : 'Status do processo alterado'));
+  await updateDoc(doc(db, 'processos', processo.id), { ...payload, ...(auditorias.length ? { auditoria: arrayUnion(...auditorias) } : {}) });
   } else {
   await addDoc(collection(db, 'processos'), { 
      ...payload, 
      createdAt: serverTimestamp(),
-     createdBy: auth.currentUser?.uid
+     createdBy: auth.currentUser?.uid,
+     auditoria: [criarAuditoria('Processo criado')]
   });
   }
   onClose();
@@ -547,6 +564,33 @@ function ProcessoViewModal({ processo, templates, clientes, funcionarios = [], d
   } finally {
   setSaving(false);
   }
+  };
+
+  const arquivarProcesso = async (restaurar = false) => {
+    if (!processo) return;
+    const acao = restaurar ? 'restaurar' : 'arquivar';
+    if (!window.confirm(`Deseja ${acao} este processo? ${restaurar ? 'Ele voltará à lista operacional.' : 'Ele sairá da lista operacional, mas poderá ser restaurado.'}`)) return;
+    setSaving(true);
+    try {
+      await updateDoc(doc(db, 'processos', processo.id), {
+        arquivado: !restaurar,
+        arquivadoEm: restaurar ? null : serverTimestamp(),
+        arquivadoPor: restaurar ? null : actor?.nome || 'Usuário',
+        updatedAt: serverTimestamp(),
+        auditoria: arrayUnion(criarAuditoria(restaurar ? 'Processo restaurado' : 'Processo arquivado')),
+      });
+      onClose();
+    } catch (error) { console.error(error); alert('Não foi possível atualizar o arquivamento.'); }
+    finally { setSaving(false); }
+  };
+
+  const excluirProcesso = async () => {
+    if (!processo || !isAdminUser) return;
+    if (!window.confirm('Excluir este processo definitivamente? Esta ação não poderá ser desfeita. Prefira arquivar quando quiser manter o histórico.')) return;
+    setSaving(true);
+    try { await deleteDoc(doc(db, 'processos', processo.id)); onClose(); }
+    catch (error) { console.error(error); alert('Não foi possível excluir o processo.'); }
+    finally { setSaving(false); }
   };
 
   const progress = form.etapas?.length ? Math.round((form.etapas.filter(e => e.concluido).length / form.etapas.length) * 100) : 0;
@@ -671,6 +715,24 @@ function ProcessoViewModal({ processo, templates, clientes, funcionarios = [], d
   clienteCelular={(clienteSelecionado as any)?.celular || (clienteSelecionado as any)?.telefone || (clienteSelecionado as any)?.whatsapp}
   />
 
+  <div className="p-4 bg-white border border-slate-100 rounded-lg shadow-sm space-y-3">
+  <div>
+  <label className="text-[10px] font-bold text-slate-600 mb-1 block">Cliente do processo</label>
+  <select value={form.clienteId || ''} onChange={e => setForm({ ...form, clienteId: e.target.value })} className="w-full bg-slate-50 border border-slate-200 rounded-md px-3 py-2 text-xs font-bold text-slate-700 outline-none focus:border-blue-500">
+  <option value="">Selecione um cliente...</option>
+  {clientes.map((cliente: any) => <option key={cliente.id} value={cliente.id}>{cliente.nome_empresa || cliente.nome}</option>)}
+  </select>
+  {processo && processo.clienteId !== form.clienteId && <p className="mt-1 text-[9px] font-medium text-amber-600">A troca será confirmada ao salvar e registrada no histórico.</p>}
+  </div>
+  <div>
+  <label className="text-[10px] font-bold text-slate-600 mb-1 block">Responsável do processo</label>
+  <select value={form.responsavelId || ''} onChange={e => setForm({ ...form, responsavelId: e.target.value || undefined })} className="w-full bg-slate-50 border border-slate-200 rounded-md px-3 py-2 text-xs font-bold text-slate-700 outline-none focus:border-blue-500">
+  <option value="">Sem responsável definido</option>
+  {funcionarios.map((funcionario: any) => <option key={funcionario.id || funcionario.uid} value={funcionario.id || funcionario.uid}>{funcionario.nome || funcionario.email}</option>)}
+  </select>
+  </div>
+  </div>
+
   <div className="p-4 bg-blue-50/40 border border-blue-100 rounded-lg space-y-3">
   <div>
   <label className="text-[10px] font-bold text-blue-700 mb-1 block">Início do processo</label>
@@ -724,10 +786,22 @@ function ProcessoViewModal({ processo, templates, clientes, funcionarios = [], d
   <button onClick={handleGeneratePDF} className="w-full mt-3 py-2.5 bg-slate-900 text-white rounded-md text-[10px] font-bold flex items-center justify-center gap-2 transition-all active:scale-95"><FileText size={14} /> Gerar Relatório PDF</button>
   </div>
 
+  {processo && (
+  <div className="p-4 bg-slate-50 border border-slate-100 rounded-lg">
+  <h4 className="text-[10px] font-bold text-slate-500 mb-2">Histórico do processo</h4>
+  <div className="space-y-2 max-h-32 overflow-y-auto">
+  {((form.auditoria || []) as any[]).slice().reverse().slice(0, 6).map((registro: any) => <div key={registro.id} className="text-[9px] text-slate-500"><span className="font-bold text-slate-700">{registro.acao}</span>{registro.detalhes ? ` — ${registro.detalhes}` : ''}<br /><span className="text-slate-400">{registro.autorNome} · {formatProcessDate(registro.data)}</span></div>)}
+  {!form.auditoria?.length && <p className="text-[9px] text-slate-400">O histórico passa a ser registrado nas próximas alterações.</p>}
+  </div>
+  </div>
+  )}
+
   <div className="space-y-2">
   <button onClick={saveProcess} disabled={saving} className="w-full py-4 bg-blue-600 text-white rounded-md text-[10px] font-bold shadow-md shadow-blue-500/10 active:scale-95 transition-all outline-none">
   {saving ? 'Gravando...' : processo ? 'Salvar Alterações' : 'Iniciar Processo'}
   </button>
+  {processo && <button onClick={() => arquivarProcesso(Boolean(processo.arquivado))} disabled={saving} className="w-full py-2.5 border border-slate-200 text-slate-600 rounded-md text-[10px] font-bold hover:bg-slate-50 transition-all">{processo.arquivado ? 'Restaurar Processo' : 'Arquivar Processo'}</button>}
+  {processo && isAdminUser && <button onClick={excluirProcesso} disabled={saving} className="w-full py-2.5 border border-rose-100 text-rose-600 rounded-md text-[10px] font-bold hover:bg-rose-50 transition-all">Excluir definitivamente</button>}
   </div>
   </div>
   </div>
