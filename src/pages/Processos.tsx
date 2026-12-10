@@ -673,21 +673,27 @@ function ProcessoViewModal({ processo, templates, clientes, funcionarios = [], d
   {[...(form.etapas || [])].sort((a: any, b: any) => (a.ordem || 0) - (b.ordem || 0)).map((etapa: any) => {
   const prazo = prazoEtapa(etapa, form.dataEntregaEstimada);
   const alerta = statusPrazo(prazo, etapa.diasEstimados, etapa.concluido);
+  const dependencia = (form.etapas || []).find((item: any) => item.id === etapa.dependeDeId);
+  const checklistPendente = (etapa.checklist || []).some((item: any) => !item.concluido);
+  const bloqueada = !etapa.concluido && ((dependencia && !dependencia.concluido) || checklistPendente);
   return (
   <div key={etapa.id} className={`p-6 bg-white border rounded-lg transition-all ${etapa.concluido ? 'border-slate-100 opacity-60' : 'border-slate-200 shadow-sm shadow-slate-100'}`}>
   <div className="flex items-center gap-4">
   <button
   onClick={() => {
+  if (bloqueada) return alert(dependencia && !dependencia.concluido ? `Conclua primeiro a etapa “${dependencia.titulo}”.` : 'Conclua todos os itens do checklist antes de finalizar esta etapa.');
   const updated = (form.etapas || []).map((item: any) => item.id === etapa.id ? { ...item, concluido: !item.concluido } : item);
   setForm({ ...form, etapas: updated });
   }}
-  className={`size-6 rounded-md flex items-center justify-center transition-all ${etapa.concluido ? 'bg-emerald-500' : 'border-2 border-slate-200'}`}
+  className={`size-6 rounded-md flex items-center justify-center transition-all ${etapa.concluido ? 'bg-emerald-500' : bloqueada ? 'bg-slate-100 border-2 border-slate-300 cursor-not-allowed' : 'border-2 border-slate-200'}`}
   >
   {etapa.concluido && <CheckCircle2 size={16} className="text-white" />}
   </button>
   <div className="flex-1">
   <h4 className={`text-sm font-bold ${etapa.concluido ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{etapa.titulo}</h4>
   <p className="text-[10px] text-slate-500 font-bold">{etapa.instrucoes}</p>
+  <div className="mt-2 flex flex-wrap items-center gap-2"><label className="text-[9px] font-bold text-slate-400">Depende de</label><select value={etapa.dependeDeId || ''} onChange={e => setForm({ ...form, etapas: (form.etapas || []).map((item: any) => item.id === etapa.id ? { ...item, dependeDeId: e.target.value || undefined } : item) })} className="text-[10px] border border-slate-200 rounded px-2 py-1 text-slate-600 outline-none"><option value="">Nenhuma etapa</option>{(form.etapas || []).filter((item: any) => item.id !== etapa.id && (item.ordem || 0) < (etapa.ordem || 0)).map((item: any) => <option key={item.id} value={item.id}>{item.titulo}</option>)}</select>{bloqueada && <span className="text-[9px] font-bold text-amber-600">Bloqueada</span>}</div>
+  {(etapa.checklist || []).length > 0 && <div className="mt-2 space-y-1">{etapa.checklist.map((item: any) => <label key={item.id} className="flex items-center gap-2 text-[9px] text-slate-500"><input type="checkbox" checked={item.concluido} onChange={e => setForm({ ...form, etapas: (form.etapas || []).map((itemEtapa: any) => itemEtapa.id === etapa.id ? { ...itemEtapa, checklist: itemEtapa.checklist.map((check: any) => check.id === item.id ? { ...check, concluido: e.target.checked } : check) } : itemEtapa) })} />{item.texto}</label>)}</div>}
   <div className="mt-2 flex items-center gap-2"><label className="text-[9px] font-bold text-slate-400">Responsável</label><select value={etapa.responsavelId || ''} onChange={e => setForm({ ...form, etapas: (form.etapas || []).map((item: any) => item.id === etapa.id ? { ...item, responsavelId: e.target.value || undefined } : item) })} className="text-[10px] border border-slate-200 rounded px-2 py-1 text-slate-600 outline-none focus:border-blue-500"><option value="">Usar responsável do processo</option>{funcionarios.map((funcionario: any) => <option key={funcionario.id || funcionario.uid} value={funcionario.id || funcionario.uid}>{funcionario.nome || funcionario.email}</option>)}</select></div>
   <div className="mt-3 flex flex-wrap items-center gap-2">
   <span className="text-[10px] font-bold text-slate-500 flex items-center gap-1"><Calendar size={12} /> Prazo: {formatProcessDate(prazo)}</span>
