@@ -85,6 +85,47 @@ const sanitize = (obj: any) => {
  return newObj;
 };
 
+const hojeProcesso = () => new Date().toLocaleDateString('en-CA');
+const dateOnly = (value: any) => {
+  if (!value) return '';
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10);
+  const date = typeof value?.toDate === 'function' ? value.toDate() : new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('en-CA');
+};
+const formatProcessDate = (value: any) => {
+  const date = dateOnly(value);
+  return date ? date.split('-').reverse().join('/') : 'Sem prazo';
+};
+const addBusinessDays = (start: string, days: number) => {
+  const date = new Date(`${start || hojeProcesso()}T12:00:00`);
+  let remaining = Math.max(0, Number(days) || 0);
+  while (remaining > 0) {
+    date.setDate(date.getDate() + 1);
+    if (date.getDay() !== 0 && date.getDay() !== 6) remaining -= 1;
+  }
+  return date.toLocaleDateString('en-CA');
+};
+const programarEtapas = (etapas: any[], inicio: string) => {
+  let cursor = inicio || hojeProcesso();
+  return etapas.map((etapa, index) => {
+    cursor = addBusinessDays(cursor, etapa.diasEstimados || 1);
+    return { ...etapa, ordem: etapa.ordem || index + 1, dataPrevista: cursor };
+  });
+};
+const prazoEtapa = (etapa: any, prazoFinal?: any) => {
+  const etapaData = etapa.dataLimite || etapa.dataPrevista || '';
+  const final = dateOnly(prazoFinal);
+  return final && (!etapaData || final < etapaData) ? final : etapaData;
+};
+const statusPrazo = (prazo: string, diasEstimados = 1, concluida = false) => {
+  if (concluida || !prazo) return null;
+  const hoje = hojeProcesso();
+  if (prazo < hoje) return { label: 'Atrasada', className: 'bg-rose-50 text-rose-600 border-rose-100' };
+  const alerta = addBusinessDays(hoje, Math.max(1, Math.ceil((Number(diasEstimados) || 1) * 0.3)));
+  if (prazo <= alerta) return { label: 'Atenção', className: 'bg-amber-50 text-amber-700 border-amber-100' };
+  return { label: 'No prazo', className: 'bg-emerald-50 text-emerald-700 border-emerald-100' };
+};
+
 const maskCNPJ = (v: string) => {
  v = v.replace(/\D/g, "");
  if (v.length > 14) v = v.slice(0, 14);
@@ -422,11 +463,17 @@ function ProcessoViewModal({ processo, templates, clientes, funcionarios = [], d
   const [novoComentario, setNovoComentario] = useState('');
 
   const [form, setForm] = useState<Partial<Processo>>(() => {
-  if (processo) return { ...processo };
+  if (processo) return {
+  ...processo,
+  dataInicio: dateOnly(processo.dataInicio) || dateOnly(processo.createdAt) || hojeProcesso(),
+  dataEntregaEstimada: dateOnly(processo.dataEntregaEstimada)
+  };
   return {
   titulo: '',
   clienteId: '',
   status: 'em_andamento',
+  dataInicio: hojeProcesso(),
+  dataEntregaEstimada: '',
   etapas: [],
   comentarios: [],
   categoria: 'Geral'
@@ -441,7 +488,7 @@ function ProcessoViewModal({ processo, templates, clientes, funcionarios = [], d
   ...form,
   titulo: template.titulo,
   categoria: template.categoria || 'Geral',
-  etapas: template.etapasPadrao.map((ep, idx) => ({
+  etapas: programarEtapas(template.etapasPadrao.map((ep, idx) => ({
   id: crypto.randomUUID(),
   titulo: ep.titulo,
   concluido: false,
@@ -449,7 +496,7 @@ function ProcessoViewModal({ processo, templates, clientes, funcionarios = [], d
   diasEstimados: ep.diasEstimados || 1,
   ordem: idx + 1,
   checklist: (ep.checklist || []).map(c => ({ id: crypto.randomUUID(), texto: c, concluido: false }))
-  }))
+  })), dateOnly(form.dataInicio) || hojeProcesso())
   });
   setStep(2);
   };
@@ -471,8 +518,13 @@ function ProcessoViewModal({ processo, templates, clientes, funcionarios = [], d
   publicExpiresAt = expireDate.toISOString();
   }
 
+  const dataInicio = dateOnly(form.dataInicio) || hojeProcesso();
+  const etapas = programarEtapas(form.etapas || [], dataInicio);
   const payload = sanitize({
   ...form,
+  dataInicio,
+  dataEntregaEstimada: dateOnly(form.dataEntregaEstimada) || null,
+  etapas,
   status: form.status === 'suspenso' ? 'suspenso' : isFinished ? 'concluido' : 'em_andamento',
   publicExpiresAt,
   updatedAt: serverTimestamp(),
@@ -563,13 +615,15 @@ function ProcessoViewModal({ processo, templates, clientes, funcionarios = [], d
   </div>
   ) : (
   <div className="space-y-4 max-w-2xl mx-auto">
-  {form.etapas?.sort((a: any, b: any) => (a.ordem || 0) - (b.ordem || 0)).map((etapa: any, idx) => (
-  <div key={idx} className={`p-6 bg-white border rounded-lg transition-all ${etapa.concluido ? 'border-slate-100 opacity-60' : 'border-slate-200 shadow-sm shadow-slate-100'}`}>
+  {[...(form.etapas || [])].sort((a: any, b: any) => (a.ordem || 0) - (b.ordem || 0)).map((etapa: any) => {
+  const prazo = prazoEtapa(etapa, form.dataEntregaEstimada);
+  const alerta = statusPrazo(prazo, etapa.diasEstimados, etapa.concluido);
+  return (
+  <div key={etapa.id} className={`p-6 bg-white border rounded-lg transition-all ${etapa.concluido ? 'border-slate-100 opacity-60' : 'border-slate-200 shadow-sm shadow-slate-100'}`}>
   <div className="flex items-center gap-4">
   <button
   onClick={() => {
-  const updated = [...(form.etapas || [])];
-  updated[idx].concluido = !updated[idx].concluido;
+  const updated = (form.etapas || []).map((item: any) => item.id === etapa.id ? { ...item, concluido: !item.concluido } : item);
   setForm({ ...form, etapas: updated });
   }}
   className={`size-6 rounded-md flex items-center justify-center transition-all ${etapa.concluido ? 'bg-emerald-500' : 'border-2 border-slate-200'}`}
@@ -579,10 +633,18 @@ function ProcessoViewModal({ processo, templates, clientes, funcionarios = [], d
   <div className="flex-1">
   <h4 className={`text-sm font-bold ${etapa.concluido ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{etapa.titulo}</h4>
   <p className="text-[10px] text-slate-500 font-bold">{etapa.instrucoes}</p>
+  <div className="mt-3 flex flex-wrap items-center gap-2">
+  <span className="text-[10px] font-bold text-slate-500 flex items-center gap-1"><Calendar size={12} /> Prazo: {formatProcessDate(prazo)}</span>
+  {alerta && <span className={`text-[9px] font-bold px-2 py-0.5 rounded border ${alerta.className}`}>{alerta.label}</span>}
+  <label className="ml-auto text-[9px] font-bold text-slate-400 flex items-center gap-2">Ajustar prazo
+  <input type="date" value={etapa.dataLimite || ''} onChange={e => setForm({ ...form, etapas: (form.etapas || []).map((item: any) => item.id === etapa.id ? { ...item, dataLimite: e.target.value } : item) })} className="border border-slate-200 rounded px-2 py-1 text-[10px] text-slate-600 outline-none focus:border-blue-500" />
+  </label>
   </div>
   </div>
   </div>
-  ))}
+  </div>
+  );
+  })}
   
   <div className="mt-8 p-6 bg-blue-50/30 border border-blue-100 rounded-lg">
      <label className="text-xs font-bold text-slate-600 mb-2 block">Departamento do Processo</label>
@@ -608,6 +670,18 @@ function ProcessoViewModal({ processo, templates, clientes, funcionarios = [], d
   processoId={processo?.id} clienteNome={clienteSelecionado?.nome_empresa}
   clienteCelular={(clienteSelecionado as any)?.celular || (clienteSelecionado as any)?.telefone || (clienteSelecionado as any)?.whatsapp}
   />
+
+  <div className="p-4 bg-blue-50/40 border border-blue-100 rounded-lg space-y-3">
+  <div>
+  <label className="text-[10px] font-bold text-blue-700 mb-1 block">Início do processo</label>
+  <input type="date" value={dateOnly(form.dataInicio)} onChange={e => setForm({ ...form, dataInicio: e.target.value, etapas: programarEtapas(form.etapas || [], e.target.value) })} className="w-full bg-white border border-blue-100 rounded-md px-3 py-2 text-xs font-bold text-slate-700 outline-none focus:border-blue-500" />
+  </div>
+  <div>
+  <label className="text-[10px] font-bold text-blue-700 mb-1 block">Prazo final</label>
+  <input type="date" value={dateOnly(form.dataEntregaEstimada)} onChange={e => setForm({ ...form, dataEntregaEstimada: e.target.value })} className="w-full bg-white border border-blue-100 rounded-md px-3 py-2 text-xs font-bold text-slate-700 outline-none focus:border-blue-500" />
+  </div>
+  <p className="text-[9px] text-blue-700/80 font-medium">A previsão das etapas usa dias úteis. O prazo final limita qualquer etapa que ultrapasse essa data.</p>
+  </div>
 
   <div className="p-4 bg-rose-50/50 border border-rose-100 rounded-lg">
   <label className="text-[10px] font-bold text-rose-500 mb-2 block">Impedimento do processo</label>
@@ -690,6 +764,8 @@ function PipelineView({ processos, clientes, onEdit }: any) {
   const done = p.etapas?.filter((e: any) => e.concluido).length || 0;
   const total = p.etapas?.length || 0;
   const prog = total > 0 ? (done / total) * 100 : 0;
+  const prazo = dateOnly(p.dataEntregaEstimada);
+  const alerta = statusPrazo(prazo, p.etapas?.reduce((sum: number, etapa: any) => sum + (Number(etapa.diasEstimados) || 1), 0), p.status === 'concluido');
 
   return (
   <motion.div
@@ -701,6 +777,7 @@ function PipelineView({ processos, clientes, onEdit }: any) {
   </div>
   <h4 className="text-sm font-bold text-slate-900 leading-tight mb-1">{p.titulo}</h4>
   <p className="text-[10px] font-bold text-slate-400 truncate">{cliente?.nome_empresa || 'Cliente'}</p>
+  {prazo && <div className="mt-2 flex items-center gap-2"><span className="text-[9px] font-bold text-slate-500 flex items-center gap-1"><Calendar size={11} /> {formatProcessDate(prazo)}</span>{alerta && <span className={`text-[8px] font-bold px-1.5 py-0.5 rounded border ${alerta.className}`}>{alerta.label}</span>}</div>}
 
   <div className="mt-4 pt-4 border-t border-slate-50">
   <div className="flex justify-between items-center mb-1.5">
@@ -1046,6 +1123,8 @@ function ProcessSlimCard({ processo, cliente, onEdit }: any) {
   const etapas = processo.etapas || [];
   const done = etapas.filter((e: any) => e.concluido).length;
   const prog = etapas.length > 0 ? (done / etapas.length) * 100 : 0;
+  const prazo = dateOnly(processo.dataEntregaEstimada);
+  const alerta = statusPrazo(prazo, etapas.reduce((sum: number, etapa: any) => sum + (Number(etapa.diasEstimados) || 1), 0), processo.status === 'concluido');
 
   return (
   <div onClick={onEdit} className="bg-white p-5 rounded-lg border border-slate-200 hover:border-blue-300 transition-all cursor-pointer group flex items-center gap-6">
@@ -1063,6 +1142,7 @@ function ProcessSlimCard({ processo, cliente, onEdit }: any) {
   </>
   )}
   </div>
+  {prazo && <div className="flex items-center gap-2 mt-2"><span className="text-[10px] font-bold text-slate-500 flex items-center gap-1"><Calendar size={12} /> Prazo final: {formatProcessDate(prazo)}</span>{alerta && <span className={`text-[9px] font-bold px-2 py-0.5 rounded border ${alerta.className}`}>{alerta.label}</span>}</div>}
   </div>
   <div className="text-right flex flex-col items-end gap-1.5 min-w-[120px]">
   <span className="text-[10px] font-bold text-slate-400">{Math.round(prog)}%</span>
