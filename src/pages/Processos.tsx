@@ -281,6 +281,7 @@ export default function Processos({ onNavigate, initialAction }: ProcessosPagePr
   : 0;
 
   const clientesUnicos = new Set(processos.filter(p => p.status === 'em_andamento').map(p => p.clienteId)).size;
+  const filaEtapas = useMemo(() => processos.filter(p => !p.arquivado && p.status !== 'concluido').flatMap(p => (p.etapas || []).filter((e: any) => !e.concluido).map((etapa: any) => ({ processo: p, etapa, cliente: clientes.find(c => c.id === p.clienteId) }))).sort((a: any, b: any) => String(prazoEtapa(a.etapa, a.processo.dataEntregaEstimada) || '9999-12-31').localeCompare(String(prazoEtapa(b.etapa, b.processo.dataEntregaEstimada) || '9999-12-31'))), [processos, clientes]);
 
   return (
   <div className="space-y-6 pb-20 p-2 md:p-0">
@@ -332,6 +333,15 @@ export default function Processos({ onNavigate, initialAction }: ProcessosPagePr
   </div>
   ))}
   </div>
+
+  {filaEtapas.length > 0 && (
+  <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+  <div className="flex items-center justify-between mb-4"><div><h3 className="text-sm font-bold text-slate-900">Fila operacional de etapas</h3><p className="text-[10px] text-slate-400 font-medium">Pendências ordenadas pelo prazo mais próximo</p></div><span className="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg">{filaEtapas.length} etapas</span></div>
+  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+  {filaEtapas.slice(0, 9).map(({ processo, etapa, cliente }: any) => { const prazo = prazoEtapa(etapa, processo.dataEntregaEstimada); const alerta = statusPrazo(prazo, etapa.diasEstimados); const responsavel = funcionarios.find((f: any) => f.id === etapa.responsavelId || f.uid === etapa.responsavelId)?.nome || 'Sem responsável'; return <button key={`${processo.id}-${etapa.id}`} onClick={() => { setEditando(processo); setShowModal(true); }} className="text-left p-3 rounded-lg border border-slate-100 hover:border-blue-200 hover:bg-blue-50/30 transition-all"><p className="text-[11px] font-bold text-slate-800 truncate">{etapa.titulo}</p><p className="text-[9px] text-slate-400 truncate">{processo.titulo} · {cliente?.nome_empresa || 'Cliente'}</p><div className="mt-2 flex items-center justify-between gap-2"><span className="text-[9px] font-bold text-slate-500">{responsavel}</span>{prazo && <span className={`text-[8px] font-bold px-1.5 py-0.5 rounded border ${alerta?.className || 'bg-slate-50 text-slate-500 border-slate-100'}`}>{alerta?.label || formatProcessDate(prazo)}</span>}</div></button> })}
+  </div>
+  </div>
+  )}
 
   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
   <div className="flex flex-col sm:flex-row flex-1 gap-3">
@@ -499,6 +509,7 @@ function ProcessoViewModal({ processo, templates, clientes, funcionarios = [], d
   concluido: false,
   instrucoes: ep.instrucoes,
   diasEstimados: ep.diasEstimados || 1,
+  responsavelId: form.responsavelId || undefined,
   ordem: idx + 1,
   checklist: (ep.checklist || []).map(c => ({ id: crypto.randomUUID(), texto: c, concluido: false }))
   })), dateOnly(form.dataInicio) || hojeProcesso())
@@ -677,6 +688,7 @@ function ProcessoViewModal({ processo, templates, clientes, funcionarios = [], d
   <div className="flex-1">
   <h4 className={`text-sm font-bold ${etapa.concluido ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{etapa.titulo}</h4>
   <p className="text-[10px] text-slate-500 font-bold">{etapa.instrucoes}</p>
+  <div className="mt-2 flex items-center gap-2"><label className="text-[9px] font-bold text-slate-400">Responsável</label><select value={etapa.responsavelId || ''} onChange={e => setForm({ ...form, etapas: (form.etapas || []).map((item: any) => item.id === etapa.id ? { ...item, responsavelId: e.target.value || undefined } : item) })} className="text-[10px] border border-slate-200 rounded px-2 py-1 text-slate-600 outline-none focus:border-blue-500"><option value="">Usar responsável do processo</option>{funcionarios.map((funcionario: any) => <option key={funcionario.id || funcionario.uid} value={funcionario.id || funcionario.uid}>{funcionario.nome || funcionario.email}</option>)}</select></div>
   <div className="mt-3 flex flex-wrap items-center gap-2">
   <span className="text-[10px] font-bold text-slate-500 flex items-center gap-1"><Calendar size={12} /> Prazo: {formatProcessDate(prazo)}</span>
   {alerta && <span className={`text-[9px] font-bold px-2 py-0.5 rounded border ${alerta.className}`}>{alerta.label}</span>}
