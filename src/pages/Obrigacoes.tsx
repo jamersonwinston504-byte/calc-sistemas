@@ -4466,6 +4466,9 @@ function ModalObrigacaoDetalhes({
   const [tipoAtualizacaoPortal, setTipoAtualizacaoPortal] = useState<'correcao' | 'complementar' | 'multa_juros'>('correcao');
   const [observacaoAtualizacao, setObservacaoAtualizacao] = useState('');
   const documentoSemValorTributo = isTipoDocumentoSemValorTributo(tipoDocumento);
+  // Concluir internamente não significa que houve protocolo, envio ou documento
+  // para o cliente. O protocolo nativo sempre registra um idProtocolo.
+  const possuiProtocolo = Boolean(obrigacao.idProtocolo);
 
   // Auto-Preenchimento Inteligente
   useEffect(() => {
@@ -4744,7 +4747,7 @@ function ModalObrigacaoDetalhes({
           </div>
 
           <div className="flex items-center gap-3">
-            {obrigacao.status === 'concluido' && (
+            {obrigacao.status === 'concluido' && possuiProtocolo && (
               <button
                 onClick={() => {
                   const obrigacaoComResponsavel = {
@@ -4774,7 +4777,7 @@ function ModalObrigacaoDetalhes({
             onClick={() => setExibirEntrega(true)}
             className={`px-4 py-4 text-[10px] font-bold relative transition-all ${exibirEntrega ? 'text-blue-600' : 'text-slate-400 hover:text-slate-600'}`}
           >
-            {obrigacao.status === 'concluido' ? 'Visualizar Protocolo' : 'Conclusão e Entrega'}
+            {obrigacao.status === 'concluido' ? (possuiProtocolo ? 'Visualizar Protocolo' : 'Conclusão interna') : 'Conclusão e Entrega'}
             {exibirEntrega && <motion.div layoutId="tab-underline" className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-full" />}
           </button>
         </div>
@@ -4868,6 +4871,23 @@ function ModalObrigacaoDetalhes({
                 </div>
               </div>
 
+              {obrigacao.linkDocumento && (
+                <div className="flex flex-col gap-3 rounded-lg border border-emerald-200 bg-emerald-50/70 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-xs font-bold text-emerald-800">Documento já vinculado</p>
+                    <p className="mt-1 text-[10px] font-medium text-emerald-700">O arquivo foi anexado ao CALC e esta obrigação continua {obrigacao.status === 'concluido' ? 'concluída' : 'pendente'}.</p>
+                  </div>
+                  <a
+                    href={obrigacao.linkDocumento}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex shrink-0 items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-[10px] font-bold text-white transition-colors hover:bg-emerald-700"
+                  >
+                    Abrir documento
+                  </a>
+                </div>
+              )}
+
               {/* Descrição e Checklist */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="space-y-4">
@@ -4908,7 +4928,7 @@ function ModalObrigacaoDetalhes({
               </div>
 
               {/* Botão de Finalização Aumentado (Se não concluído) */}
-              {obrigacao.status === 'concluido' ? (
+              {obrigacao.status === 'concluido' && possuiProtocolo ? (
                 <div className="flex justify-end">
                   <button
                     onClick={handleReenviarPortal}
@@ -4922,6 +4942,11 @@ function ModalObrigacaoDetalhes({
                     )}
                     {carregando ? 'Reenviando...' : 'Reenviar'}
                   </button>
+                </div>
+              ) : obrigacao.status === 'concluido' ? (
+                <div className="w-full rounded-lg border border-emerald-100 bg-emerald-50 px-4 py-3 text-center">
+                  <p className="text-sm font-bold text-emerald-700">Concluída internamente</p>
+                  <p className="mt-1 text-[10px] font-medium text-emerald-600">Nenhum protocolo ou envio ao cliente foi criado{obrigacao.linkDocumento ? '; o documento vinculado permanece disponível.' : '.'}</p>
                 </div>
               ) : (
                 <button
@@ -4943,9 +4968,9 @@ function ModalObrigacaoDetalhes({
                       <div className="flex items-center justify-between">
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
-                            <h3 className="text-lg font-bold text-slate-800 ">Obrigação protocolada</h3>
+                            <h3 className="text-lg font-bold text-slate-800 ">{possuiProtocolo ? 'Obrigação protocolada' : 'Obrigação concluída internamente'}</h3>
                           </div>
-                          <p className="text-[10px] text-slate-400 font-bold ">Registrado e enviado ao cliente</p>
+                          <p className="text-[10px] text-slate-400 font-bold ">{possuiProtocolo ? (obrigacao.exibirPortalCliente ? 'Registrado e enviado ao cliente' : 'Registrado no CALC, sem envio ao cliente') : 'Concluída no CALC, sem protocolo ou envio ao cliente'}</p>
                         </div>
                       </div>
 
@@ -4955,16 +4980,40 @@ function ModalObrigacaoDetalhes({
                           <p className="text-xs font-bold text-slate-700">
                             {obrigacao.concluidoEm ? `${formatDate(obrigacao.concluidoEm.split('T')[0])} às ${obrigacao.concluidoEm.split('T')[1].substring(0, 5)}` : '-'}
                           </p>
+                          {obrigacao.concluidoPor && <p className="mt-1 text-[9px] font-medium text-slate-500">Por {obrigacao.concluidoPor}</p>}
                         </div>
-                        <div className="bg-slate-50/50 border border-slate-100 p-4 rounded-lg">
+                        {possuiProtocolo && obrigacao.exibirPortalCliente && <div className="bg-slate-50/50 border border-slate-100 p-4 rounded-lg">
                           <p className="text-[9px] text-slate-400 font-bold mb-2">Ciência do Cliente</p>
                           <p className="text-xs font-bold text-slate-700">
                             {obrigacao.lidoEm ? `${formatDate(obrigacao.lidoEm.split('T')[0])} às ${obrigacao.lidoEm.split('T')[1].substring(0, 5)}` : 'Aguardando Leitura'}
                           </p>
-                        </div>
+                        </div>}
+                        {!possuiProtocolo && <div className="bg-emerald-50/70 border border-emerald-100 p-4 rounded-lg">
+                          <p className="text-[9px] text-emerald-700 font-bold mb-2">Tipo de conclusão</p>
+                          <p className="text-xs font-bold text-emerald-800">Interna — sem envio ao cliente</p>
+                        </div>}
+                        {possuiProtocolo && !obrigacao.exibirPortalCliente && <div className="bg-amber-50/70 border border-amber-100 p-4 rounded-lg">
+                          <p className="text-[9px] text-amber-700 font-bold mb-2">Portal do Cliente</p>
+                          <p className="text-xs font-bold text-amber-800">Não enviado por decisão confirmada</p>
+                        </div>}
                       </div>
 
-                      {!documentoSemValorTributo && (
+                      {!possuiProtocolo && obrigacao.linkDocumento && (
+                        <div className="p-4 bg-emerald-50/70 border border-emerald-100 rounded-lg">
+                          <div className="flex items-center justify-between gap-4">
+                            <div className="space-y-0.5">
+                              <p className="text-[10px] text-emerald-700 font-bold">Documento vinculado</p>
+                              <p className="text-xs font-bold text-emerald-900">Arquivo anexado na conclusão interna</p>
+                            </div>
+                            <a href={obrigacao.linkDocumento} target="_blank" rel="noopener noreferrer"
+                              className="bg-white border border-emerald-200 px-4 py-2 rounded-xl text-[10px] font-bold text-emerald-700 hover:bg-emerald-600 hover:text-white transition-all shadow-sm">
+                              Abrir documento
+                            </a>
+                          </div>
+                        </div>
+                      )}
+
+                      {possuiProtocolo && !documentoSemValorTributo && (
                         <div className="p-4 bg-blue-50/50 border border-blue-100 rounded-lg space-y-4">
                           <div className="flex items-center justify-between">
                             <div className="space-y-0.5">
@@ -4980,7 +5029,7 @@ function ModalObrigacaoDetalhes({
                       )}
 
                       {/* Histórico de Versões de Guias */}
-                      {!documentoSemValorTributo && obrigacao.historicoGuias && obrigacao.historicoGuias.length > 0 && (
+                      {possuiProtocolo && !documentoSemValorTributo && obrigacao.historicoGuias && obrigacao.historicoGuias.length > 0 && (
                         <div className="space-y-3">
                           <p className="text-[9px] text-slate-400 font-bold pl-1">Histórico de Reemissões (Antigas)</p>
                           <div className="space-y-2">
@@ -5001,7 +5050,7 @@ function ModalObrigacaoDetalhes({
                         </div>
                       )}
 
-                      {obrigacao.guiasComplementares && obrigacao.guiasComplementares.length > 0 && (
+                      {possuiProtocolo && obrigacao.guiasComplementares && obrigacao.guiasComplementares.length > 0 && (
                         <div className="space-y-3">
                           <p className="text-[9px] text-slate-400 font-bold pl-1">Guias complementares</p>
                           <div className="space-y-2">
@@ -5024,21 +5073,21 @@ function ModalObrigacaoDetalhes({
                         </div>
                       )}
 
-                      <div className="p-5 bg-amber-50 rounded-lg border border-amber-100 space-y-2">
+                      {possuiProtocolo && obrigacao.semMovimento && <div className="p-5 bg-amber-50 rounded-lg border border-amber-100 space-y-2">
                         <p className="text-[10px] text-amber-600 font-bold ">Entrega Sem Movimento</p>
                         <p className="text-[11px] text-amber-900 font-medium italic leading-relaxed bg-white/50 p-4 rounded-xl border border-amber-100/50">
                           "{obrigacao.justificativaSemMovimento}"
                         </p>
-                      </div>
+                      </div>}
 
                       <div className="pt-4 flex flex-col gap-3">
-                        <button
+                        {possuiProtocolo && obrigacao.exibirPortalCliente && <button
                           onClick={() => setReemitindo(true)}
                           className="w-full bg-blue-600 hover:bg-blue-700 text-white py-4 rounded-lg text-[10px] font-bold transition-all flex items-center justify-center gap-2 shadow-lg shadow-blue-100"
                         >
                           Corrigir ou complementar envio ao cliente
-                        </button>
-                        <button
+                        </button>}
+                        {possuiProtocolo && <button
                           onClick={() => {
                             const tPdf = { ...obrigacao, responsavelNome: responsavel?.nome || 'Equipe Calc' };
                             gerarProtocoloEntregaPDF(tPdf, cliente?.nome_empresa || '');
@@ -5046,7 +5095,7 @@ function ModalObrigacaoDetalhes({
                           className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 py-4 rounded-lg text-[10px] font-bold transition-all flex items-center justify-center gap-2"
                         >
                           Reemitir Comprovante em PDF
-                        </button>
+                        </button>}
                         <button
                           onClick={() => setExibirEntrega(false)}
                           className="w-full text-slate-400 py-2 text-[10px] font-bold hover:text-slate-600"
@@ -5221,6 +5270,14 @@ function ModalObrigacaoDetalhes({
                       {/* Upload */}
                       <div className="space-y-2">
                         <label className="text-[9px] text-slate-400 font-bold pl-1">Anexar PDF</label>
+                        {obrigacao.linkDocumento && (
+                          <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-100 bg-emerald-50 px-3 py-2">
+                            <span className="text-[10px] font-bold text-emerald-700">Já existe um documento vinculado.</span>
+                            <a href={obrigacao.linkDocumento} target="_blank" rel="noopener noreferrer" className="text-[10px] font-bold text-emerald-700 underline">
+                              Abrir atual
+                            </a>
+                          </div>
+                        )}
                         <div className="relative group cursor-pointer">
                           <input type="file" onChange={e => setArquivo(e.target.files?.[0] || null)}
                             className="absolute inset-0 opacity-0 cursor-pointer z-20" />

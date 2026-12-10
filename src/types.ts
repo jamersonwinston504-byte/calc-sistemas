@@ -504,6 +504,8 @@ export interface Etapa {
  dependeDeId?: string; // Trava para Plano Escritório
  ordem: number;
  diasEstimados?: number;
+ dataPrevista?: string; // Calculada a partir do início e do prazo estimado
+ dataLimite?: string; // Ajuste manual que prevalece sobre a previsão
  instrucoes?: string;
  checklist?: ChecklistItem[];
  iniciadaEm?: any; // Para cálculo de SLA individual
@@ -521,6 +523,7 @@ export interface Processo {
  templateId?: string;
  categoria?: string; // Para filtro na Central
  dataEntregaEstimada?: any;
+ dataInicio?: any;
  parecerRelatorio?: string; // Observações para o PDF de entrega
  publicToken?: string; // Para link público de acompanhamento
  publicExpiresAt?: any; // Data de expiração do link (conclusão + 60 dias)
