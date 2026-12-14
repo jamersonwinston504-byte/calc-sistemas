@@ -48,6 +48,15 @@ service cloud.firestore {
              get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.contadorUserId == contadorUserId;
     }
 
+    function isPortalClientFor(clienteId) {
+      return request.auth != null &&
+             exists(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)) &&
+             (
+               get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.clienteId == clienteId ||
+               get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.get('clienteIds', []).hasAny([clienteId])
+             );
+    }
+
     // ── Perfil do Usuário ──
     match /usuarios/{uid} {
       // Permite leitura se for o dono ou se for um Admin/Manager do mesmo escritório
@@ -89,11 +98,7 @@ service cloud.firestore {
       allow update: if isResourceOwner(resource.data.userId) && isResourceOwner(request.resource.data.userId);
 
       match /documentos/{docGedId} {
-        allow read: if isResourceOwner(resource.data.userId) || (
-          request.auth != null && 
-          exists(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)) && 
-          get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.clienteId == docId
-        );
+        allow read: if isResourceOwner(resource.data.userId) || isPortalClientFor(docId);
         allow delete: if isResourceOwner(resource.data.userId);
         allow create: if isResourceOwner(request.resource.data.userId);
         allow update: if isResourceOwner(resource.data.userId) && isResourceOwner(request.resource.data.userId);
@@ -165,13 +170,22 @@ service cloud.firestore {
       allow update: if isResourceOwner(resource.data.userId);
     }
 
+    // ── Histórico seguro das importações de obrigações ──
+    match /importacoes_obrigacoes/{importacaoId} {
+      allow read: if isResourceOwner(resource.data.userId);
+      allow create: if isAdminOrManager() && isResourceOwner(request.resource.data.userId);
+      allow update: if isAdminOrManager() && isResourceOwner(resource.data.userId);
+
+      match /itens/{itemId} {
+        allow read, create, update: if isAdminOrManager()
+          && isResourceOwner(get(/databases/$(database)/documents/importacoes_obrigacoes/$(importacaoId)).data.userId);
+      }
+    }
+
     // ── Obrigações (Blindagem de Instância) ──
     match /obrigacoes/{docId} {
       allow read: if isResourceOwner(resource.data.userId) || (
-        request.auth != null && 
-        exists(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)) && 
-        get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.clienteId == resource.data.clienteId &&
-        resource.data.exibirPortalCliente == true
+        isPortalClientFor(resource.data.clienteId) && resource.data.exibirPortalCliente == true
       );
       allow delete: if isResourceOwner(resource.data.userId);
       allow create: if isResourceOwner(request.resource.data.userId);
@@ -182,13 +196,13 @@ service cloud.firestore {
           resource.data.modeloId == null
         )) || (
           // Regra para o Cliente no Portal (Marcar como Pago/Concluído)
-          request.auth != null && 
-          exists(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)) && 
-          get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.clienteId == resource.data.clienteId &&
+          isPortalClientFor(resource.data.clienteId) &&
           resource.data.exibirPortalCliente == true &&
-          // Só pode alterar status e campos de pagamento
-          !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-            'titulo', 'prioridade', 'recorrencia', 'modeloId', 'clienteId', 'dataVencimento', 'userId', 'mesCompetencia', 'descricao'
+          // O portal só pode registrar pagamento e comprovante. Todo o restante permanece imutável.
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'pagoPeloCliente', 'dataPagamentoCliente',
+            'comprovanteUrl', 'comprovantePath', 'comprovanteNome', 'comprovanteEnviadoEm',
+            'updatedAt', 'historico'
           ])
         );
     }
@@ -233,12 +247,7 @@ service cloud.firestore {
     // ── Processos ──
     match /processos/{docId} {
       allow read: if isResourceOwner(resource.data.userId)
-                  || (
-                    request.auth != null && 
-                    exists(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)) && 
-                    get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.clienteId == resource.data.clienteId &&
-                    resource.data.exibirPortalCliente == true
-                  );
+                  || (isPortalClientFor(resource.data.clienteId) && resource.data.exibirPortalCliente == true);
       
       allow delete: if isResourceOwner(resource.data.userId) && (isAdminOrManager() || request.auth.uid == resource.data.userId);
       allow create: if isResourceOwner(request.resource.data.userId);
@@ -265,11 +274,31 @@ service cloud.firestore {
       allow update: if request.auth != null && request.auth.uid == clienteAuthUid
                     && request.resource.data.diff(resource.data).affectedKeys()
                          .hasOnly(['primeiroAcesso', 'updatedAt']);
+
+      match /notificacoes/{clienteId} {
+        allow read: if request.auth != null
+                    && request.auth.uid == clienteAuthUid
+                    && isPortalClientFor(clienteId);
+        allow create, update: if request.auth != null
+                    && request.auth.uid == clienteAuthUid
+                    && isPortalClientFor(clienteId)
+                    && request.resource.data.clienteId == clienteId
+                    && request.resource.data.keys().hasOnly(['clienteId', 'idsLidos', 'updatedAt'])
+                    && request.resource.data.idsLidos is list
+                    && request.resource.data.idsLidos.size() <= 100;
+        allow delete: if request.auth != null
+                    && request.auth.uid == clienteAuthUid
+                    && isPortalClientFor(clienteId);
+      }
     }
 
     // ── Portal do Cliente: Calendário de Tributos ──
     match /tributos_calendario/{docId} {
-      allow read:   if request.auth != null && request.auth.uid == resource.data.contadorUserId;
+      allow read: if request.auth != null && (
+        request.auth.uid == resource.data.contadorUserId ||
+        (isPortalClientFor(resource.data.clienteId) &&
+         get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.contadorUserId == resource.data.contadorUserId)
+      );
       allow create: if request.auth != null && request.auth.uid == request.resource.data.contadorUserId;
       allow update: if request.auth != null && (
         (request.auth.uid == resource.data.contadorUserId && request.auth.uid == request.resource.data.contadorUserId) ||
@@ -284,8 +313,7 @@ service cloud.firestore {
       allow read: if request.auth != null && (
         request.auth.uid == resource.data.contadorUserId ||
         (
-          exists(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)) &&
-          get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.clienteId == resource.data.clienteId &&
+          isPortalClientFor(resource.data.clienteId) &&
           get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.contadorUserId == resource.data.contadorUserId
         )
       );
@@ -294,10 +322,31 @@ service cloud.firestore {
       allow delete: if request.auth != null && (
         request.auth.uid == resource.data.contadorUserId ||
         (
-          exists(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)) &&
-          get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.clienteId == resource.data.clienteId &&
+          isPortalClientFor(resource.data.clienteId) &&
           get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.contadorUserId == resource.data.contadorUserId
         )
+      );
+    }
+
+    // ── Portal do Cliente: Solicitações de documentos ──
+    match /solicitacoes_documentos/{docId} {
+      allow read: if isResourceOwner(resource.data.userId)
+                  || isPortalClientFor(resource.data.clienteId);
+      allow create: if isResourceOwner(request.resource.data.userId);
+      allow delete: if isResourceOwner(resource.data.userId);
+      allow update: if (
+        isResourceOwner(resource.data.userId)
+        && isResourceOwner(request.resource.data.userId)
+      ) || (
+        isPortalClientFor(resource.data.clienteId)
+        && request.resource.data.clienteId == resource.data.clienteId
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.contadorUserId == resource.data.contadorUserId
+        && request.resource.data.status == 'recebido'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'arquivoNome', 'arquivoUrl', 'arquivoPath',
+          'mensagemCliente', 'respondidoEm', 'updatedAt'
+        ])
       );
     }
 

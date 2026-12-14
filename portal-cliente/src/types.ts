@@ -12,6 +12,8 @@ export interface TributoCalendario {
   dataPagamentoCliente?: any;
   comprovanteUrl: string | null;
   comprovantePath: string | null;
+  comprovanteNome?: string | null;
+  comprovanteEnviadoEm?: string | null;
   linkDocumento?: string | null;
   observacaoCliente?: string | null;
   tipoEnvioPortal?: 'original' | 'correcao' | 'complementar' | 'multa_juros';
@@ -49,6 +51,25 @@ export interface MemoriaCalculoPortal {
   updatedAt?: any;
 }
 
+export interface SolicitacaoDocumento {
+  id: string;
+  clienteId: string;
+  contadorUserId: string;
+  userId: string;
+  titulo: string;
+  descricao?: string;
+  categoria?: string;
+  dataLimite?: string | null;
+  status: 'pendente' | 'recebido' | 'concluido';
+  arquivoNome?: string | null;
+  arquivoUrl?: string | null;
+  arquivoPath?: string | null;
+  mensagemCliente?: string | null;
+  respondidoEm?: any;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
 export interface ClientePortalData {
   clienteId: string;
   contadorUserId: string;
@@ -56,6 +77,7 @@ export interface ClientePortalData {
   nomeEmpresa: string;
   cnpj: string;
   primeiroAcesso: boolean;
+  clienteIds?: string[];
   empresas?: {
     clienteId: string;
     contadorUserId?: string;
@@ -68,8 +90,12 @@ export interface Etapa {
   id: string;
   titulo: string;
   concluido: boolean;
-  concluidoEm?: string;
+  concluidoEm?: any;
   ordem: number;
+  dataPrevista?: string;
+  dataLimite?: string;
+  diasEstimados?: number;
+  responsavelNome?: string;
 }
 
 export interface Processo {
@@ -80,6 +106,12 @@ export interface Processo {
   etapas: Etapa[];
   status: 'em_andamento' | 'concluido' | 'suspenso';
   exibirPortalCliente?: boolean;
+  categoria?: string;
+  dataInicio?: any;
+  dataEntregaEstimada?: any;
+  parecerRelatorio?: string;
+  createdAt?: any;
+  updatedAt?: any;
 }
 
 export type PageName = 'login' | 'dashboard' | 'historico' | 'meu-contador' | 'calculadoras';

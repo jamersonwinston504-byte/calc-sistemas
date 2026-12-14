@@ -11,7 +11,15 @@ import {
 } from 'firebase/firestore';
 import { db, auth } from '../services/firebase';
 import { Cliente } from '../types';
-import { maskCNPJ, maskPhone } from '../calculadoras/utils';
+import { useAuth } from '../contexts/AuthContext';
+import {
+ isValidDocumentoFiscal,
+ maskCNPJ,
+ maskCPF,
+ maskPhone,
+ normalizeDocumentoFiscal,
+ TipoDocumentoFiscal,
+} from '../calculadoras/utils';
 
 const ESTADOS_BR = [
  'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA',
@@ -19,25 +27,20 @@ const ESTADOS_BR = [
  'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'
 ];
 
-const REGIMES = ['MEI', 'Simples Nacional', 'Lucro Presumido', 'Lucro Real'] as const;
+const REGIMES = ['MEI', 'Simples Nacional', 'Lucro Presumido', 'Lucro Real', 'Pessoa Física'] as const;
 
-// ── Verifica CNPJ duplicado no Firestore ────────────────────
-async function verificarCNPJDuplicado(cnpj: string, userId: string): Promise<string | null> {
- const cnpjLimpo = cnpj.replace(/\D/g, '');
- if (!cnpjLimpo || cnpjLimpo.length < 14) return null;
+// ── Verifica CPF/CNPJ duplicado no Firestore ────────────────
+async function verificarDocumentoDuplicado(documento: string, tipo: TipoDocumentoFiscal, userId: string): Promise<string | null> {
+ const normalizado = normalizeDocumentoFiscal(documento, tipo);
+ if (!normalizado) return null;
 
- const snap = await getDocs(
- query(
- collection(db, 'clientes'),
- where('userId', '==', userId),
- where('cnpj', '==', cnpj)
- )
- );
- if (!snap.empty) {
- const existente = snap.docs[0].data();
- return existente.nome_empresa as string;
- }
- return null;
+ const snap = await getDocs(query(collection(db, 'clientes'), where('userId', '==', userId)));
+ const existente = snap.docs.find(docSnapshot => {
+  const data = docSnapshot.data();
+  const valor = tipo === 'cpf' ? data.cpf : data.cnpj;
+  return valor && normalizeDocumentoFiscal(String(valor), tipo) === normalizado;
+ });
+ return existente ? String(existente.data().nome_empresa || '') : null;
 }
 
 // ============================================================
@@ -51,6 +54,7 @@ interface ClienteSelectorProps {
 }
 
 export function ClienteSelector({ onClienteSelect, clienteSelecionado, label = 'Cliente', listaClientes }: ClienteSelectorProps) {
+ const { currentUser, userData } = useAuth();
  const [internalClientes, setInternalClientes] = useState<Cliente[]>([]);
  const [busca, setBusca] = useState('');
  const [aberto, setAberto] = useState(false);
@@ -61,9 +65,9 @@ export function ClienteSelector({ onClienteSelect, clienteSelecionado, label = '
 
  useEffect(() => {
  if (listaClientes) return;
- const user = auth.currentUser;
- if (!user) return;
- const q = query(collection(db, 'clientes'), where('userId', '==', user.uid), limit(500));
+ const effectiveId = userData?.officeId || currentUser?.uid;
+ if (!effectiveId) return;
+ const q = query(collection(db, 'clientes'), where('userId', '==', effectiveId), limit(500));
  return onSnapshot(q, snap => {
  setInternalClientes(
  snap.docs
@@ -71,7 +75,7 @@ export function ClienteSelector({ onClienteSelect, clienteSelecionado, label = '
  .sort((a, b) => (a.nome_empresa || '').localeCompare(b.nome_empresa || '', 'pt-BR'))
  );
  });
- }, [listaClientes]);
+ }, [listaClientes, currentUser?.uid, userData?.officeId]);
 
  useEffect(() => {
  const handler = (e: MouseEvent) => {
@@ -86,7 +90,8 @@ export function ClienteSelector({ onClienteSelect, clienteSelecionado, label = '
 
  const filtrados = displayClientes.filter(c =>
  (c.nome_empresa || '').toLowerCase().includes(busca.toLowerCase()) ||
- (c.cnpj && c.cnpj.includes(busca))
+ (c.cnpj && c.cnpj.includes(busca)) ||
+ (c.cpf && c.cpf.includes(busca))
  );
 
  const handleSelect = (c: Cliente) => { onClienteSelect(c); setAberto(false); setBusca(''); };
@@ -133,8 +138,8 @@ export function ClienteSelector({ onClienteSelect, clienteSelecionado, label = '
  {clienteSelecionado.estado}
  </span>
  )}
- {clienteSelecionado.cnpj && (
- <span className="text-[10px] text-slate-400 font-mono">{clienteSelecionado.cnpj}</span>
+ {(clienteSelecionado.cpf || clienteSelecionado.cnpj) && (
+ <span className="text-[10px] text-slate-400 font-mono">{clienteSelecionado.cpf || clienteSelecionado.cnpj}</span>
  )}
  </div>
  )}
@@ -156,7 +161,7 @@ export function ClienteSelector({ onClienteSelect, clienteSelecionado, label = '
  type="text"
  value={busca}
  onChange={e => setBusca(e.target.value)}
- placeholder="Buscar por nome ou CNPJ..."
+ placeholder="Buscar por nome, CPF ou CNPJ..."
  className="flex-1 bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400"
  />
  </div>
@@ -183,7 +188,7 @@ export function ClienteSelector({ onClienteSelect, clienteSelecionado, label = '
  {c.nome_empresa}
  </p>
  <p className="text-[10px] text-slate-400 truncate">
- {[c.regime_tributario, c.cnpj, c.estado].filter(Boolean).join(' · ')}
+ {[c.regime_tributario, c.cpf || c.cnpj, c.estado].filter(Boolean).join(' · ')}
  </p>
  </div>
  {clienteSelecionado?.id === c.id && (
@@ -261,8 +266,10 @@ interface NovoClienteModalProps {
 }
 
 export function NovoClienteModal({ onClose, onCriado }: NovoClienteModalProps) {
+ const { userData } = useAuth();
  const [nome, setNome] = useState('');
- const [cnpj, setCnpj] = useState('');
+ const [tipoPessoa, setTipoPessoa] = useState<'juridica' | 'fisica'>('juridica');
+ const [documento, setDocumento] = useState('');
  const [regime, setRegime] = useState<Cliente['regime_tributario']>('Simples Nacional');
  const [estado, setEstado] = useState('');
  const [email, setEmail] = useState('');
@@ -281,22 +288,31 @@ export function NovoClienteModal({ onClose, onCriado }: NovoClienteModalProps) {
 
  const user = auth.currentUser;
  if (!user) { setErro('Usuário não autenticado.'); setSalvando(false); return; }
+ const tipoDocumento: TipoDocumentoFiscal = tipoPessoa === 'fisica' ? 'cpf' : 'cnpj';
+ if (documento && !isValidDocumentoFiscal(documento, tipoDocumento)) {
+  setErro(tipoPessoa === 'fisica' ? 'Informe um CPF válido.' : 'Informe um CNPJ válido, numérico ou alfanumérico.');
+  setSalvando(false);
+  return;
+ }
 
  try {
- // ── Validação de CNPJ duplicado ──────────────────────────
- if (cnpj && cnpj.replace(/\D/g, '').length === 14) {
- const nomeExistente = await verificarCNPJDuplicado(cnpj, user.uid);
+ // ── Validação de documento duplicado ─────────────────────
+ const effectiveId = userData?.officeId || user.uid;
+ if (documento) {
+ const nomeExistente = await verificarDocumentoDuplicado(documento, tipoDocumento, effectiveId);
  if (nomeExistente) {
- setErro(`CNPJ já cadastrado para: "${nomeExistente}". Verifique a aba Clientes.`);
+ setErro(`${tipoPessoa === 'fisica' ? 'CPF' : 'CNPJ'} já cadastrado para: "${nomeExistente}". Verifique a aba Clientes.`);
  setSalvando(false);
  return;
  }
  }
 
  const payload = {
- userId: user.uid,
+ userId: effectiveId,
  nome_empresa: nome.trim(),
- cnpj: cnpj || null,
+ tipoPessoa,
+ cnpj: tipoPessoa === 'juridica' ? documento || null : null,
+ cpf: tipoPessoa === 'fisica' ? documento || null : null,
  inscricao_estadual: inscricaoEstadual || null,
  inscricao_municipal: inscricaoMunicipal || null,
  regime_tributario: regime || null,
@@ -361,14 +377,35 @@ export function NovoClienteModal({ onClose, onCriado }: NovoClienteModalProps) {
  />
  </div>
 
- <div className="grid grid-cols-2 gap-3">
+ <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
  <div>
- <label className="block text-xs font-semibold text-slate-500 mb-1.5">CNPJ</label>
+ <label className="block text-xs font-semibold text-slate-500 mb-1.5">Tipo de pessoa</label>
+ <select
+ value={tipoPessoa}
+ onChange={e => {
+  const tipo = e.target.value as 'juridica' | 'fisica';
+  setTipoPessoa(tipo);
+  setDocumento('');
+  setRegime(tipo === 'fisica' ? 'Pessoa Física' : 'Simples Nacional');
+  setErro('');
+ }}
+ className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-800 font-medium outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all bg-white"
+ >
+  <option value="juridica">Pessoa jurídica</option>
+  <option value="fisica">Pessoa física</option>
+ </select>
+ </div>
+ <div>
+ <label className="block text-xs font-semibold text-slate-500 mb-1.5">{tipoPessoa === 'fisica' ? 'CPF' : 'CNPJ'}</label>
  <input
  type="text"
- value={cnpj}
- onChange={e => { setCnpj(maskCNPJ(e.target.value)); setErro(''); }}
- placeholder="00.000.000/0000-00"
+ value={documento}
+ onChange={e => {
+  setDocumento(tipoPessoa === 'fisica' ? maskCPF(e.target.value) : maskCNPJ(e.target.value));
+  setErro('');
+ }}
+ placeholder={tipoPessoa === 'fisica' ? '000.000.000-00' : '00.000.000/0000-00'}
+ autoCapitalize="characters"
  className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-800 font-medium outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all placeholder:text-slate-400"
  />
  </div>

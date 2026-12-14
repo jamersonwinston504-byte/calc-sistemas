@@ -19,7 +19,7 @@ import { httpsCallable } from 'firebase/functions';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { db, auth, functions, storage } from '../services/firebase';
 import { useAuth } from '../contexts/AuthContext';
-import { OBRIGACOES_SEED_VERSION, seedObrigacoesPadrao } from '../services/seedObrigacoes';
+import { seedObrigacoesPadrao } from '../services/seedObrigacoes';
 import { seedProcessosPadrao } from '../services/seedProcessos';
 import { sendNotification } from '../services/notificationService';
 import EnviarParaPortalModal from '../components/EnviarParaPortalModal';
@@ -31,11 +31,16 @@ import {
 } from '../types';
 import { gerarBibliotecaObrigacoesPDF, gerarProtocoloEntregaPDF, gerarRelatorioObrigacoesPDF } from '../services/pdfProtocoloService';
 import { cleanupRecurringDuplicateObrigacoes } from '../services/ObrigacaoAutomationService';
+import ImportarCadastroObrigacoesModal from '../components/ImportarCadastroObrigacoesModal';
 
 function removeUndefinedFields<T extends Record<string, any>>(obj: T): Partial<T> {
   return Object.fromEntries(
     Object.entries(obj).filter(([, value]) => value !== undefined)
   ) as Partial<T>;
+}
+
+function normalizarTexto(valor: string | undefined) {
+  return (valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 }
 
 function getProtocolErrorMessage(error: unknown) {
@@ -820,6 +825,9 @@ const getDeptoStylesV3 = (depto?: string) => {
 
 export default function ObrigacoesPage({ initialAction, initialFilter, onNavigate }: { initialAction?: string, initialFilter?: string, onNavigate?: (p: Page) => void }) {
   const { currentUser, userData, isModuloBloqueado } = useAuth();
+  const effectiveUserId = userData?.officeId || currentUser?.uid;
+  const isOfficeOwner = !!currentUser?.uid && currentUser.uid === effectiveUserId;
+  const canDeleteGeneratedObrigacoes = userData?.role === 'admin' || isOfficeOwner;
   const [obrigacoes, setObrigacoes] = useState<Obrigacao[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -857,6 +865,7 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
   const [filtroComprovante, setFiltroComprovante] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [showModeloModal, setShowModeloModal] = useState(false);
+  const [showImportacaoCadastro, setShowImportacaoCadastro] = useState(false);
   const [editando, setEditando] = useState<Obrigacao | null>(null);
   const [dataInicialModal, setDataInicialModal] = useState('');
   const [confirmDelete, setConfirmDelete] = useState<Obrigacao | null>(null);
@@ -1036,12 +1045,10 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
       const docs = snap.docs.map(d => ({ id: d.id, ...d.data() } as ModeloObrigacaoType));
       setModelos(docs.sort((a, b) => (a.titulo || '').localeCompare(b.titulo || '')));
 
-      // Seed automático usando versão para migrar contas antigas para a biblioteca nova.
-      const seedVersionAtual = localStorage.getItem(`modelos_seeded_version_${effectiveId}`);
-      if (!localStorage.getItem(`modelos_seeded_${effectiveId}`)) {
+      // Só cria a biblioteca inicial em escritórios sem seed. Migrações de versão
+      // são explícitas para preservar IDs de modelos e vínculos existentes.
+      if (!localStorage.getItem(`modelos_seeded_${effectiveId}`) && docs.length === 0) {
         seedObrigacoesPadrao(effectiveId).catch(console.error);
-      } else if (seedVersionAtual !== OBRIGACOES_SEED_VERSION) {
-        seedObrigacoesPadrao(effectiveId, true).catch(console.error);
       }
     });
     const unsubVinculos = onSnapshot(query(collection(db, 'vinculos_obrigacoes'), where('userId', '==', effectiveId)), snap => {
@@ -1215,7 +1222,7 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
   const handleDeletar = async () => {
     if (!confirmDelete) return;
 
-    const isLocked = userData?.role === 'staff' && (confirmDelete.modeloId || modelos.some(m => m.titulo === confirmDelete.titulo));
+    const isLocked = !canDeleteGeneratedObrigacoes && userData?.role === 'staff' && (confirmDelete.modeloId || modelos.some(m => m.titulo === confirmDelete.titulo));
     if (isLocked) {
       setConfirmDelete(null);
       return;
@@ -1233,7 +1240,7 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
       .filter((t): t is Obrigacao => !!t);
 
     const deletaveis = selecionadasDocs.filter(t => {
-      const isLocked = userData?.role === 'staff' && (t.modeloId || modelos.some(m => m.titulo === t.titulo));
+      const isLocked = !canDeleteGeneratedObrigacoes && userData?.role === 'staff' && (t.modeloId || modelos.some(m => m.titulo === t.titulo));
       return !isLocked;
     });
 
@@ -1326,6 +1333,13 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
   };
 
   const isPainelOperacional = view === 'fluxo' || view === 'matriz';
+  const responsavelPadraoImportacao = useMemo(() => {
+    const jamerson = funcionarios.find(funcionario => normalizarTexto(funcionario.nome) === 'jamerson winston');
+    return {
+      id: jamerson?.id || currentUser?.uid || '',
+      nome: jamerson?.nome || userData?.nome || 'Jamerson Winston',
+    };
+  }, [funcionarios, currentUser?.uid, userData?.nome]);
   const viewMeta: Record<ViewMode, { title: string; description: string }> = {
     fluxo: {
       title: 'Obrigações',
@@ -1392,6 +1406,18 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
           >
             <Download size={15} />
             Exportar obrigações pendentes
+          </button>
+        </div>
+      )}
+
+      {view === 'configuracoes' && (
+        <div className="flex justify-end">
+          <button
+            onClick={() => setShowImportacaoCadastro(true)}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 shadow-sm transition-all hover:border-blue-300 hover:bg-blue-50/40 hover:text-blue-600 sm:w-auto"
+          >
+            <Upload size={15} />
+            Importar cadastro XLSX
           </button>
         </div>
       )}
@@ -1680,6 +1706,7 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
                   onEnviarPortal={setPortalObrigacao}
                   onSelectObrigacao={setSelectedObrigacaoForDetail}
                   userData={userData}
+                  canDeleteGeneratedObrigacoes={canDeleteGeneratedObrigacoes}
                   modelos={modelos}
                   funcionarios={funcionarios}
                   selecionadas={selecionadas}
@@ -1725,6 +1752,14 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
             modelo={null}
             userData={userData}
             onClose={() => setShowModeloModal(false)}
+          />
+        )}
+        {showImportacaoCadastro && currentUser && (
+          <ImportarCadastroObrigacoesModal
+            officeId={userData?.officeId || currentUser.uid}
+            responsavelId={responsavelPadraoImportacao.id}
+            responsavelNome={responsavelPadraoImportacao.nome}
+            onClose={() => setShowImportacaoCadastro(false)}
           />
         )}
         {showModal && (
@@ -1848,6 +1883,7 @@ interface ObrigacaoViewProps {
   onEnviarPortal?: (t: Obrigacao) => void;
   onSelectObrigacao: (t: Obrigacao) => void;
   userData?: any;
+  canDeleteGeneratedObrigacoes?: boolean;
   modelos: ModeloObrigacaoType[];
   funcionarios: Funcionario[];
 }
@@ -1856,7 +1892,7 @@ type ObrigacaoSortKey = 'titulo' | 'status' | 'responsavel' | 'competencia' | 'v
 
 function FluxoView({
   obrigacoes, tags, onEditar, onDeletar, onStatusChange, nomeCliente,
-  clientes, onEnviarPortal, onSelectObrigacao, userData, modelos, funcionarios, selecionadas, onToggleSelecao, onToggleTodos
+  clientes, onEnviarPortal, onSelectObrigacao, userData, canDeleteGeneratedObrigacoes = false, modelos, funcionarios, selecionadas, onToggleSelecao, onToggleTodos
 }: ObrigacaoViewProps & {
   clientes: Cliente[];
   selecionadas: string[];
@@ -2004,7 +2040,7 @@ function FluxoView({
                             <ShieldCheck size={14} />
                           </button>
                         )}
-                        {((!t.modeloId && !modelos.some(m => m.titulo === t.titulo)) || userData?.role === 'admin') && (
+                        {((!t.modeloId && !modelos.some(m => m.titulo === t.titulo)) || canDeleteGeneratedObrigacoes) && (
                           <button onClick={(e) => { e.stopPropagation(); onDeletar(t); }} className="p-2 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
                             <Trash2 size={14} />
                           </button>
@@ -2143,7 +2179,7 @@ function FluxoView({
                               <ShieldCheck size={14} />
                             </button>
                           )}
-                          {(!t.modeloId && !modelos.some(m => m.titulo === t.titulo)) || userData?.role === 'admin' ? (
+                          {(!t.modeloId && !modelos.some(m => m.titulo === t.titulo)) || canDeleteGeneratedObrigacoes ? (
                             <button onClick={(e) => { e.stopPropagation(); onDeletar(t); }} className="p-1.5 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"><Trash2 size={14} /></button>
                           ) : null}
                         </div>
@@ -2477,6 +2513,7 @@ function TagFormModal({ tag, onClose, userData }: { tag: TagObrigacao | null; on
 
 // ── Aba: Modelos ─────────────────────────────────────────────
 function ModelosTab({ modelos, clientes, funcionarios, vinculos, onUsar, onVincularEmMassa, userData }: { modelos: ModeloObrigacaoType[]; clientes: Cliente[]; funcionarios: Funcionario[]; vinculos: VinculoObrigacao[]; onUsar: (m: ModeloObrigacaoType) => void; onVincularEmMassa?: (key: string) => void; userData: any }) {
+  const { currentUser } = useAuth();
   const departamentos = useDepartamentosData();
   const [filtro, setFiltro] = useState('');
   const [filtroDepartamentoBiblioteca, setFiltroDepartamentoBiblioteca] = useState('');
@@ -2486,7 +2523,9 @@ function ModelosTab({ modelos, clientes, funcionarios, vinculos, onUsar, onVincu
   const [showForm, setShowForm] = useState(false);
   const [confirmDelMod, setConfirmDelMod] = useState<ModeloObrigacaoType | null>(null);
 
-  const isAdmin = userData?.role === 'admin' || !userData?.role; // Default para admin se não tiver role (dono antigo)
+  const effectiveUserId = userData?.officeId || currentUser?.uid;
+  const isOfficeOwner = !!currentUser?.uid && currentUser.uid === effectiveUserId;
+  const isAdmin = userData?.role === 'admin' || isOfficeOwner || !userData?.role; // O dono do escritório também administra os cadastros.
   const [gerandoPadrao, setGerandoPadrao] = useState(false);
   const canEditModelos = userData?.role !== 'viewer';
 
@@ -2495,9 +2534,18 @@ function ModelosTab({ modelos, clientes, funcionarios, vinculos, onUsar, onVincu
   const handleDelete = async () => {
     if (!confirmDelMod) return;
     try {
-      await deleteDoc(doc(db, 'modelos_obrigacoes', confirmDelMod.id));
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'modelos_obrigacoes', confirmDelMod.id));
+      vinculos
+        .filter(vinculo => vinculo.modeloId === confirmDelMod.id)
+        .forEach(vinculo => batch.delete(doc(db, 'vinculos_obrigacoes', vinculo.id)));
+      await batch.commit();
+      toast.success('Cadastro da obrigação e seus vínculos foram excluídos.');
       setConfirmDelMod(null);
-    } catch { /* ... */ }
+    } catch (error) {
+      console.error('Erro ao excluir cadastro da obrigação:', error);
+      toast.error('Não foi possível excluir o cadastro da obrigação.');
+    }
   };
 
   const modelosFiltrados = modelos.filter(m => {
@@ -2859,7 +2907,10 @@ function ModelosTab({ modelos, clientes, funcionarios, vinculos, onUsar, onVincu
             <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }}
               className="bg-white rounded-lg shadow-2xl w-full max-w-sm p-6 text-center space-y-4">
               <div className="w-12 h-12 bg-rose-100 rounded-full flex items-center justify-center mx-auto text-rose-600"><AlertTriangle size={24} /></div>
-              <div><p className="font-bold text-slate-900 text-lg">Excluir modelo?</p><p className="text-sm text-slate-500 mt-1 italic">"{confirmDelMod.titulo}"</p></div>
+              <div>
+                <p className="font-bold text-slate-900 text-lg">Excluir cadastro da obrigação?</p>
+                <p className="text-sm text-slate-500 mt-1 italic">“{confirmDelMod.titulo}” e todos os seus vínculos serão removidos. As obrigações já geradas serão preservadas no histórico.</p>
+              </div>
               <div className="flex gap-3 mt-2">
                 <button onClick={() => setConfirmDelMod(null)} className="flex-1 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancelar</button>
                 <button onClick={handleDelete} className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold">Confirmar Exclusão</button>

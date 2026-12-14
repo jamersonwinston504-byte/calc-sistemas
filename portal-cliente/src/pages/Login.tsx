@@ -10,7 +10,7 @@ import {
     Eye, EyeOff, ShieldCheck, Download, Clock,
     Lock, Smartphone, FileCheck, CheckCircle2, Building2
 } from 'lucide-react';
-import { auth, db } from '../services/firebase';
+import { auth, db, isFirebaseEmulatorMode } from '../services/firebase';
 import { useAuth } from '../contexts/AuthContext';
 
 type Tela = 'login' | 'primeiro-acesso' | 'esqueci-senha';
@@ -25,8 +25,8 @@ const Login: React.FC = () => {
     const { clienteData, currentUser } = useAuth();
     const [tela, setTela] = useState<Tela>('login');
 
-    const [email, setEmail] = useState('');
-    const [senha, setSenha] = useState('');
+    const [email, setEmail] = useState(isFirebaseEmulatorMode ? 'cliente@demo.calc' : '');
+    const [senha, setSenha] = useState(isFirebaseEmulatorMode ? 'PortalDemo123!' : '');
     const [novaSenha, setNovaSenha] = useState('');
     const [confirmaSenha, setConfirmaSenha] = useState('');
     const [mostrarSenha, setMostrarSenha] = useState(false);
@@ -198,6 +198,12 @@ const Login: React.FC = () => {
                                 ? 'Enviaremos um link de recuperação para seu e-mail.'
                                 : 'Gerencie os impostos e documentos da sua empresa.'}
                         </p>
+                        {isFirebaseEmulatorMode && (
+                            <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                                <p className="font-bold">Ambiente local de demonstração</p>
+                                <p className="mt-1 text-xs leading-relaxed">Os dados desta tela são fictícios e ficam somente nos emuladores deste computador.</p>
+                            </div>
+                        )}
                     </div>
 
                     {/* Feedbacks */}

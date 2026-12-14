@@ -1,10 +1,20 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useAuth } from './contexts/AuthContext';
-import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
-import Historico from './pages/Historico';
-import MeuContador from './pages/MeuContador';
+import { auth } from './services/firebase';
 import type { PageName } from './types';
+
+const Login = lazy(() => import('./pages/Login'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Historico = lazy(() => import('./pages/Historico'));
+const MeuContador = lazy(() => import('./pages/MeuContador'));
+
+function PageLoading() {
+  return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+      <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+    </div>
+  );
+}
 
 function getPageFromPath(): PageName {
   const p = window.location.pathname;
@@ -22,16 +32,10 @@ export default function App() {
     window.history.replaceState({}, '', p === 'dashboard' ? '/' : `/${p}`);
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
+  if (loading) return <PageLoading />;
 
   // Não autenticado → login
-  if (!currentUser) return <Login />;
+  if (!currentUser) return <Suspense fallback={<PageLoading />}><Login /></Suspense>;
 
   // Auth OK mas sem mapeamento portal → acesso inválido
   if (!clienteData) {
@@ -43,7 +47,7 @@ export default function App() {
             Este e-mail não tem acesso a nenhum portal. Contate seu contador.
           </p>
           <button
-            onClick={() => { import('./services/firebase').then(m => m.auth.signOut()); }}
+            onClick={() => auth.signOut()}
             className="text-xs text-blue-600 hover:underline font-semibold"
           >
             Sair
@@ -54,10 +58,14 @@ export default function App() {
   }
 
   // Primeiro acesso → Login.tsx cuida disso automaticamente via useAuth()
-  if (clienteData.primeiroAcesso) return <Login />;
+  if (clienteData.primeiroAcesso) return <Suspense fallback={<PageLoading />}><Login /></Suspense>;
 
   // Roteamento principal
-  if (page === 'historico') return <Historico onNavigate={navigate} />;
-  if (page === 'meu-contador') return <MeuContador onNavigate={navigate} />;
-  return <Dashboard onNavigate={navigate} />;
+  return (
+    <Suspense fallback={<PageLoading />}>
+      {page === 'historico' && <Historico onNavigate={navigate} />}
+      {page === 'meu-contador' && <MeuContador onNavigate={navigate} />}
+      {page === 'dashboard' && <Dashboard onNavigate={navigate} />}
+    </Suspense>
+  );
 }

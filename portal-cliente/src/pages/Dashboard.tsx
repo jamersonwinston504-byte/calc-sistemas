@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { lazy, Suspense, useState, useEffect, useMemo } from 'react';
 import {
   collection, query, where, orderBy, onSnapshot
 } from 'firebase/firestore';
@@ -6,21 +6,36 @@ import {
   CalendarDays, List, LogOut, History, ChevronLeft, ChevronRight, X,
   MessageCircle, ExternalLink, Building2, PlayCircle, Briefcase,
   Bell, Search, User, AlertCircle, Clock, CheckCircle2, Play,
-  FileText, Download, Users
+  FileText, Download, Users, LayoutDashboard, FileUp
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { signOut } from 'firebase/auth';
 import { auth, db } from '../services/firebase';
 import { useAuth } from '../contexts/AuthContext';
-import type { TributoCalendario, PageName, Processo, MemoriaCalculoPortal } from '../types';
+import type { TributoCalendario, PageName, Processo, MemoriaCalculoPortal, SolicitacaoDocumento } from '../types';
 import TributoCard from '../components/TributoCard';
 import CalendarioMes from '../components/CalendarioMes';
-import CalculadorasPortal from '../components/CalculadorasPortal';
+import PortalOverview from '../components/PortalOverview';
+import PortalNotificationCenter from '../components/PortalNotificationCenter';
+import { formatCompetenciaBR, formatDataBR, formatTituloObrigacao } from '../utils/portalFormatters';
+
+const CalculadorasPortal = lazy(() => import('../components/CalculadorasPortal'));
+const SolicitacoesDocumentosPortal = lazy(() => import('../components/SolicitacoesDocumentosPortal'));
+const PortalProcessos = lazy(() => import('../components/PortalProcessos'));
+const PortalDocumentos = lazy(() => import('../components/PortalDocumentos'));
 
 const MESES = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
 ];
+
+function TabLoading() {
+  return (
+    <div className="min-h-64 flex items-center justify-center" role="status" aria-label="Carregando conteúdo">
+      <div className="w-7 h-7 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+    </div>
+  );
+}
 
 function resolverStatusPortal(t: any): 'disponivel' | 'processamento' | 'aguardando' {
   if (t.status === 'concluido') return 'disponivel';
@@ -46,12 +61,8 @@ function formatMoeda(v?: number): string {
   return v != null ? v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '-';
 }
 
-function formatDataBR(s?: string): string {
-  return s ? new Date(s + 'T00:00:00').toLocaleDateString('pt-BR') : '-';
-}
-
 function formatCompetencia(t: any): string {
-  return t.competencia || t.mesCompetencia || (t.dataVencimento ? t.dataVencimento.slice(0, 7) : '-');
+  return formatCompetenciaBR(t.competencia || t.mesCompetencia || (t.dataVencimento ? t.dataVencimento.slice(0, 7) : undefined));
 }
 
 interface DashboardProps {
@@ -63,31 +74,18 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
   const [obrigacoes, setObrigacoes] = useState<any[]>([]);
   const [taxes, setTaxes] = useState<any[]>([]);
   const [processos, setProcessos] = useState<Processo[]>([]);
-  const [activeTab, setActiveTab] = useState<'obrigacoes' | 'processos' | 'documentos' | 'calculadoras'>('obrigacoes');
+  const [activeTab, setActiveTab] = useState<'inicio' | 'obrigacoes' | 'processos' | 'solicitacoes' | 'documentos' | 'calculadoras'>('inicio');
   const [abaObrigacoes, setAbaObrigacoes] = useState<'agenda' | 'historico'>('agenda');
-  const [abaProcessos, setAbaProcessos] = useState<'ativos' | 'concluidos'>('ativos');
   const [filtroStatus, setFiltroStatus] = useState<'todos' | 'disponivel' | 'processamento' | 'aguardando'>('todos');
   const [documentos, setDocumentos] = useState<any[]>([]);
   const [memoriasCalculo, setMemoriasCalculo] = useState<MemoriaCalculoPortal[]>([]);
+  const [solicitacoesDocumentos, setSolicitacoesDocumentos] = useState<SolicitacaoDocumento[]>([]);
   const [loadingDocs, setLoadingDocs] = useState(false);
   // Histórico filters
   const [buscaH, setBuscaH] = useState('');
   const [filtroAnoH, setFiltroAnoH] = useState('');
   const [filtroMesH, setFiltroMesH] = useState('');
   const [filtroStatusH, setFiltroStatusH] = useState<'todos' | 'pago' | 'vencido' | 'em_aberto'>('todos');
-
-  // Helper para dias para vencer
-  const getVencimentoInfo = (dateStr?: string) => {
-    if (!dateStr) return null;
-    const hoje = new Date();
-    hoje.setHours(0, 0, 0, 0);
-    const venc = new Date(dateStr + 'T00:00:00');
-    const dias = Math.round((venc.getTime() - hoje.getTime()) / (1000 * 60 * 60 * 24));
-
-    if (dias < 0) return { label: 'Vencido', color: 'text-rose-600 bg-rose-50 border-rose-100' };
-    if (dias === 0) return { label: 'Vence Hoje', color: 'text-amber-600 bg-amber-50 border-amber-100' };
-    return { label: `${dias} dias`, color: 'text-blue-600 bg-blue-50 border-blue-100' };
-  };
 
   const [selectedTributo, setSelectedTributo] = useState<TributoCalendario | null>(null);
 
@@ -139,18 +137,17 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
       setDocumentos(docsList);
     });
 
-    const qMemorias = query(
-      collection(db, 'memorias_calculo_portal'),
-      where('clienteId', '==', activeClienteData.clienteId),
-      where('contadorUserId', '==', activeClienteData.contadorUserId)
+    const qSolicitacoes = query(
+      collection(db, 'solicitacoes_documentos'),
+      where('clienteId', '==', activeClienteData.clienteId)
     );
-    const unsubMemorias = onSnapshot(qMemorias, snap => {
-      const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as MemoriaCalculoPortal));
-      list.sort((a, b) => (b.updatedAt?.seconds || b.createdAt?.seconds || 0) - (a.updatedAt?.seconds || a.createdAt?.seconds || 0));
-      setMemoriasCalculo(list);
+    const unsubSolicitacoes = onSnapshot(qSolicitacoes, snap => {
+      const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as SolicitacaoDocumento));
+      list.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      setSolicitacoesDocumentos(list);
     }, err => {
-      console.error('Erro ao carregar memórias de cálculo:', err);
-      setMemoriasCalculo([]);
+      console.error('Erro ao carregar solicitações de documentos:', err);
+      setSolicitacoesDocumentos([]);
     });
 
     return () => {
@@ -158,9 +155,28 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
       unsubTrib();
       unsubProc();
       unsubDocs();
-      unsubMemorias();
+      unsubSolicitacoes();
     };
   }, [currentUser, activeClienteData]);
+
+  useEffect(() => {
+    if (!currentUser || !activeClienteData || activeTab !== 'calculadoras') return;
+
+    const qMemorias = query(
+      collection(db, 'memorias_calculo_portal'),
+      where('clienteId', '==', activeClienteData.clienteId),
+      where('contadorUserId', '==', activeClienteData.contadorUserId)
+    );
+
+    return onSnapshot(qMemorias, snap => {
+      const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as MemoriaCalculoPortal));
+      list.sort((a, b) => (b.updatedAt?.seconds || b.createdAt?.seconds || 0) - (a.updatedAt?.seconds || a.createdAt?.seconds || 0));
+      setMemoriasCalculo(list);
+    }, err => {
+      console.error('Erro ao carregar memórias de cálculo:', err);
+      setMemoriasCalculo([]);
+    });
+  }, [currentUser, activeClienteData, activeTab]);
 
   const tributos = [...obrigacoes, ...taxes];
 
@@ -217,13 +233,6 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
     }).sort((a, b) => (b.dataVencimento || '').localeCompare(a.dataVencimento || ''));
   }, [tributos, filtroStatusH, filtroAnoH, filtroMesH, buscaH]);
 
-  const calcularProgresso = (p: Processo) => {
-    const total = p.etapas?.length || 0;
-    if (total === 0) return 0;
-    const concluidas = p.etapas?.filter(e => e.concluido).length || 0;
-    return Math.round((concluidas / total) * 100);
-  };
-
   const navegarMes = (delta: number) => {
     let m = mesSelecionado + delta;
     let a = anoSelecionado;
@@ -276,12 +285,21 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
 
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-2">
+              <PortalNotificationCenter
+                clienteId={activeClienteData?.clienteId}
+                tributos={tributos}
+                documentos={documentos}
+                processos={processos}
+                solicitacoes={solicitacoesDocumentos}
+                onOpenTributo={tributo => setSelectedTributo(tributo)}
+                onOpenTab={tab => setActiveTab(tab)}
+              />
               <button
                 onClick={() => onNavigate('historico')}
                 className="w-10 h-10 flex items-center justify-center bg-slate-50 border border-slate-200 text-slate-400 rounded-lg hover:bg-slate-100 hover:text-blue-600 transition-all"
-                title="Notificações"
+                title="Histórico de pagamentos"
               >
-                <Bell size={18} />
+                <History size={18} />
               </button>
               <div className="h-8 w-[1px] bg-slate-200 mx-2" />
               <div className="flex items-center gap-4">
@@ -314,21 +332,23 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-6 pt-12 pb-32">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10 pb-32">
         <div className="grid grid-cols-1 gap-10">
 
           <div className="space-y-8">
-            <div className="flex bg-white/60 backdrop-blur-md p-1.5 rounded-lg border border-slate-200 w-fit gap-1 overflow-x-auto scrollbar-none">
+            <div className="flex max-w-full bg-white/80 backdrop-blur-md p-1.5 rounded-xl border border-slate-200 w-fit gap-1 overflow-x-auto scrollbar-none shadow-sm">
               {[
+                { id: 'inicio', label: 'Início', icon: LayoutDashboard },
                 { id: 'obrigacoes', label: 'Obrigações', icon: CalendarDays },
                 { id: 'processos', label: 'Processos', icon: Briefcase },
+                { id: 'solicitacoes', label: 'Solicitações', icon: FileUp },
                 { id: 'documentos', label: 'Documentos PDF', icon: FileText },
                 { id: 'calculadoras', label: 'Cálculos', icon: FileText },
               ].map(tab => (
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`flex items-center gap-2 px-6 py-2.5 rounded-lg font-semibold text-xs transition-all whitespace-nowrap ${activeTab === tab.id
+                  className={`flex items-center gap-2 px-4 sm:px-6 py-2.5 rounded-lg font-semibold text-sm transition-all whitespace-nowrap ${activeTab === tab.id
                     ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20'
                     : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50'
                     }`}
@@ -339,7 +359,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
               ))}
               <button
                 onClick={() => onNavigate('meu-contador')}
-                className="flex items-center gap-2 px-6 py-2.5 rounded-lg font-semibold text-xs transition-all whitespace-nowrap text-slate-400 hover:text-slate-600 hover:bg-slate-50"
+                className="flex items-center gap-2 px-4 sm:px-6 py-2.5 rounded-lg font-semibold text-sm transition-all whitespace-nowrap text-slate-500 hover:text-slate-700 hover:bg-slate-50"
               >
                 <Users size={16} /> Meu Contador
               </button>
@@ -353,6 +373,19 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.2 }}
               >
+                {activeTab === 'inicio' && (
+                  <PortalOverview
+                    tributos={tributos}
+                    documentos={documentos}
+                    processos={processos}
+                    nomeEmpresa={activeClienteData?.nomeEmpresa}
+                    nomeEscritorio={officeData?.companyName}
+                    onOpenTributo={tributo => setSelectedTributo(tributo)}
+                    onOpenTab={tab => setActiveTab(tab)}
+                    onOpenContador={() => onNavigate('meu-contador')}
+                  />
+                )}
+
                 {activeTab === 'obrigacoes' && (
                   <div className="space-y-6">
                     {/* Sub-tabs: Agenda / Histórico */}
@@ -560,7 +593,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                                     return (
                                       <tr key={t.id} className="hover:bg-slate-50/60 transition-colors group">
                                         <td className="px-6 py-4">
-                                          <p className="text-xs font-bold text-slate-800 group-hover:text-blue-600 transition-colors">{t.titulo || '-'}</p>
+                                          <p className="text-xs font-bold text-slate-800 group-hover:text-blue-600 transition-colors">{formatTituloObrigacao(t.titulo)}</p>
                                         </td>
                                         <td className="px-4 py-4 text-xs font-medium text-slate-500">{formatCompetencia(t)}</td>
                                         <td className="px-4 py-4 text-xs font-medium text-slate-500">{formatDataBR(t.dataVencimento)}</td>
@@ -617,7 +650,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                                 return (
                                   <div key={t.id} className="bg-white border border-slate-200 rounded-lg p-5 shadow-sm space-y-3">
                                     <div className="flex items-start justify-between gap-3">
-                                      <p className="text-xs font-bold text-slate-800 flex-1">{t.titulo || '-'}</p>
+                                      <p className="text-xs font-bold text-slate-800 flex-1">{formatTituloObrigacao(t.titulo)}</p>
                                       <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-semibold shrink-0 ${stH === 'pago'
                                         ? 'bg-emerald-50 text-emerald-700'
                                         : stH === 'vencido'
@@ -665,169 +698,57 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                   </div>
                 )}
 
-                {activeTab === 'processos' && (
-                  <div className="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
-                    <div className="px-8 py-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                      <div>
-                        <h3 className="text-sm font-bold text-slate-900">Acompanhamento de processos</h3>
-                        <p className="text-[10px] text-slate-400 font-semibold mt-1">Evolução detalhada dos serviços contratados</p>
-                      </div>
+                <Suspense fallback={<TabLoading />}>
+                  {activeTab === 'processos' && (
+                    <PortalProcessos
+                      processos={processos}
+                      onContact={() => onNavigate('meu-contador')}
+                    />
+                  )}
 
-                      <div className="flex bg-slate-100 p-1 rounded-lg gap-1">
-                        <button
-                          onClick={() => setAbaProcessos('ativos')}
-                          className={`px-4 py-1.5 rounded-md text-[10px] font-semibold transition-all ${abaProcessos === 'ativos' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                        >
-                          Em Andamento
-                        </button>
-                        <button
-                          onClick={() => setAbaProcessos('concluidos')}
-                          className={`px-4 py-1.5 rounded-md text-[10px] font-semibold transition-all ${abaProcessos === 'concluidos' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                        >
-                          Concluídos
-                        </button>
-                      </div>
-                    </div>
-                    <div className="p-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-                      {processos.filter(p => {
-                        const prog = calcularProgresso(p);
-                        return abaProcessos === 'ativos' ? prog < 100 : prog === 100;
-                      }).length === 0 ? (
-                        <div className="col-span-full py-20 text-center">
-                          <p className="text-slate-400 text-sm font-medium italic">Nenhum processo {abaProcessos === 'ativos' ? 'em andamento' : 'concluído'} no momento.</p>
-                        </div>
-                      ) : (
-                        processos.filter(p => {
-                          const prog = calcularProgresso(p);
-                          return abaProcessos === 'ativos' ? prog < 100 : prog === 100;
-                        }).map(p => {
-                          const progresso = calcularProgresso(p);
-                          return (
-                            <div key={p.id} className="p-6 border border-slate-100 rounded-lg hover:border-blue-200 transition-all bg-slate-50/20 group">
-                              <div className="flex items-center justify-between mb-4">
-                                <h4 className="font-bold text-slate-800 group-hover:text-blue-600 transition-colors">{p.titulo}</h4>
-                                <span className={`text-xs font-bold ${progresso === 100 ? 'text-emerald-500' : 'text-blue-600'}`}>{progresso}%</span>
-                              </div>
-                              <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden mb-5">
-                                <motion.div
-                                  initial={{ width: 0 }}
-                                  animate={{ width: `${progresso}%` }}
-                                  className={`h-full ${progresso === 100 ? 'bg-emerald-500' : 'bg-blue-600'}`}
-                                />
-                              </div>
-                              <div className="space-y-3">
-                                {p.etapas?.map((e, idx) => (
-                                  <div key={idx} className="flex items-center gap-3">
-                                    <div className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${e.concluido ? 'bg-emerald-500 text-white shadow-sm' : 'bg-slate-100 text-slate-300'}`}>
-                                      {e.concluido ? <CheckCircle2 size={10} /> : <div className="w-1.5 h-1.5 bg-current rounded-full" />}
-                                    </div>
-                                    <span className={`text-[10px] font-semibold ${e.concluido ? 'text-slate-600' : 'text-slate-400'}`}>{e.titulo}</span>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
-                  </div>
-                )}
+                  {activeTab === 'documentos' && (
+                    <PortalDocumentos
+                      documentos={documentos}
+                      solicitacoes={solicitacoesDocumentos}
+                    />
+                  )}
 
-                {activeTab === 'documentos' && (
-                  <div className="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
-                    <div className="px-8 py-6 border-b border-slate-100 bg-white">
-                      <h3 className="font-bold text-slate-900 text-sm">Pasta digital (GED)</h3>
-                      <p className="text-[10px] text-slate-400 font-semibold mt-1">Documentos permanentes e arquivos compartilhados</p>
-                    </div>
-                    <div className="p-8">
-                      {documentos.length === 0 ? (
-                        <div className="text-center py-20">
-                          <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-200">
-                            <FileText size={32} />
-                          </div>
-                          <p className="text-slate-500 font-medium italic">Nenhum documento centralizado ainda.</p>
-                        </div>
-                      ) : (
-                        <div className="space-y-8">
-                          {Array.from(new Set(documentos.map(d => d.category || d.categoria || 'Outros'))).map(cat => (
-                            <div key={cat} className="space-y-3">
-                              <div className="flex items-center gap-3 px-1">
-                                <div className="h-[1px] flex-1 bg-slate-100" />
-                                <h4 className="text-[10px] font-semibold text-slate-400 whitespace-nowrap">{cat}</h4>
-                                <div className="h-[1px] flex-1 bg-slate-100" />
-                              </div>
+                  {activeTab === 'solicitacoes' && currentUser && (
+                    <SolicitacoesDocumentosPortal
+                      solicitacoes={solicitacoesDocumentos}
+                      clienteAuthUid={currentUser.uid}
+                    />
+                  )}
 
-                              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                {documentos.filter(d => (d.category || d.categoria || 'Outros') === cat).map((doc: any) => {
-                                  const vencInfo = getVencimentoInfo(doc.dataVencimento);
-                                  return (
-                                    <div key={doc.id} className="group flex items-center justify-between p-4 bg-white border border-slate-200 rounded-lg hover:border-blue-300 transition-all">
-                                      <div className="flex items-center gap-4 min-w-0">
-                                        <div className="w-10 h-10 bg-slate-50 rounded-lg flex items-center justify-center text-slate-400 group-hover:text-blue-600 transition-colors shrink-0">
-                                          <FileText size={20} />
-                                        </div>
-                                        <div className="min-w-0">
-                                          <div className="flex items-center gap-2 mb-0.5">
-                                            {vencInfo && (
-                                              <span className={`px-1.5 py-0.5 rounded text-[8px] font-bold border ${vencInfo.color}`}>
-                                                {vencInfo.label}
-                                              </span>
-                                            )}
-                                          </div>
-                                          <p className="text-xs font-bold text-slate-800 truncate group-hover:text-blue-600 transition-colors">{doc.nome}</p>
-                                          <p className="text-[9px] text-slate-400 font-semibold">
-                                            {doc.dataVencimento ? `Vence em: ${new Date(doc.dataVencimento + 'T00:00:00').toLocaleDateString('pt-BR')}` : 'Uso Permanente'}
-                                          </p>
-                                        </div>
-                                      </div>
-                                      <a
-                                        href={doc.url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="p-2 text-slate-400 hover:text-blue-600 transition-all"
-                                      >
-                                        <Download size={18} />
-                                      </a>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                  {activeTab === 'calculadoras' && (
+                    <div className="space-y-8">
+                      <CalculadorasPortal memorias={memoriasCalculo} />
                     </div>
-                  </div>
-                )}
-
-                {activeTab === 'calculadoras' && (
-                  <div className="space-y-8">
-                    <CalculadorasPortal memorias={memoriasCalculo} />
-                  </div>
-                )}
+                  )}
+                </Suspense>
               </motion.div>
             </AnimatePresence>
           </div>
         </div>
 
         {/* Suporte WhatsApp Minimalista */}
-        <div className="fixed bottom-0 left-0 right-0 z-50 p-6 pointer-events-none">
+        {linkWhats && <div className="fixed bottom-0 left-0 right-0 z-50 p-3 sm:p-6 pointer-events-none">
           <div className="max-w-7xl mx-auto flex justify-center sm:justify-end pointer-events-auto">
             <motion.div
               initial={{ y: 100, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              className="bg-white/90 border border-slate-200 rounded-xl shadow-2xl p-2 flex items-center backdrop-blur-md"
+                className="bg-white/90 border border-slate-200 rounded-xl shadow-2xl p-1.5 sm:p-2 flex items-center backdrop-blur-md"
             >
               <button
                 onClick={handleAbrirSuporte}
-                className="flex items-center gap-2 bg-[#25D366] hover:bg-[#20bd5a] text-white px-6 py-3 rounded-lg font-bold text-xs transition-all shadow-xl shadow-green-500/20 active:scale-95 group"
+                className="flex items-center gap-2 bg-[#25D366] hover:bg-[#20bd5a] text-white px-4 sm:px-6 py-3 rounded-lg font-bold text-sm transition-all shadow-xl shadow-green-500/20 active:scale-95 group"
               >
                 <MessageCircle size={18} className="fill-white/10 group-hover:scale-110 transition-transform" />
                 <span>WhatsApp</span>
               </button>
             </motion.div>
           </div>
-        </div>
+        </div>}
       </main>
 
       <footer className="pb-32 text-center">
@@ -881,16 +802,6 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
         )}
       </AnimatePresence>
 
-      {/* WhatsApp Fixed Mobile */}
-      <a
-        href={linkWhats}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="fixed bottom-8 right-8 w-16 h-16 bg-blue-600 text-white rounded-xl shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all z-40 lg:hidden shadow-blue-500/40"
-      >
-        <MessageCircle size={28} />
-        <div className="absolute top-0 right-0 w-5 h-5 bg-emerald-500 rounded-full border-4 border-white shadow-sm" />
-      </a>
     </div>
   );
 }

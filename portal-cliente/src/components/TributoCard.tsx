@@ -8,6 +8,7 @@ import {
 import { db } from '../services/firebase';
 import type { TributoCalendario } from '../types';
 import UploadComprovante from './UploadComprovante';
+import { formatCompetenciaBR, formatDataBR, formatTituloObrigacao } from '../utils/portalFormatters';
 
 interface TributoCardProps {
   tributo: TributoCalendario;
@@ -15,6 +16,16 @@ interface TributoCardProps {
 }
 
 function resolverStatusVisual(t: any) {
+  if (t.pagoPeloCliente || t.status === 'pago') {
+    return {
+      label: 'Pagamento informado',
+      color: 'text-emerald-700',
+      bg: 'bg-emerald-50',
+      border: 'border-emerald-100',
+      icon: ShieldCheck,
+    };
+  }
+
   if (t.status === 'concluido') {
     return {
       label: 'Disponível',
@@ -44,12 +55,6 @@ function resolverStatusVisual(t: any) {
   };
 }
 
-function formatarData(iso: string): string {
-  if (!iso) return '-';
-  const [y, m, d] = iso.split('-');
-  return `${d}/${m}/${y}`;
-}
-
 function isDocumentoSemValorGuia(t: TributoCalendario): boolean {
   const tipoDocumento = (t.tipoDocumento || '').toLowerCase();
   const tipoObrigacao = (t.tipoObrigacao || '').toLowerCase();
@@ -67,15 +72,18 @@ function isDocumentoSemValorGuia(t: TributoCalendario): boolean {
 
 export default function TributoCard({ tributo, compact = false }: TributoCardProps) {
   const visual = resolverStatusVisual(tributo);
-  const isConcluido = tributo.status === 'concluido';
-  const isPago = tributo.pagoPeloCliente;
+  const isConcluido = tributo.status === 'concluido' || tributo.status === 'pago';
+  const isPago = Boolean(tributo.pagoPeloCliente || tributo.status === 'pago');
   const semValorGuia = isDocumentoSemValorGuia(tributo);
   
   const [marcando, setMarcando] = useState(false);
   const [pagoAgora, setPagoAgora] = useState(false);
+  const [confirmandoPagamento, setConfirmandoPagamento] = useState(false);
+  const [erroPagamento, setErroPagamento] = useState('');
 
   const handleMarcarPago = async () => {
     setMarcando(true);
+    setErroPagamento('');
     try {
       const agora = new Date().toLocaleString('pt-BR');
       await updateDoc(doc(db, 'obrigacoes', tributo.id), {
@@ -89,9 +97,10 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
         })
       });
       setPagoAgora(true);
+      setConfirmandoPagamento(false);
       setTimeout(() => setPagoAgora(false), 2000);
-    } catch (e) {
-      console.error(e);
+    } catch {
+      setErroPagamento('Não foi possível registrar o pagamento. Tente novamente.');
     } finally {
       setMarcando(false);
     }
@@ -120,18 +129,18 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
                   {visual.label}
                </span>
                <span className="text-[10px] font-semibold text-slate-400">
-                 Ref: {tributo.competencia || tributo.mesCompetencia || '-'}
+                 {formatCompetenciaBR(tributo.competencia || tributo.mesCompetencia)}
                </span>
             </div>
             <h3 className="font-bold text-slate-900 text-sm leading-tight">
-              {tributo.titulo}
+              {formatTituloObrigacao(tributo.titulo)}
             </h3>
           </div>
           
           <div className="text-right shrink-0">
             <p className="text-[9px] font-semibold text-slate-400 leading-none mb-1.5">Vencimento</p>
             <p className={`text-sm font-bold ${tributo.status !== 'concluido' ? 'text-rose-600' : 'text-slate-900'}`}>
-              {formatarData(tributo.dataVencimento)}
+              {formatDataBR(tributo.dataVencimento)}
             </p>
           </div>
         </div>
@@ -175,7 +184,7 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
             {tributo.guiasComplementares.map((guia, index) => (
               <div key={`${guia.url}-${index}`} className="flex items-center justify-between bg-blue-50/70 rounded-lg px-4 py-3 border border-blue-100">
                 <div className="flex flex-col">
-                  <span className="text-[10px] font-bold text-blue-700">Complementar {guia.vencimento ? `- venc. ${formatarData(guia.vencimento)}` : ''}</span>
+                  <span className="text-[10px] font-bold text-blue-700">Complementar {guia.vencimento ? `- venc. ${formatDataBR(guia.vencimento)}` : ''}</span>
                   <span className="text-[9px] text-blue-600/70 font-semibold">
                     {guia.valor ? guia.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 'Valor não informado'}
                   </span>
@@ -209,22 +218,50 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
 
         {!semValorGuia && (isConcluido || tributo.valorApurado > 0) && (
           <div className="flex flex-col gap-3 pt-1">
-            {!isPago ? (
+            {!isPago && !pagoAgora ? (
+              confirmandoPagamento ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                  <div className="flex items-start gap-3">
+                    <AlertCircle size={18} className="mt-0.5 shrink-0 text-amber-700" />
+                    <div>
+                      <p className="text-sm font-bold text-amber-900">Confirmar pagamento?</p>
+                      <p className="mt-1 text-xs leading-relaxed text-amber-800">Confirme somente depois que o pagamento tiver sido realizado. Em seguida, você poderá anexar o comprovante.</p>
+                    </div>
+                  </div>
+                  <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <button
+                      onClick={() => setConfirmandoPagamento(false)}
+                      disabled={marcando}
+                      className="rounded-lg px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-white disabled:opacity-60"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      onClick={handleMarcarPago}
+                      disabled={marcando}
+                      className="flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+                    >
+                      {marcando ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <Check size={15} />}
+                      Sim, o pagamento foi realizado
+                    </button>
+                  </div>
+                </div>
+              ) : (
               <button
-                onClick={handleMarcarPago}
-                disabled={marcando}
+                onClick={() => setConfirmandoPagamento(true)}
                 className="w-full flex items-center justify-center gap-2 bg-white border-2 border-emerald-600 text-emerald-600 hover:bg-emerald-50 px-4 py-3 rounded-lg text-xs font-bold transition-all active:scale-95"
               >
-                {marcando ? <div className="w-4 h-4 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" /> : <Check size={16} />}
-                Marcar como pago
+                <Check size={16} />
+                Informar pagamento
               </button>
+              )
             ) : (
-              <div className="flex items-center justify-between bg-emerald-50 border border-emerald-100 rounded-lg px-4 py-3">
-                <div className="flex items-center gap-3 text-emerald-700">
+              <div className="flex flex-col gap-4 bg-emerald-50 border border-emerald-100 rounded-lg px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3 text-emerald-700 min-w-0">
                   <ShieldCheck size={18} />
                   <div>
-                     <span className="text-[10px] font-bold block">Pagamento confirmado</span>
-                     <p className="text-[9px] text-emerald-600/70 font-medium">Comprovante anexado</p>
+                     <span className="text-sm font-bold block">Pagamento informado</span>
+                     <p className="text-xs text-emerald-700/75 font-medium">{tributo.comprovanteUrl ? 'Comprovante registrado.' : 'Anexe o comprovante para completar o registro.'}</p>
                   </div>
                 </div>
                 <UploadComprovante 
@@ -232,6 +269,9 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
                   comprovanteUrl={tributo.comprovanteUrl} 
                 />
               </div>
+            )}
+            {erroPagamento && (
+              <p className="rounded-lg border border-rose-100 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700" role="alert">{erroPagamento}</p>
             )}
           </div>
         )}

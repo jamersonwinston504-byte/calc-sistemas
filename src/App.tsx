@@ -36,6 +36,7 @@ import CentralAjuda from './pages/CentralAjuda';
 import BaseJuridica from './pages/BaseJuridica';
 import GuiasManuais from './pages/GuiasManuais';
 import MonitorFiscal from './pages/MonitorFiscal';
+import SolicitacoesDocumentos from './pages/SolicitacoesDocumentos';
 
 // Components
 import { Sidebar } from './components/Sidebar';
@@ -57,6 +58,7 @@ const PAGE_TITLES: Record<string, string> = {
   financeiro: 'Movimentação financeira',
   obrigacoes: 'Cronograma de obrigações',
   processos: 'Gestão de processos',
+  'solicitacoes-documentos': 'Solicitações de documentos',
   clientes: 'Base de clientes',
   equipe: 'Gestão de time',
   reports: 'Controle de relatórios',
@@ -203,6 +205,7 @@ export default function App() {
     { page: 'monitor-fiscal' as Page, title: 'Monitor Fiscal', keywords: 'fiscal pendencias certidoes regularidade clientes cnpj' },
     { page: 'obrigacoes' as Page, title: 'ObrigaÃ§Ãµes', keywords: 'matriz agenda prazos vencimentos tarefas modelos vinculos' },
     { page: 'processos' as Page, title: 'Processos', keywords: 'legalizacao abertura alteracao acompanhamento etapas' },
+    { page: 'solicitacoes-documentos' as Page, title: 'Solicitações de Documentos', keywords: 'cliente portal solicitar receber arquivo documento upload pendente' },
     { page: 'clientes' as Page, title: 'Clientes', keywords: 'crm empresas carteira cadastro contatos documentos' },
     { page: 'financeiro' as Page, title: 'Financeiro', keywords: 'caixa dre receitas despesas cobrancas' },
     { page: 'ferramentas-pdf' as Page, title: 'Utilitários de Escritório', keywords: 'pdf xml nfe csv excel cpf cnpj validador juntar dividir converter compactar' },
@@ -422,6 +425,9 @@ export default function App() {
 
       case 'processos':
         return <Processos onNavigate={handleNavigate} initialAction={(reportData as any)?.action} />;
+
+      case 'solicitacoes-documentos':
+        return <SolicitacoesDocumentos onNavigate={handleNavigate} />;
 
       case 'clientes':
         return <ClientesPage onNavigate={handleNavigate} />;

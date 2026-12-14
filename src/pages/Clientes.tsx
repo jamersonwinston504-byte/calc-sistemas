@@ -19,7 +19,13 @@ import { db, auth, functions } from '../services/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { Cliente, Page } from '../types';
 import GedDocumentos from '../components/GedDocumentos';
-import { maskCNPJ, maskPhone } from '../calculadoras/utils';
+import SolicitacoesDocumentosEscritorio from '../components/SolicitacoesDocumentosEscritorio';
+import {
+  isValidDocumentoFiscal,
+  maskCNPJ,
+  maskCPF,
+  maskPhone,
+} from '../calculadoras/utils';
 import {
   getClientePortalByClienteId,
   listenTributosByCliente,
@@ -67,7 +73,9 @@ const REGIME_COLORS: Record<string, string> = {
 
 const clienteVazio = (): Omit<Cliente, 'id' | 'userId' | 'createdAt' | 'updatedAt'> => ({
   nome_empresa: '',
+  tipoPessoa: 'juridica',
   cnpj: '',
+  cpf: '',
   inscricao_estadual: '',
   inscricao_municipal: '',
   regime_tributario: 'Simples Nacional',
@@ -147,6 +155,7 @@ export default function ClientesPage({ onNavigate }: ClientesPageProps) {
     const matchBusca =
       (c.nome_empresa || '').toLowerCase().includes(busca.toLowerCase()) ||
       (c.cnpj && c.cnpj.includes(busca)) ||
+      (c.cpf && c.cpf.includes(busca)) ||
       (c.email && (c.email || '').toLowerCase().includes(busca.toLowerCase()));
     const matchRegime = !filtroRegime || c.regime_tributario === filtroRegime;
     return matchStatus && matchBusca && matchRegime;
@@ -265,7 +274,7 @@ export default function ClientesPage({ onNavigate }: ClientesPageProps) {
             type="text"
             value={busca}
             onChange={e => setBusca(e.target.value)}
-            placeholder="Buscar por nome, cnpj ou e-mail..."
+            placeholder="Buscar por nome, CPF/CNPJ ou e-mail..."
             className="w-full pl-9 pr-4 py-2.5 border border-slate-200 rounded-lg text-sm text-slate-700 font-medium outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50 transition-all bg-white placeholder:text-slate-400 shadow-sm"
           />
         </div>
@@ -328,8 +337,8 @@ export default function ClientesPage({ onNavigate }: ClientesPageProps) {
                     </div>
                     <div className="min-w-0">
                       <p className="font-bold text-slate-900 truncate text-sm leading-tight">{c.nome_empresa}</p>
-                      {c.cnpj && (
-                        <p className="text-[10px] text-slate-400 font-mono mt-0.5">{c.cnpj}</p>
+                      {(c.cnpj || c.cpf) && (
+                        <p className="text-[10px] text-slate-400 font-mono mt-0.5">{c.cpf || c.cnpj}</p>
                       )}
                     </div>
                   </div>
@@ -479,7 +488,7 @@ function PortalClienteModal({ cliente, onClose }: PortalClienteModalProps) {
   const { currentUser } = useAuth();
   const [portalData, setPortalData] = useState<ClientePortal | null | 'loading'>('loading');
   const [tributos, setTributos] = useState<TributoCalendario[]>([]);
-  const [abaAtiva, setAbaAtiva] = useState<'tributos' | 'configurar'>('tributos');
+  const [abaAtiva, setAbaAtiva] = useState<'tributos' | 'solicitacoes' | 'configurar'>('tributos');
 
   // formulário de criação de acesso
   const [email, setEmail] = useState(cliente.email || '');
@@ -621,12 +630,20 @@ function PortalClienteModal({ cliente, onClose }: PortalClienteModalProps) {
             {/* tabs */}
             <div className="flex border-b border-slate-100 px-6">
               {portalData && (
-                <button
-                  onClick={() => setAbaAtiva('tributos')}
-                  className={`py-3 px-4 text-xs font-bold border-b-2 transition-colors -mb-px ${abaAtiva === 'tributos' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-400 hover:text-slate-700'}`}
-                >
-                  Tributos {total > 0 && `(${pagos}/${total} pagos)`}
-                </button>
+                <>
+                  <button
+                    onClick={() => setAbaAtiva('tributos')}
+                    className={`py-3 px-3 text-xs font-bold border-b-2 transition-colors -mb-px ${abaAtiva === 'tributos' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-400 hover:text-slate-700'}`}
+                  >
+                    Tributos {total > 0 && `(${pagos}/${total})`}
+                  </button>
+                  <button
+                    onClick={() => setAbaAtiva('solicitacoes')}
+                    className={`py-3 px-3 text-xs font-bold border-b-2 transition-colors -mb-px ${abaAtiva === 'solicitacoes' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-400 hover:text-slate-700'}`}
+                  >
+                    Solicitações
+                  </button>
+                </>
               )}
               <button
                 onClick={() => setAbaAtiva('configurar')}
@@ -716,6 +733,15 @@ function PortalClienteModal({ cliente, onClose }: PortalClienteModalProps) {
               </div>
             )}
 
+            {abaAtiva === 'solicitacoes' && portalData && (
+              <div className="p-6 max-h-[62vh] overflow-y-auto">
+                <SolicitacoesDocumentosEscritorio
+                  clienteId={cliente.id}
+                  contadorUserId={portalData.contadorUserId}
+                />
+              </div>
+            )}
+
             {/* aba configurar acesso */}
             {abaAtiva === 'configurar' && (
               <div className="p-6 space-y-4">
@@ -796,15 +822,17 @@ function ClienteFormModal({ cliente, totalClientes, onClose }: ClienteFormModalP
   const isEditing = !!cliente;
   const { planLimiteClientes, planStatus, userData } = useAuth();
   const [abaAtiva, setAbaAtiva] = useState<'dados' | 'documentos'>('dados');
-  const [form, setForm] = useState(
+  const [form, setForm] = useState<ReturnType<typeof clienteVazio>>(
     cliente
       ? {
         nome_empresa: cliente.nome_empresa,
+        tipoPessoa: cliente.tipoPessoa || (cliente.cpf || cliente.regime_tributario === 'Pessoa Física' ? 'fisica' : 'juridica'),
         cnpj: maskCNPJ(cliente.cnpj ?? ''),
+        cpf: maskCPF(cliente.cpf ?? ''),
         inscricao_estadual: cliente.inscricao_estadual ?? '',
         inscricao_municipal: cliente.inscricao_municipal ?? '',
-        regime_tributario: cliente.regime_tributario ?? 'simples nacional',
-        atividade: cliente.atividade ?? 'serviço',
+        regime_tributario: cliente.regime_tributario ?? 'Simples Nacional',
+        atividade: cliente.atividade ?? 'Serviço',
         estado: cliente.estado ?? '',
         email: cliente.email ?? '',
         telefone: maskPhone(cliente.telefone ?? ''),
@@ -822,6 +850,12 @@ function ClienteFormModal({ cliente, totalClientes, onClose }: ClienteFormModalP
 
   const handleSalvar = async () => {
     if (!form.nome_empresa.trim()) { setErro('Informe o nome da empresa.'); return; }
+    const tipoDocumento = form.tipoPessoa === 'fisica' ? 'cpf' : 'cnpj';
+    const documento = tipoDocumento === 'cpf' ? form.cpf : form.cnpj;
+    if (documento && !isValidDocumentoFiscal(documento, tipoDocumento)) {
+      setErro(tipoDocumento === 'cpf' ? 'Informe um CPF válido.' : 'Informe um CNPJ válido, numérico ou alfanumérico.');
+      return;
+    }
     setSalvando(true);
     setErro('');
     const user = auth.currentUser;
@@ -830,7 +864,9 @@ function ClienteFormModal({ cliente, totalClientes, onClose }: ClienteFormModalP
     try {
       const payload = {
         nome_empresa: form.nome_empresa.trim(),
-        cnpj: form.cnpj || null,
+        tipoPessoa: form.tipoPessoa,
+        cnpj: form.tipoPessoa === 'juridica' ? form.cnpj || null : null,
+        cpf: form.tipoPessoa === 'fisica' ? form.cpf || null : null,
         inscricao_estadual: form.inscricao_estadual || null,
         inscricao_municipal: form.inscricao_municipal || null,
         regime_tributario: form.regime_tributario || null,
@@ -951,16 +987,46 @@ function ClienteFormModal({ cliente, totalClientes, onClose }: ClienteFormModalP
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-500 mb-1.5">CNPJ</label>
+                  <label className="block text-xs font-semibold text-slate-500 mb-1.5">Tipo de pessoa</label>
+                  <select
+                    value={form.tipoPessoa}
+                    onChange={e => {
+                      const tipoPessoa = e.target.value as 'juridica' | 'fisica';
+                      setForm(current => ({
+                        ...current,
+                        tipoPessoa,
+                        regime_tributario: tipoPessoa === 'fisica'
+                          ? 'Pessoa Física'
+                          : current.regime_tributario === 'Pessoa Física' ? 'Simples Nacional' : current.regime_tributario,
+                      }));
+                      setErro('');
+                    }}
+                    className="w-full border border-slate-200 rounded-md px-4 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50 transition-all bg-white"
+                  >
+                    <option value="juridica">Pessoa jurídica</option>
+                    <option value="fisica">Pessoa física</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 mb-1.5">
+                    {form.tipoPessoa === 'fisica' ? 'CPF' : 'CNPJ'}
+                  </label>
                   <input
                     type="text"
-                    value={form.cnpj}
-                    onChange={e => set('cnpj', maskCNPJ(e.target.value))}
-                    placeholder="00.000.000/0000-00"
+                    value={form.tipoPessoa === 'fisica' ? form.cpf : form.cnpj}
+                    onChange={e => {
+                      set(form.tipoPessoa === 'fisica' ? 'cpf' : 'cnpj', form.tipoPessoa === 'fisica' ? maskCPF(e.target.value) : maskCNPJ(e.target.value));
+                      setErro('');
+                    }}
+                    placeholder={form.tipoPessoa === 'fisica' ? '000.000.000-00' : '00.000.000/0000-00'}
+                    autoCapitalize="characters"
                     className="w-full border border-slate-200 rounded-md px-4 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50 transition-all placeholder:text-slate-400"
                   />
+                  {form.tipoPessoa === 'juridica' && (
+                    <p className="mt-1 text-[10px] leading-relaxed text-slate-400">Aceita o CNPJ tradicional e o alfanumérico de 14 posições.</p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-500 mb-1.5">Regime tributário</label>

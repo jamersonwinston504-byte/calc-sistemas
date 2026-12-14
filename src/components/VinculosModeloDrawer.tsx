@@ -154,20 +154,27 @@ export default function VinculosModeloDrawer({
   };
 
   const desvincularSelecionados = () => {
+    const vinculadosSelecionados = selecionados.filter((clienteId) => estados[clienteId]);
+    if (vinculadosSelecionados.length === 0) {
+      toast.error('Selecione ao menos um cliente vinculado.');
+      return;
+    }
+
     setEstados((prev) => {
       const next = { ...prev };
-      selecionados.forEach((clienteId) => {
+      vinculadosSelecionados.forEach((clienteId) => {
         next[clienteId] = false;
       });
       return next;
     });
+    setSelecionados([]);
+    toast('Vínculo marcado para exclusão. Clique em “Salvar alterações” para confirmar.');
   };
 
   const salvar = async () => {
     if (!currentUser) return;
 
     const effectiveId = userData?.officeId || currentUser.uid;
-    const vinculosAtivos: string[] = [];
     setSalvando(true);
 
     try {
@@ -177,7 +184,6 @@ export default function VinculosModeloDrawer({
         const vinculoAtual = vinculos.find((item) => item.id === vinculoId);
 
         if (deveFicarAtivo) {
-          vinculosAtivos.push(vinculoId);
           await setDoc(doc(db, 'vinculos_obrigacoes', vinculoId), {
             id: vinculoId,
             clienteId: cliente.id,
@@ -199,11 +205,6 @@ export default function VinculosModeloDrawer({
           }, { merge: true });
         }
       }));
-
-      if (vinculosAtivos.length > 0) {
-        const gerarObrigacoes = httpsCallable(functions, 'gerarObrigacoes');
-        await gerarObrigacoes({ competencia: inicioControle, vinculoIds: vinculosAtivos });
-      }
 
       toast.success('Vínculos do modelo atualizados.');
       onClose();
@@ -424,6 +425,14 @@ export default function VinculosModeloDrawer({
           <div className="flex gap-2 lg:justify-end">
             <button onClick={onClose} className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-bold text-slate-500 transition-colors hover:bg-slate-50">
               Fechar
+            </button>
+            <button
+              type="button"
+              onClick={salvar}
+              disabled={salvando}
+              className="rounded-lg bg-slate-900 px-5 py-2 text-xs font-bold text-white transition-all hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {salvando ? 'Salvando...' : 'Salvar alterações'}
             </button>
           </div>
         </div>

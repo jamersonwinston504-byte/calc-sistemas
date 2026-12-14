@@ -6,15 +6,10 @@ import { ArrowLeft, CheckCircle2, ExternalLink, Receipt, History as HistoryIcon 
 import { db } from '../services/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import type { PageName } from '../types';
+import { formatDataBR, formatTituloObrigacao } from '../utils/portalFormatters';
 
 interface HistoricoProps {
   onNavigate: (page: PageName) => void;
-}
-
-function formatarData(iso: string): string {
-  if (!iso) return '-';
-  const [y, m, d] = iso.split('-');
-  return `${d}/${m}/${y}`;
 }
 
 export default function Historico({ onNavigate }: HistoricoProps) {
@@ -134,10 +129,10 @@ export default function Historico({ onNavigate }: HistoricoProps) {
                              <CheckCircle2 size={20} />
                           </div>
                           <div className="min-w-0">
-                            <p className="text-sm font-bold text-slate-800 truncate">{t.titulo}</p>
+                            <p className="text-sm font-bold text-slate-800 truncate">{formatTituloObrigacao(t.titulo)}</p>
                             <p className="text-[10px] text-slate-400 font-semibold mt-0.5">
-                              Venceu em {formatarData(t.dataVencimento)}
-                              {t.dataPagamentoCliente && ` · Pago em ${formatarData(t.dataPagamentoCliente)}`}
+                              Venceu em {formatDataBR(t.dataVencimento)}
+                              {t.dataPagamentoCliente && ` · Pago em ${formatDataBR(t.dataPagamentoCliente)}`}
                             </p>
                           </div>
                         </div>

@@ -87,7 +87,9 @@ export interface Cliente {
   id: string;
   userId: string;
   nome_empresa: string;
+  tipoPessoa?: 'juridica' | 'fisica';
   cnpj?: string;
+  cpf?: string;
   inscricao_estadual?: string;
   inscricao_municipal?: string;
   regime_tributario?: 'Simples Nacional' | 'Lucro Presumido' | 'Lucro Real' | 'MEI' | 'Pessoa Física' | 'Isento/Imune';
@@ -266,6 +268,7 @@ export interface ConfigVencimento {
  ajusteFDS: AjusteFDS;
  marginDays?: number; // Folga para meta interna
  mesesOffset?: number; // Meses entre o fato gerador e o vencimento
+ mesVencimentoAnual?: number; // 1-12, quando a obrigação anual vence em mês fixo
  regraDiaNaoUtil?: RegraDiaNaoUtil;
 }
 
@@ -298,6 +301,7 @@ export interface ModeloObrigacao {
  regimes?: ('Simples Nacional' | 'Lucro Presumido' | 'Lucro Real' | 'MEI' | 'Pessoa Física' | 'Isento/Imune')[];
  atividades?: ('Comércio' | 'Serviço' | 'Indústria' | 'Misto' | 'Rural' | 'Transporte' | 'Profissão Regulamentada')[];
  aguardandoCliente?: boolean;
+ responsavelPadraoId?: string;
  createdAt?: any;
  updatedAt?: any;
 }
@@ -366,6 +370,8 @@ export interface Obrigacao {
  dataPagamentoCliente?: any;
  comprovanteUrl?: string;
  comprovantePath?: string;
+ comprovanteNome?: string;
+ comprovanteEnviadoEm?: string;
  aguardandoCliente?: boolean; // Flag para status semáforo vermelho
  semMovimento?: boolean;
  justificativaSemMovimento?: string;
@@ -614,6 +620,7 @@ export type Page =
   | 'financeiro'
   | 'obrigacoes'
   | 'processos'
+  | 'solicitacoes-documentos'
   | 'ferramentas-pdf'
   | 'calculadoraFiscal'
   | 'calculadoraPessoal'

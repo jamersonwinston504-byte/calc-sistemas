@@ -13,5 +13,14 @@ service firebase.storage {
                    && request.resource.size < 10 * 1024 * 1024
                    && request.resource.contentType.matches('image/.*|application/pdf');
     }
+
+    // Respostas às solicitações de documentos enviadas pelo cliente no portal
+    match /solicitacoes-documentos/{clienteAuthUid}/{allPaths=**} {
+      allow read: if request.auth != null && request.auth.uid == clienteAuthUid;
+      allow write: if request.auth != null
+                   && request.auth.uid == clienteAuthUid
+                   && request.resource.size < 10 * 1024 * 1024
+                   && request.resource.contentType.matches('image/.*|application/pdf');
+    }
   }
 }

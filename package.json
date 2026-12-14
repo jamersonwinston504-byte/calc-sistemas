@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
+    "emulators:portal": "firebase emulators:start --project demo-calc-local --only auth,firestore,storage",
+    "emulators:portal:seed": "node scripts/emulator/seed-portal-cliente.mjs",
     "obrigacoes:futuras:diagnostico": "node scripts/obrigacoes/diagnosticar-obrigacoes-futuras-por-vinculo.cjs",
     "obrigacoes:futuras:limpar-alem-janela": "node scripts/obrigacoes/limpar-obrigacoes-alem-janela-global.cjs",
     "obrigacoes:futuras:limpar": "node scripts/obrigacoes/limpar-obrigacoes-por-vinculo-e-competencia.cjs",

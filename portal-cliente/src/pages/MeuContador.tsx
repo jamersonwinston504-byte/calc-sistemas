@@ -9,6 +9,7 @@ import {
 import { auth } from '../services/firebase';
 import { signOut } from 'firebase/auth';
 import type { PageName, FuncionarioPortal } from '../types';
+import { formatCep } from '../utils/portalFormatters';
 
 interface MeuContadorProps {
   onNavigate: (page: PageName) => void;
@@ -65,7 +66,8 @@ export default function MeuContador({ onNavigate }: MeuContadorProps) {
   const telefone = officeData?.whatsapp || officeData?.telefone || officeData?.phone;
   const endereco = officeData?.endereco || [officeData?.logradouro, officeData?.numero, officeData?.bairro].filter(Boolean).join(', ');
   const estado = officeData?.estado || officeData?.uf;
-  const enderecoParts = [endereco, officeData?.cidade, estado, officeData?.cep].filter(Boolean);
+  const cep = formatCep(officeData?.cep);
+  const enderecoParts = [endereco, officeData?.cidade, estado, cep].filter(Boolean);
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans pb-24">

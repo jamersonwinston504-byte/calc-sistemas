@@ -49,14 +49,6 @@ function calcularINSSProgressivo(base: number): number {
  return inss;
 }
 
-function calcularIRRF2025Rescisao(base: number): number {
- if (base <= 2259.20) return 0;
- if (base <= 2826.65) return Math.max(0, base * 0.075 - 169.44);
- if (base <= 3751.05) return Math.max(0, base * 0.15 - 381.44);
- if (base <= 4664.68) return Math.max(0, base * 0.225 - 662.77);
- return Math.max(0, base * 0.275 - 896.00);
-}
-
 // Helpers de Estabilidade Provisória
 function estAddMeses(data: Date, meses: number): Date { const d = new Date(data); d.setMonth(d.getMonth() + meses); return d; }
 function estSubMeses(data: Date, meses: number): Date { const d = new Date(data); d.setMonth(d.getMonth() - meses); return d; }
@@ -1096,6 +1088,58 @@ const RESC_TABELA_INSS = [
  { limite: 8475.55, aliquota: 0.140 },
 ] as const;
 
+const RESC_DESCONTO_SIMPLIFICADO_IRRF_2026 = 607.20;
+
+const rescRound = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+
+function rescAddDays(date: Date, days: number) {
+ const result = new Date(date);
+ result.setDate(result.getDate() + days);
+ return result;
+}
+
+function rescAddMonths(date: Date, months: number) {
+ const day = date.getDate();
+ const result = new Date(date.getFullYear(), date.getMonth() + months, 1);
+ const lastDay = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate();
+ result.setDate(Math.min(day, lastDay));
+ return result;
+}
+
+function rescAddYears(date: Date, years: number) {
+ const result = new Date(date);
+ result.setFullYear(result.getFullYear() + years);
+ return result;
+}
+
+function rescDaysInclusive(start: Date, end: Date) {
+ if (end < start) return 0;
+ return Math.floor((end.getTime() - start.getTime()) / 86400000) + 1;
+}
+
+function rescCount13Avos(start: Date, end: Date, year: number) {
+ let avos = 0;
+ for (let month = 0; month < 12; month++) {
+  const monthStart = new Date(year, month, 1);
+  const monthEnd = new Date(year, month + 1, 0);
+  const periodStart = start > monthStart ? start : monthStart;
+  const periodEnd = end < monthEnd ? end : monthEnd;
+  if (rescDaysInclusive(periodStart, periodEnd) >= 15) avos++;
+ }
+ return avos;
+}
+
+function rescCountFeriasAvos(admission: Date, projectedEnd: Date) {
+ let completedYears = projectedEnd.getFullYear() - admission.getFullYear();
+ if (rescAddYears(admission, completedYears) > projectedEnd) completedYears--;
+ const acquisitionStart = rescAddYears(admission, Math.max(0, completedYears));
+ let fullMonths = 0;
+ while (fullMonths < 12 && rescAddMonths(acquisitionStart, fullMonths + 1) <= projectedEnd) fullMonths++;
+ const remainderStart = rescAddMonths(acquisitionStart, fullMonths);
+ const remainderDays = rescDaysInclusive(remainderStart, projectedEnd);
+ return Math.min(12, fullMonths + (remainderDays >= 15 ? 1 : 0));
+}
+
 const RESC_DIREITOS: Record<string, Record<string, boolean>> = {
  'sem-justa-causa': { decimo13: true, feriasProp: true, aviso: true, multa40: true, multa20: false, seguro: true },
  'pedido-demissao': { decimo13: true, feriasProp: true, aviso: false, multa40: false, multa20: false, seguro: false },
@@ -1118,9 +1162,9 @@ const RESC_ALERTAS: Record<string, string[]> = {
 const RESC_NATUREZA: Record<string, { label: string; tipo: 'salarial' | 'indenizatoria'; obs?: string }> = {
  saldo: { label: 'Saldo de Salário', tipo: 'salarial' },
  decimo13: { label: '13º Salário', tipo: 'salarial' },
- feriasProp: { label: 'Férias Prop. + 1/3', tipo: 'salarial' },
+ feriasProp: { label: 'Férias Prop. + 1/3', tipo: 'indenizatoria', obs: 'isenta INSS/IRRF' },
  feriasVenc: { label: 'Férias Vencidas + 1/3', tipo: 'indenizatoria', obs: 'isenta INSS/IRRF' },
- aviso: { label: 'Aviso Prévio Indenizado', tipo: 'salarial', obs: 'Súmula TST 242' },
+ aviso: { label: 'Aviso Prévio Indenizado', tipo: 'indenizatoria', obs: 'isento INSS/IRRF; incide FGTS' },
  multa: { label: 'Multa FGTS', tipo: 'indenizatoria', obs: 'isenta INSS/IRRF' },
 };
 
@@ -1160,14 +1204,20 @@ export function RescisaoSimulator({ onNavigate, officeData, logSimulation, initi
  };
  const [salario, setSalario] = useState<string>(initialData?.salario ?? '');
  const [comissoes, setComissoes] = useState<string>(initialData?.comissoes ?? '');
+ const [variaveisMes, setVariaveisMes] = useState<string>(initialData?.variaveisMes ?? '');
+ const [salarioMesPago, setSalarioMesPago] = useState<string>(initialData?.salarioMesPago ?? 'nao');
  const [dataAdmissao, setDataAdmissao] = useState<string>(initialData?.dataAdmissao ?? '');
  const [dataDemissao, setDataDemissao] = useState<string>(initialData?.dataDemissao ?? '');
  const [motivo, setMotivo] = useState<string>(initialData?.motivo ?? 'sem-justa-causa');
  const [avisoPrevio, setAvisoPrevio] = useState<string>(initialData?.avisoPrevio ?? 'indenizado');
  const [feriasVencidas, setFeriasVencidas] = useState<string>(initialData?.feriasVencidas ?? 'nao');
  const [decimoTerceiroVencido, setDecimoTerceiroVencido] = useState<string>(initialData?.decimoTerceiroVencido ?? 'nao');
+ const [decimoTerceiroPago, setDecimoTerceiroPago] = useState<string>(initialData?.decimoTerceiroPago ?? '');
+ const [inss13Pago, setInss13Pago] = useState<string>(initialData?.inss13Pago ?? '');
+ const [irrf13Pago, setIrrf13Pago] = useState<string>(initialData?.irrf13Pago ?? '');
  const [adiantamentos, setAdiantamentos] = useState<string>(initialData?.adiantamentos ?? '');
  const [saldoFGTS, setSaldoFGTS] = useState<string>(initialData?.saldoFGTS ?? '');
+ const [fgtsPendente, setFgtsPendente] = useState<string>(initialData?.fgtsPendente ?? '');
  const [numeroRequerimentos, setNumeroRequerimentos] = useState<string>(initialData?.numeroRequerimentos ?? '1');
  const [resultado, setResultado] = useState<any>(null);
  const [isSaved, setIsSaved] = useState(false);
@@ -1195,10 +1245,15 @@ export function RescisaoSimulator({ onNavigate, officeData, logSimulation, initi
  const calcular = (e: React.FormEvent) => {
  e.preventDefault();
  const sal = parseCurrency(salario);
- const com = parseCurrency(comissoes);
- const base = sal + com;
+ const mediaVariaveis = parseCurrency(comissoes);
+ const variaveisNoMes = parseCurrency(variaveisMes);
+ const baseRemuneracao = sal + mediaVariaveis;
  const fgts = parseCurrency(saldoFGTS);
+ const fgtsDevidoForaDoSaldo = parseCurrency(fgtsPendente);
  const adiant = parseCurrency(adiantamentos);
+ const valor13JaPago = parseCurrency(decimoTerceiroPago);
+ const inss13JaPago = parseCurrency(inss13Pago);
+ const irrf13JaPago = parseCurrency(irrf13Pago);
  const adm = new Date(dataAdmissao + 'T00:00:00');
  const dem = new Date(dataDemissao + 'T00:00:00');
  const dir = RESC_DIREITOS[motivo] ?? RESC_DIREITOS['sem-justa-causa'];
@@ -1211,12 +1266,15 @@ export function RescisaoSimulator({ onNavigate, officeData, logSimulation, initi
  const mDiff = dem.getMonth() - adm.getMonth();
  if (mDiff < 0 || (mDiff === 0 && dem.getDate() < adm.getDate())) anosCompletos--;
  anosCompletos = Math.max(0, anosCompletos);
- const mesesTrabalhadosTotal = (dem.getFullYear() - adm.getFullYear()) * 12 + (dem.getMonth() - adm.getMonth());
+ const mesesCalendario = (dem.getFullYear() - adm.getFullYear()) * 12 + (dem.getMonth() - adm.getMonth());
+ const mesesTrabalhadosTotal = Math.max(0, mesesCalendario + (dem.getDate() >= adm.getDate() ? 1 : 0));
 
- // CORREÇÃO 6 — Saldo de Salário: usar dias reais do mês, não divisor fixo 30
+ // Saldo de salário: remuneração efetiva do mês, sem incorporar a média histórica.
  const diasNoMes = new Date(dem.getFullYear(), dem.getMonth() + 1, 0).getDate();
  const diasTrabalhadosMes = dem.getDate();
- const valorSaldoSalario = Math.round(base * (diasTrabalhadosMes / diasNoMes) * 100) / 100;
+ const trabalhouMesCompleto = diasTrabalhadosMes === diasNoMes;
+ const saldoFixo = trabalhouMesCompleto ? sal : sal * (Math.min(30, diasTrabalhadosMes) / 30);
+ const valorSaldoSalario = salarioMesPago === 'sim' ? 0 : rescRound(saldoFixo + variaveisNoMes);
 
  // 3. Aviso Prévio (Lei 12.506/11)
  const diasAvisoTotais = Math.min(90, 30 + anosCompletos * 3);
@@ -1225,52 +1283,55 @@ export function RescisaoSimulator({ onNavigate, officeData, logSimulation, initi
 
  if (dir.aviso && avisoPrevio === 'indenizado') {
  // CORREÇÃO 3 — aviso indenizado pelo empregador: valor correto por dias
- let val = Math.round((base / 30) * diasAvisoTotais * 100) / 100;
- if (motivo === 'acordo-comum') val = Math.round(val * 0.5 * 100) / 100; // PDT: 50%
+ let val = rescRound((baseRemuneracao / 30) * diasAvisoTotais);
+ if (motivo === 'acordo-comum') val = rescRound(val * 0.5); // PDT: 50%
  valorAviso = val;
  } else if (!dir.aviso && motivo === 'pedido-demissao' && avisoPrevio === 'nao-cumprido') {
- // CORREÇÃO 3 — desconto por não cumprimento do aviso pelo empregado
- descontoAviso = Math.round((base / 30) * diasAvisoTotais * 100) / 100;
+ descontoAviso = rescRound((baseRemuneracao / 30) * diasAvisoTotais);
  }
 
- // 4. Projeção do Aviso para 13º e Férias (apenas aviso indenizado pelo empregador)
+ // Projeção do aviso para 13º e férias (apenas aviso indenizado pelo empregador).
  const diasProjecao = (dir.aviso && avisoPrevio === 'indenizado') ? diasAvisoTotais : 0;
- const avosProjecao = Math.floor(diasProjecao / 30) + (diasProjecao % 30 >= 15 ? 1 : 0);
+ const dataProjetada = diasProjecao > 0 ? rescAddDays(dem, diasProjecao) : dem;
 
  // 5. 13º Salário
- // CORREÇÃO 4 — 13º é ZERO na justa causa
- const valor13Vencido = decimoTerceiroVencido === 'sim' ? base : 0;
+ const valor13Vencido = decimoTerceiroVencido === 'sim' ? baseRemuneracao : 0;
  let avos13 = 0;
+ let avos13Trabalhados = 0;
+ let avos13Projecao = 0;
+ let valor13Devido = 0;
+ let valor13Trabalhado = 0;
+ let valor13SobreAviso = 0;
  let valor13Prop = 0;
  if (dir.decimo13) {
- let meses13 = dem.getMonth() + 1;
- if (dem.getDate() < 15) meses13 -= 1;
- if (adm.getFullYear() === dem.getFullYear()) {
- let mesesInicio = adm.getMonth();
- const diasNoMesAdm = new Date(adm.getFullYear(), adm.getMonth() + 1, 0).getDate();
- if ((diasNoMesAdm - adm.getDate() + 1) < 15) mesesInicio += 1;
- meses13 = Math.max(0, meses13 - mesesInicio);
+ const inicioAnoDemissao = new Date(dem.getFullYear(), 0, 1);
+ const inicio13 = adm > inicioAnoDemissao ? adm : inicioAnoDemissao;
+ avos13Trabalhados = rescCount13Avos(inicio13, dem, dem.getFullYear());
+ let avosTotais = 0;
+ for (let year = dem.getFullYear(); year <= dataProjetada.getFullYear(); year++) {
+  const inicioAno = new Date(year, 0, 1);
+  const fimAno = new Date(year, 11, 31);
+  const inicioPeriodo = adm > inicioAno ? adm : inicioAno;
+  const fimPeriodo = dataProjetada < fimAno ? dataProjetada : fimAno;
+  avosTotais += rescCount13Avos(inicioPeriodo, fimPeriodo, year);
  }
- avos13 = Math.min(12, meses13 + avosProjecao);
- valor13Prop = Math.round((base / 12) * avos13 * 100) / 100;
+ avos13 = avosTotais;
+ avos13Projecao = Math.max(0, avos13 - avos13Trabalhados);
+ valor13Trabalhado = rescRound((baseRemuneracao / 12) * avos13Trabalhados);
+ valor13SobreAviso = rescRound((baseRemuneracao / 12) * avos13Projecao);
+ valor13Devido = rescRound(valor13Trabalhado + valor13SobreAviso);
+ valor13Prop = Math.max(0, rescRound(valor13Devido - valor13JaPago));
  }
 
  // 6. Férias
  // CORREÇÃO 2 — férias proporcionais com meses corretos do período aquisitivo
- const valorFeriasVencidas = feriasVencidas === 'sim' ? Math.round(base * (4 / 3) * 100) / 100 : 0;
+ const valorFeriasVencidas = feriasVencidas === 'sim' ? rescRound(baseRemuneracao * (4 / 3)) : 0;
  let avosFerias = 0;
  let valorFeriasProp = 0;
  if (dir.feriasProp) {
- const mesesNoPeriodo = mesesTrabalhadosTotal === 0 ? 0 : (mesesTrabalhadosTotal % 12 || 12);
- avosFerias = Math.min(12, mesesNoPeriodo + avosProjecao);
- valorFeriasProp = Math.round(base * (avosFerias / 12) * (4 / 3) * 100) / 100;
+ avosFerias = rescCountFeriasAvos(adm, dataProjetada);
+ valorFeriasProp = rescRound(baseRemuneracao * (avosFerias / 12) * (4 / 3));
  }
-
- // 7. FGTS e Multa
- let multaFGTS = 0;
- if (dir.multa40) multaFGTS = Math.round(fgts * 0.40 * 100) / 100;
- else if (dir.multa20) multaFGTS = Math.round(fgts * 0.20 * 100) / 100;
- const totalFGTSSaque = fgts + multaFGTS;
 
  // 8. Seguro-Desemprego — Tabela MTE 2026
  let temDireitoSeguro = false;
@@ -1296,39 +1357,64 @@ export function RescisaoSimulator({ onNavigate, officeData, logSimulation, initi
  // 9. Proventos totais
  const proventos = valorSaldoSalario + valor13Prop + valor13Vencido + valorFeriasProp + valorFeriasVencidas + valorAviso;
 
- // CORREÇÃO 1 — INSS progressivo com teto R$ 8.475,55
- // Base tributável INSS: saldo de salário + 13º (prop+venc) APENAS
- // Aviso prévio indenizado NÃO integra salário-de-contribuição (IN RFB 971/2009, art. 214, §9º, V)
- // EXCLUÍDAS: aviso indenizado, férias vencidas e multa FGTS (indenizatórias — isentas de INSS)
- const baseINSS = valorSaldoSalario + valor13Prop + valor13Vencido;
- const inssTotal = calcINSSProgressivo(baseINSS);
+ // INSS: remuneração mensal e 13º são apurados em bases separadas.
+ // Aviso e férias indenizadas não integram o salário de contribuição.
+ const baseINSSSalario = valorSaldoSalario;
+ const inssSalario = calcINSSProgressivo(baseINSSSalario);
+ const baseINSS13Total = valor13Devido + valor13Vencido;
+ const inss13DevidoTotal = calcINSSProgressivo(baseINSS13Total);
+ const inss13Rescisao = Math.max(0, rescRound(inss13DevidoTotal - inss13JaPago));
+ const baseINSS = baseINSSSalario + baseINSS13Total;
+ const inssTotal = rescRound(inssSalario + inss13Rescisao);
 
- // IRRF — tabela ano-calendário 2025 / exercício 2026
- // Base tributável: saldo + 13º + feriasProp + aviso indenizado (após dedução INSS)
- // Exclui: férias vencidas (indenizatória isenta), multa FGTS (indenizatória isenta)
- const rendaBrutaIRRF = valorSaldoSalario + valor13Prop + valor13Vencido + valorFeriasProp + valorAviso;
- const baseIRRFCalc = Math.max(0, rendaBrutaIRRF - inssTotal);
- const irrf = calcularIRRF2025Rescisao(baseIRRFCalc);
+ // IRRF 2026: salário e 13º em cálculos separados; aviso e férias indenizadas são isentos.
+ const deducaoSalarioIRRF = Math.max(inssSalario, RESC_DESCONTO_SIMPLIFICADO_IRRF_2026);
+ const baseIRRFSalario = Math.max(0, rescRound(valorSaldoSalario - deducaoSalarioIRRF));
+ const irrfSalario = rescRound(calcularIRRF2026Mensal(baseIRRFSalario, valorSaldoSalario));
+ const baseIRRF13 = Math.max(0, rescRound(baseINSS13Total - inss13DevidoTotal));
+ const irrf13DevidoTotal = rescRound(calcularIRRF2026Mensal(baseIRRF13, baseINSS13Total));
+ const irrf13Rescisao = Math.max(0, rescRound(irrf13DevidoTotal - irrf13JaPago));
+ const baseIRRFCalc = baseIRRFSalario + baseIRRF13;
+ const irrf = rescRound(irrfSalario + irrf13Rescisao);
+
+ // FGTS: saldo informado + depósitos ainda devidos. A multa não incide sobre a
+ // projeção do aviso indenizado (TST, Tema 255/OJ 42-II).
+ const valor13TrabalhadoPendente = Math.max(0, rescRound(valor13Trabalhado - valor13JaPago));
+ const valorPagoExcedente13Trabalhado = Math.max(0, rescRound(valor13JaPago - valor13Trabalhado));
+ const valor13AvisoPendente = Math.max(0, rescRound(valor13SobreAviso - valorPagoExcedente13Trabalhado));
+ const fgtsMesRescisao = rescRound(valorSaldoSalario * 0.08);
+ const fgts13Rescisao = rescRound((valor13TrabalhadoPendente + valor13AvisoPendente + valor13Vencido) * 0.08);
+ const fgtsAviso = rescRound(valorAviso * 0.08);
+ const baseMultaFGTS = rescRound(fgts + fgtsDevidoForaDoSaldo + fgtsMesRescisao + (valor13TrabalhadoPendente + valor13Vencido) * 0.08);
+ let multaFGTS = 0;
+ if (dir.multa40) multaFGTS = rescRound(baseMultaFGTS * 0.40);
+ else if (dir.multa20) multaFGTS = rescRound(baseMultaFGTS * 0.20);
+ const totalFGTSConta = rescRound(fgts + fgtsDevidoForaDoSaldo + fgtsMesRescisao + fgts13Rescisao + fgtsAviso);
+ const totalFGTSSaque = rescRound(totalFGTSConta + multaFGTS);
 
  const totalDescontos = inssTotal + irrf + descontoAviso + adiant;
  const liquido = proventos - totalDescontos;
 
  // Resumo fiscal
- const totalSalarial = valorSaldoSalario + valor13Prop + valor13Vencido + valorFeriasProp + valorAviso;
- const totalIndenizatorio = valorFeriasVencidas + multaFGTS;
+ const totalSalarial = valorSaldoSalario + valor13Prop + valor13Vencido;
+ const totalIndenizatorio = valorFeriasProp + valorFeriasVencidas + valorAviso;
 
  setResultado({
  nome: nomeFuncionario, cpf: cpfFuncionario, cargo: cargoFuncionario,
- baseCalculo: base, motivo,
+ baseCalculo: baseRemuneracao, motivo,
  valorSaldoSalario, diasTrabalhadosMes, diasNoMes,
- valor13Prop, avos13, valor13Vencido,
+ valor13Prop, avos13, avos13Trabalhados, avos13Projecao, valor13Devido, valor13JaPago,
+ valor13SobreAviso, valor13Vencido,
  valorFeriasProp, avosFerias,
  valorFeriasVencidas,
  valorAviso, descontoAviso, diasAviso: diasAvisoTotais,
- multaFGTS, totalFGTSSaque,
+ saldoFGTSInformado: fgts, fgtsPendente: fgtsDevidoForaDoSaldo, fgtsMesRescisao, fgts13Rescisao, fgtsAviso,
+ baseMultaFGTS, multaFGTS, totalFGTSConta, totalFGTSSaque,
  parcelasSeguro, valorParcelaSeguro, totalSeguro, temDireitoSeguro, motivoSemSeguro,
- baseINSS, inssTotal,
- baseIRRF: baseIRRFCalc, irrf,
+ baseINSS, baseINSSSalario, baseINSS13: baseINSS13Total,
+ inssSalario, inss13DevidoTotal, inss13JaPago, inss13Rescisao, inssTotal,
+ baseIRRF: baseIRRFCalc, baseIRRFSalario, baseIRRF13,
+ irrfSalario, irrf13DevidoTotal, irrf13JaPago, irrf13Rescisao, irrf,
  adiantamentos: adiant,
  totalDescontos, proventos, liquido,
  totalSalarial, totalIndenizatorio,
@@ -1343,22 +1429,26 @@ export function RescisaoSimulator({ onNavigate, officeData, logSimulation, initi
  const r = resultado!;
  const tableRows: [string, string, string][] = [
  ['— VERBAS RESCISÓRIAS —', '', ''],
- [`Saldo de Salário (${r.diasTrabalhadosMes}d / ${r.diasNoMes}d)`, formatCurrency(r.valorSaldoSalario), '-'],
- ...(r.dir.decimo13 ? [[`13º Salário (${r.avos13}/12)`, formatCurrency(r.valor13Prop + r.valor13Vencido), '-'] as [string, string, string]] : []),
- ...(r.dir.feriasProp ? [[`Férias Proporcionais (${r.avosFerias}/12) + 1/3`, formatCurrency(r.valorFeriasProp), '-'] as [string, string, string]] : []),
+ ...(r.valorSaldoSalario > 0 ? [[`Saldo de Salário (${r.diasTrabalhadosMes}d / ${r.diasNoMes}d)`, formatCurrency(r.valorSaldoSalario), '-'] as [string, string, string]] : []),
+ ...(r.dir.decimo13 && (r.valor13Prop + r.valor13Vencido) > 0 ? [[`13º a pagar (${r.avos13}/12; já pago ${formatCurrency(r.valor13JaPago)})`, formatCurrency(r.valor13Prop + r.valor13Vencido), '-'] as [string, string, string]] : []),
+ ...(r.dir.feriasProp ? [[`Férias Proporcionais (${r.avosFerias}/12) + 1/3 [Indenizatória — isenta]`, formatCurrency(r.valorFeriasProp), '-'] as [string, string, string]] : []),
  ...(r.valorFeriasVencidas > 0 ? [['Férias Vencidas + 1/3 [Indenizatória — isenta]', formatCurrency(r.valorFeriasVencidas), '-'] as [string, string, string]] : []),
- ...(r.valorAviso > 0 ? [[`Aviso Prévio Indenizado (${r.diasAviso}d)${r.motivo === 'acordo-comum' ? ' — 50% PDT' : ''} [Salarial]`, formatCurrency(r.valorAviso), '-'] as [string, string, string]] : []),
- ...(r.multaFGTS > 0 ? [[`Multa FGTS ${r.dir.multa20 ? '20% — PDT' : '40%'} [Indenizatória — isenta]`, formatCurrency(r.multaFGTS), '-'] as [string, string, string]] : []),
+ ...(r.valorAviso > 0 ? [[`Aviso Prévio Indenizado (${r.diasAviso}d)${r.motivo === 'acordo-comum' ? ' — 50% PDT' : ''} [Indenizatória — isenta]`, formatCurrency(r.valorAviso), '-'] as [string, string, string]] : []),
  ['— DESCONTOS —', '', ''],
- [`INSS (base tributável: ${formatCurrency(r.baseINSS)})`, '-', formatCurrency(r.inssTotal)],
- [`IRRF (base: ${formatCurrency(r.baseIRRF)})`, '-', formatCurrency(r.irrf)],
+ ...(r.inssSalario > 0 ? [[`INSS mensal (base: ${formatCurrency(r.baseINSSSalario)})`, '-', formatCurrency(r.inssSalario)] as [string, string, string]] : []),
+ ...(r.inss13Rescisao > 0 ? [[`INSS 13º a recolher (devido ${formatCurrency(r.inss13DevidoTotal)}; já retido ${formatCurrency(r.inss13JaPago)})`, '-', formatCurrency(r.inss13Rescisao)] as [string, string, string]] : []),
+ ...(r.irrfSalario > 0 ? [[`IRRF mensal (base: ${formatCurrency(r.baseIRRFSalario)})`, '-', formatCurrency(r.irrfSalario)] as [string, string, string]] : []),
+ ...(r.irrf13Rescisao > 0 ? [[`IRRF 13º a recolher (devido ${formatCurrency(r.irrf13DevidoTotal)}; já retido ${formatCurrency(r.irrf13JaPago)})`, '-', formatCurrency(r.irrf13Rescisao)] as [string, string, string]] : []),
  ...(r.descontoAviso > 0 ? [['Desconto Aviso Prévio Não Cumprido', '-', formatCurrency(r.descontoAviso)] as [string, string, string]] : []),
  ...(r.adiantamentos > 0 ? [['Adiantamentos / Vales', '-', formatCurrency(r.adiantamentos)] as [string, string, string]] : []),
  ['— RESUMO FISCAL —', '', ''],
- ['Total Salarial (tributável)', formatCurrency(r.totalSalarial), ''],
- ['Total Indenizatório (isento)', formatCurrency(r.totalIndenizatorio), ''],
- ['Base INSS', formatCurrency(r.baseINSS), ''],
- ['Base IRRF (após INSS)', formatCurrency(r.baseIRRF), ''],
+ ['Total Tributável (salário + 13º)', formatCurrency(r.totalSalarial), ''],
+ ['Total Indenizatório (férias + aviso)', formatCurrency(r.totalIndenizatorio), ''],
+ ['FGTS devido ainda fora do saldo', formatCurrency(r.fgtsPendente), ''],
+ ['FGTS sobre mês da rescisão', formatCurrency(r.fgtsMesRescisao), ''],
+ ['FGTS sobre 13º pendente', formatCurrency(r.fgts13Rescisao), ''],
+ ['FGTS sobre aviso indenizado', formatCurrency(r.fgtsAviso), ''],
+ [`Multa FGTS ${r.dir.multa20 ? '20%' : r.dir.multa40 ? '40%' : '0%'}`, formatCurrency(r.multaFGTS), ''],
  ['LÍQUIDO RESCISÓRIO', formatCurrency(r.liquido), ''],
  ];
  return {
@@ -1376,9 +1466,9 @@ export function RescisaoSimulator({ onNavigate, officeData, logSimulation, initi
  tableTitle: 'MEMÓRIA DE CÁLCULO',
  tableHeaders: ['Descrição da Verba', 'Proventos (R$)', 'Descontos (R$)'],
  tableRows,
- notes: 'Nota: Simulação gerencial — não substitui o TRCT oficial. FGTS e Seguro-Desemprego são geridos pelo empregador/INSS separadamente. INSS calculado pela tabela progressiva 2026 (teto R$ 8.475,55). IRRF calculado pela tabela ano-calendário 2025 / exercício 2026.',
+ notes: 'Nota: Simulação gerencial — não substitui o TRCT/eSocial. INSS mensal e do 13º calculados separadamente pela tabela progressiva 2026. IRRF pela tabela e redução do ano-calendário 2026. Aviso prévio e férias indenizadas são isentos de INSS/IRRF. O FGTS final pode variar pela atualização monetária do extrato.',
  customFooterCards: [
- { title: 'FGTS + Multa', value: r.totalFGTSSaque, subtitle: `Multa ${r.dir.multa20 ? '20%' : r.dir.multa40 ? '40%' : '0%'} sobre saldo`, colorType: 'blue', icon: 'account_balance_wallet' },
+ { title: 'FGTS + Multa', value: r.totalFGTSSaque, subtitle: `Conta ${formatCurrency(r.totalFGTSConta)} + multa ${formatCurrency(r.multaFGTS)}`, colorType: 'blue', icon: 'account_balance_wallet' },
  { title: 'Seguro-Desemprego', value: r.temDireitoSeguro ? `${r.parcelasSeguro} parcelas` : 'Sem Direito', subtitle: r.temDireitoSeguro ? `≈ ${formatCurrency(r.totalSeguro)}` : r.motivoSemSeguro, colorType: 'blue', icon: 'history_edu' },
  ],
  };
@@ -1386,7 +1476,7 @@ export function RescisaoSimulator({ onNavigate, officeData, logSimulation, initi
 
  const handleSave = () => {
  if (!resultado) return;
- logSimulation({ client: resultado.nome || nomeFuncionario || nomeEmpresa || 'Simulação Avulsa', type: 'Rescisão TRCT', module: 'pessoal', value: resultado.liquido, action: 'Simulação Salva', calculatorId: 'rescisao-sim', detalhesCalculo: buildReportData(false), inputData: { nomeEmpresa, cnpjEmpresa, nomeFuncionario, cpfFuncionario, cargoFuncionario, salario, comissoes, dataAdmissao, dataDemissao, motivo, avisoPrevio, feriasVencidas, decimoTerceiroVencido, adiantamentos, saldoFGTS, numeroRequerimentos } });
+ logSimulation({ client: resultado.nome || nomeFuncionario || nomeEmpresa || 'Simulação Avulsa', type: 'Rescisão TRCT', module: 'pessoal', value: resultado.liquido, action: 'Simulação Salva', calculatorId: 'rescisao-sim', detalhesCalculo: buildReportData(false), inputData: { nomeEmpresa, cnpjEmpresa, nomeFuncionario, cpfFuncionario, cargoFuncionario, salario, comissoes, variaveisMes, salarioMesPago, dataAdmissao, dataDemissao, motivo, avisoPrevio, feriasVencidas, decimoTerceiroVencido, decimoTerceiroPago, inss13Pago, irrf13Pago, adiantamentos, saldoFGTS, fgtsPendente, numeroRequerimentos } });
  setIsSaved(true);
  setTimeout(() => setIsSaved(false), 2000);
  };
@@ -1523,6 +1613,29 @@ export function RescisaoSimulator({ onNavigate, officeData, logSimulation, initi
  onChange={(e) => handleCurrencyInputChange(e.target.value, setComissoes)}
  placeholder="R$ 0,00"
  />
+ <p className="text-[10px] text-slate-400">Informe a média mensal, não a soma de horas extras, comissões e adicionais do período.</p>
+ </div>
+ <div className="space-y-2">
+ <label className="block text-xs font-medium">Variáveis devidas no mês da rescisão (R$)</label>
+ <input
+ type="text"
+ className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2 text-sm md:text-base font-medium text-slate-700 focus:border-blue-500 transition-all"
+ value={variaveisMes}
+ onChange={(e) => handleCurrencyInputChange(e.target.value, setVariaveisMes)}
+ placeholder="R$ 0,00"
+ />
+ <p className="text-[10px] text-slate-400">Entra somente no saldo salarial do mês; a média acima é usada em aviso, 13º e férias.</p>
+ </div>
+ <div className="space-y-2">
+ <label className="block text-xs font-medium">Salário do mês da rescisão já foi pago?</label>
+ <select
+ className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2 text-sm md:text-base font-medium text-slate-700 focus:border-blue-500 transition-all outline-none"
+ value={salarioMesPago}
+ onChange={(e) => setSalarioMesPago(e.target.value)}
+ >
+ <option value="nao">Não — incluir no acerto</option>
+ <option value="sim">Sim — não duplicar no TRCT</option>
+ </select>
  </div>
  <div className="space-y-2">
  <label className="block text-xs font-medium">Data Admissão</label>
@@ -1633,13 +1746,54 @@ export function RescisaoSimulator({ onNavigate, officeData, logSimulation, initi
  </select>
  </div>
  <div className="space-y-2">
- <label className="block text-xs font-medium">Saldo p/ FGTS (R$)</label>
+ <label className="block text-xs font-medium">13º bruto já pago no ano (R$)</label>
+ <input
+ type="text"
+ className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2 text-sm md:text-base font-medium text-slate-700 focus:border-blue-500 transition-all"
+ value={decimoTerceiroPago}
+ onChange={(e) => handleCurrencyInputChange(e.target.value, setDecimoTerceiroPago)}
+ placeholder="Inclua antecipações e quitação"
+ />
+ </div>
+ <div className="space-y-2">
+ <label className="block text-xs font-medium">INSS já retido no 13º (R$)</label>
+ <input
+ type="text"
+ className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2 text-sm md:text-base font-medium text-slate-700 focus:border-blue-500 transition-all"
+ value={inss13Pago}
+ onChange={(e) => handleCurrencyInputChange(e.target.value, setInss13Pago)}
+ placeholder="R$ 0,00"
+ />
+ </div>
+ <div className="space-y-2">
+ <label className="block text-xs font-medium">IRRF já retido no 13º (R$)</label>
+ <input
+ type="text"
+ className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2 text-sm md:text-base font-medium text-slate-700 focus:border-blue-500 transition-all"
+ value={irrf13Pago}
+ onChange={(e) => handleCurrencyInputChange(e.target.value, setIrrf13Pago)}
+ placeholder="R$ 0,00"
+ />
+ </div>
+ <div className="space-y-2">
+ <label className="block text-xs font-medium">Saldo FGTS atualizado antes da rescisão (R$)</label>
  <input
  type="text"
  className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2 text-sm md:text-base font-medium text-slate-700 focus:border-blue-500 transition-all"
  value={saldoFGTS}
  onChange={(e) => handleCurrencyInputChange(e.target.value, setSaldoFGTS)}
- placeholder="Somatório de saldos"
+ placeholder="Conforme extrato/FGTS Digital"
+ />
+ <p className="text-[10px] text-slate-400">A calculadora acrescentará FGTS do mês, 13º pendente e aviso indenizado.</p>
+ </div>
+ <div className="space-y-2">
+ <label className="block text-xs font-medium">FGTS devido ainda fora do saldo (R$)</label>
+ <input
+ type="text"
+ className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2 text-sm md:text-base font-medium text-slate-700 focus:border-blue-500 transition-all"
+ value={fgtsPendente}
+ onChange={(e) => handleCurrencyInputChange(e.target.value, setFgtsPendente)}
+ placeholder="Ex.: 13º ou mês anterior ainda não creditado"
  />
  </div>
  <div className="space-y-2">
@@ -1783,19 +1937,19 @@ export function RescisaoSimulator({ onNavigate, officeData, logSimulation, initi
  {/* VERBAS SALARIAIS */}
  <p className="text-[9px] font-bold text-slate-400 tracking-[0.3em] border-b border-slate-200 pb-1">Verbas Rescisórias</p>
 
- <div className="flex justify-between items-center">
+ {resultado.valorSaldoSalario > 0 && <div className="flex justify-between items-center">
  <div>
  <span className="text-[10px] font-bold text-slate-500">Saldo de Salário ({resultado.diasTrabalhadosMes}d / {resultado.diasNoMes}d)</span>
  <span className="ml-2 text-[9px] font-bold text-blue-500 bg-blue-50 px-1.5 py-0.5 rounded-full ">Salarial</span>
  </div>
  <span className="text-sm font-bold text-emerald-600">{formatCurrency(resultado.valorSaldoSalario)}</span>
- </div>
+ </div>}
 
  {resultado.dir.decimo13 && (resultado.valor13Prop + resultado.valor13Vencido) > 0 && (
  <div className="flex justify-between items-center">
  <div>
- <span className="text-[10px] font-bold text-slate-500">13º Salário ({resultado.avos13}/12)</span>
- <span className="ml-2 text-[9px] font-bold text-blue-500 bg-blue-50 px-1.5 py-0.5 rounded-full ">Salarial</span>
+ <span className="text-[10px] font-bold text-slate-500">13º a pagar ({resultado.avos13}/12; já pago {formatCurrency(resultado.valor13JaPago)})</span>
+ <span className="ml-2 text-[9px] font-bold text-blue-500 bg-blue-50 px-1.5 py-0.5 rounded-full ">Tributação exclusiva</span>
  </div>
  <span className="text-sm font-bold text-emerald-600">{formatCurrency(resultado.valor13Prop + resultado.valor13Vencido)}</span>
  </div>
@@ -1805,7 +1959,7 @@ export function RescisaoSimulator({ onNavigate, officeData, logSimulation, initi
  <div className="flex justify-between items-center">
  <div>
  <span className="text-[10px] font-bold text-slate-500">Férias Prop. + 1/3 ({resultado.avosFerias}/12)</span>
- <span className="ml-2 text-[9px] font-bold text-blue-500 bg-blue-50 px-1.5 py-0.5 rounded-full ">Salarial</span>
+ <span className="ml-2 text-[9px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-full ">Indenizatória</span>
  </div>
  <span className="text-sm font-bold text-emerald-600">{formatCurrency(resultado.valorFeriasProp)}</span>
  </div>
@@ -1825,7 +1979,7 @@ export function RescisaoSimulator({ onNavigate, officeData, logSimulation, initi
  <div className="flex justify-between items-center">
  <div>
  <span className="text-[10px] font-bold text-slate-500">Aviso Indenizado ({resultado.diasAviso}d){resultado.motivo === 'acordo-comum' ? ' 50%' : ''}</span>
- <span className="ml-2 text-[9px] font-bold text-blue-500 bg-blue-50 px-1.5 py-0.5 rounded-full ">Salarial</span>
+ <span className="ml-2 text-[9px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-full ">Indenizatória</span>
  </div>
  <span className="text-sm font-bold text-emerald-600">{formatCurrency(resultado.valorAviso)}</span>
  </div>
@@ -1834,14 +1988,26 @@ export function RescisaoSimulator({ onNavigate, officeData, logSimulation, initi
  {/* DESCONTOS */}
  <p className="text-[9px] font-bold text-slate-400 tracking-[0.3em] border-b border-slate-200 pb-1 pt-2">Descontos</p>
 
- <div className="flex justify-between items-center">
- <span className="text-[10px] font-bold text-slate-500">(-) INSS (base: {formatCurrency(resultado.baseINSS)})</span>
- <span className="text-sm font-bold text-rose-600">{formatCurrency(resultado.inssTotal)}</span>
- </div>
- <div className="flex justify-between items-center">
- <span className="text-[10px] font-bold text-slate-500">(-) IRRF (base: {formatCurrency(resultado.baseIRRF)})</span>
- <span className="text-sm font-bold text-rose-600">{formatCurrency(resultado.irrf)}</span>
- </div>
+ {resultado.inssSalario > 0 && <div className="flex justify-between items-center">
+ <span className="text-[10px] font-bold text-slate-500">(-) INSS mensal (base: {formatCurrency(resultado.baseINSSSalario)})</span>
+ <span className="text-sm font-bold text-rose-600">{formatCurrency(resultado.inssSalario)}</span>
+ </div>}
+ {resultado.inss13Rescisao > 0 && <div className="flex justify-between items-center">
+ <span className="text-[10px] font-bold text-slate-500">(-) INSS 13º a recolher</span>
+ <span className="text-sm font-bold text-rose-600">{formatCurrency(resultado.inss13Rescisao)}</span>
+ </div>}
+ {resultado.irrfSalario > 0 && <div className="flex justify-between items-center">
+ <span className="text-[10px] font-bold text-slate-500">(-) IRRF mensal (base: {formatCurrency(resultado.baseIRRFSalario)})</span>
+ <span className="text-sm font-bold text-rose-600">{formatCurrency(resultado.irrfSalario)}</span>
+ </div>}
+ {resultado.irrf13Rescisao > 0 && <div className="flex justify-between items-center">
+ <span className="text-[10px] font-bold text-slate-500">(-) IRRF 13º a recolher</span>
+ <span className="text-sm font-bold text-rose-600">{formatCurrency(resultado.irrf13Rescisao)}</span>
+ </div>}
+ {resultado.irrf === 0 && <div className="flex justify-between items-center">
+ <span className="text-[10px] font-bold text-emerald-600">IRRF</span>
+ <span className="text-sm font-bold text-emerald-600">Isento</span>
+ </div>}
  {resultado.descontoAviso > 0 && (
  <div className="flex justify-between items-center">
  <span className="text-[10px] font-bold text-red-500 ">(-) Aviso Não Cumprido</span>
@@ -1860,6 +2026,11 @@ export function RescisaoSimulator({ onNavigate, officeData, logSimulation, initi
  {resultado.multaFGTS > 0 && (
  <div className="pt-3 border-t border-slate-200 space-y-2">
  <p className="text-[9px] font-bold text-slate-400 tracking-[0.3em]">FGTS — Extrafólha</p>
+ <div className="flex justify-between items-center text-[10px] font-bold text-slate-500"><span>Saldo informado</span><span>{formatCurrency(resultado.saldoFGTSInformado)}</span></div>
+ <div className="flex justify-between items-center text-[10px] font-bold text-slate-500"><span>FGTS devido fora do saldo</span><span>{formatCurrency(resultado.fgtsPendente)}</span></div>
+ <div className="flex justify-between items-center text-[10px] font-bold text-slate-500"><span>FGTS mês da rescisão</span><span>{formatCurrency(resultado.fgtsMesRescisao)}</span></div>
+ <div className="flex justify-between items-center text-[10px] font-bold text-slate-500"><span>FGTS 13º pendente</span><span>{formatCurrency(resultado.fgts13Rescisao)}</span></div>
+ <div className="flex justify-between items-center text-[10px] font-bold text-slate-500"><span>FGTS aviso indenizado</span><span>{formatCurrency(resultado.fgtsAviso)}</span></div>
  <div className="flex justify-between items-center">
  <div>
  <span className="text-[10px] font-bold text-slate-500">Multa FGTS {resultado.dir.multa20 ? '20%' : '40%'}</span>
@@ -1875,11 +2046,13 @@ export function RescisaoSimulator({ onNavigate, officeData, logSimulation, initi
  <div className="pt-4 border-t border-slate-200 space-y-3">
  <p className="text-[9px] font-bold text-slate-400 tracking-[0.3em]">Resumo Fiscal</p>
  {([
- ['Total Salarial (tributável)', resultado.totalSalarial, 'text-blue-600'],
- ['Total Indenizatório (isento)', resultado.totalIndenizatorio, 'text-emerald-600'],
- ['Base INSS', resultado.baseINSS, 'text-slate-700'],
+ ['Total Tributável (salário + 13º)', resultado.totalSalarial, 'text-blue-600'],
+ ['Total Indenizatório (férias + aviso)', resultado.totalIndenizatorio, 'text-emerald-600'],
+ ['Base INSS mensal', resultado.baseINSSSalario, 'text-slate-700'],
+ ['Base INSS 13º total', resultado.baseINSS13, 'text-slate-700'],
  ['INSS Retido', resultado.inssTotal, 'text-rose-600'],
- ['Base IRRF (após INSS)', resultado.baseIRRF, 'text-slate-700'],
+ ['Base IRRF mensal', resultado.baseIRRFSalario, 'text-slate-700'],
+ ['Base IRRF 13º', resultado.baseIRRF13, 'text-slate-700'],
  ['IRRF Retido', resultado.irrf, resultado.irrf === 0 ? 'text-emerald-600' : 'text-rose-600'],
  ] as [string, number, string][]).map(([lbl, val, cls]) => (
  <div key={lbl} className="flex justify-between items-center">
@@ -1888,13 +2061,13 @@ export function RescisaoSimulator({ onNavigate, officeData, logSimulation, initi
  </div>
  ))}
  {resultado.irrf === 0 && (
- <p className="text-[9px] text-emerald-600 font-bold">✓ Isento — base ≤ R$ 2.259,20 (tabela 2025)</p>
+ <p className="text-[9px] text-emerald-600 font-bold">✓ Sem IRRF após aplicação separada das bases e da redução de 2026.</p>
  )}
  </div>
 
  <div className="pt-2">
  <p className="text-[10px] text-blue-600 font-medium leading-relaxed italic normal-case">
- INSS calculado pela tabela progressiva 2026 (teto R$ 8.475,55). IRRF pela tabela ano-calendário 2025 / exercício 2026. Férias vencidas e multa FGTS são indenizatórias — isentas de INSS e IRRF.
+ INSS mensal e do 13º calculados separadamente pela tabela progressiva 2026. IRRF pela tabela e redução de 2026. Aviso prévio e férias indenizadas são isentos de INSS e IRRF.
  </p>
  </div>
  </div>

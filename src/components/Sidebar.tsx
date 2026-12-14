@@ -3,7 +3,7 @@ import {
   LayoutGrid, CheckSquare, Layers, Calculator, Zap, ShieldCheck,
   Users, CreditCard, HelpCircle, User, LogOut,
   Receipt, Contact, BarChart3, FileText, DollarSign,
-  ChevronDown, ChevronRight, BookOpen, Lock
+  ChevronDown, ChevronRight, BookOpen, Lock, FileUp
 } from 'lucide-react';
 import { Page } from '../types';
 import { useAuth } from '../contexts/AuthContext';
@@ -76,6 +76,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'monitor-fiscal', label: 'Monitor Fiscal', icon: ShieldCheck },
     { id: 'obrigacoes', label: 'Obrigações', icon: CheckSquare },
     { id: 'processos', label: 'Processos', icon: Layers },
+    { id: 'solicitacoes-documentos', label: 'Solicitações', icon: FileUp },
     { 
       id: 'calculators-group', 
       label: 'Calculadoras', 
