@@ -330,11 +330,11 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900 pb-20">
-      {/* Header White-Label Premium */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-50 h-20 shadow-sm">
+      {/* Cabeçalho alinhado ao portal do contador */}
+      <header className="sticky top-0 z-50 h-20 border-b border-slate-200 bg-white shadow-sm lg:ml-60 lg:bg-slate-50/95 lg:shadow-none lg:backdrop-blur-md">
         <div className="max-w-[1600px] mx-auto px-6 h-full flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-4">
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="flex items-center gap-4 lg:hidden">
               {officeData?.logoUrl ? (
                 <img src={officeData.logoUrl} alt="Logo" className="h-12 w-auto object-contain" />
               ) : (
@@ -349,6 +349,12 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                 <p className="text-[10px] font-semibold text-blue-600 mt-1.5 flex items-center gap-2">
                   Portal do Cliente
                 </p>
+              </div>
+            </div>
+            <div className="hidden min-w-0 items-center gap-4 lg:flex">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-slate-900">Olá, {activeClienteData?.nomeEmpresa || 'cliente'}</p>
+                <p className="mt-1 text-[10px] font-semibold text-slate-400">Portal do Cliente</p>
               </div>
             </div>
           </div>
@@ -389,9 +395,12 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                   )}
                   <p className="text-[10px] font-semibold text-slate-400 mt-1">{activeClienteData?.cnpj || 'Painel de Controle'}</p>
                 </div>
+                <div className="hidden size-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white lg:flex">
+                  {(activeClienteData?.nomeEmpresa || 'E').trim().charAt(0).toUpperCase()}
+                </div>
                 <button
                   onClick={() => signOut(auth)}
-                  className="flex items-center gap-2 px-4 py-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-100 rounded-lg transition-all"
+                  className="flex items-center gap-2 px-4 py-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-100 rounded-lg transition-all lg:hidden"
                 >
                   <LogOut size={18} />
                   <span className="text-xs font-bold hidden md:block">Sair</span>
@@ -402,10 +411,21 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
         </div>
       </header>
 
-      <aside className="fixed bottom-0 left-0 top-20 z-40 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex">
-        <div className="border-b border-slate-100 p-5">
+      <aside className="fixed bottom-0 left-0 top-0 z-[60] hidden w-60 flex-col border-r border-slate-200 bg-white lg:flex">
+        <div className="flex h-20 items-center gap-3 border-b border-slate-100 px-5">
+          {officeData?.logoUrl ? (
+            <img src={officeData.logoUrl} alt="Logo do escritório" className="h-10 w-12 shrink-0 object-contain" />
+          ) : (
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white"><Building2 size={20} /></div>
+          )}
+          <div className="min-w-0">
+            <p className="truncate text-xs font-bold text-slate-900">{officeData?.companyName || 'Calc Contabilidade'}</p>
+            <p className="mt-1 text-[9px] font-semibold text-blue-600">Portal do Cliente</p>
+          </div>
+        </div>
+        <div className="border-b border-slate-100 p-4">
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Empresa selecionada</p>
-          <p className="mt-2 truncate text-sm font-bold text-slate-900">{activeClienteData?.nomeEmpresa || 'Minha empresa'}</p>
+          <p className="mt-2 truncate text-xs font-bold text-slate-900">{activeClienteData?.nomeEmpresa || 'Minha empresa'}</p>
           <p className="mt-1 text-[10px] font-semibold text-slate-400">{activeClienteData?.cnpj || 'Documento não informado'}</p>
         </div>
         <div className="flex-1 overflow-y-auto p-3">{renderNavegacao()}</div>
@@ -436,8 +456,8 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
         </>
       )}
 
-      <main className="pb-32 lg:pl-64">
-        <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 sm:pt-10">
+      <main className="pb-32 lg:pl-60">
+        <div className="mx-auto max-w-[1600px] px-4 pt-6 sm:px-6 sm:pt-8 lg:px-8">
         <div className="grid grid-cols-1 gap-10">
 
           <div className="space-y-8">

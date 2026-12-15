@@ -83,29 +83,28 @@ export default function PortalOverview({
 
   return (
     <div className="space-y-6">
-      <section className="overflow-hidden rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-700 via-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-900/10">
-        <div className="grid gap-6 px-6 py-7 sm:px-8 lg:grid-cols-[1fr_auto] lg:items-center">
+      <section>
+        <div className="grid gap-5 py-1 lg:grid-cols-[1fr_auto] lg:items-center">
           <div>
-            <p className="text-sm font-semibold text-blue-100">Visão geral</p>
-            <h2 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              Olá, {nomeEmpresa || 'bem-vindo ao seu portal'}
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+              Painel do Cliente
             </h2>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-blue-100 sm:text-base">
-              Acompanhe o que vence, encontre seus documentos e veja o andamento dos serviços em um só lugar.
+            <p className="mt-1 text-sm leading-relaxed text-slate-500">
+              Olá, {nomeEmpresa || 'cliente'}. Acompanhe obrigações, documentos e serviços em um só lugar.
             </p>
           </div>
           <button
             onClick={onOpenContador}
-            className="inline-flex w-fit items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3 text-sm font-bold text-white transition hover:bg-white/20"
+            className="inline-flex w-fit items-center gap-2 rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
           >
-            <MessageCircle size={18} /> Falar com {nomeEscritorio || 'o contador'}
+            <MessageCircle size={16} /> Falar com {nomeEscritorio || 'o contador'}
           </button>
         </div>
       </section>
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map(card => (
-          <div key={card.label} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div key={card.label} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-100 hover:shadow-md">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-sm font-semibold text-slate-500">{card.label}</p>
