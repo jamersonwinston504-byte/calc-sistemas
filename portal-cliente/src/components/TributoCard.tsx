@@ -80,22 +80,35 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
   const [pagoAgora, setPagoAgora] = useState(false);
   const [confirmandoPagamento, setConfirmandoPagamento] = useState(false);
   const [erroPagamento, setErroPagamento] = useState('');
+  const [baixadoLocal, setBaixadoLocal] = useState(false);
+  const baixaRegistrada = isPago || baixadoLocal;
 
   const handleMarcarPago = async () => {
     setMarcando(true);
     setErroPagamento('');
     try {
       const agora = new Date().toLocaleString('pt-BR');
-      await updateDoc(doc(db, 'obrigacoes', tributo.id), {
-        pagoPeloCliente: true,
-        dataPagamentoCliente: new Date().toISOString(),
-        updatedAt: serverTimestamp(),
-        historico: arrayUnion({
-          texto: `Pagamento confirmado pelo cliente em ${agora}`,
-          data: new Date().toISOString(),
-          autor: 'Cliente (Portal)'
-        })
-      });
+      const colecao = tributo.origemColecao || 'obrigacoes';
+      if (colecao === 'tributos_calendario') {
+        await updateDoc(doc(db, colecao, tributo.id), {
+          status: 'pago',
+          marcadoPagoEm: serverTimestamp(),
+          marcadoPagoPor: 'cliente',
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await updateDoc(doc(db, colecao, tributo.id), {
+          pagoPeloCliente: true,
+          dataPagamentoCliente: new Date().toISOString(),
+          updatedAt: serverTimestamp(),
+          historico: arrayUnion({
+            texto: `${semValorGuia ? 'Obrigação concluída' : 'Pagamento confirmado'} pelo cliente em ${agora}`,
+            data: new Date().toISOString(),
+            autor: 'Cliente (Portal)'
+          })
+        });
+      }
+      setBaixadoLocal(true);
       setPagoAgora(true);
       setConfirmandoPagamento(false);
       setTimeout(() => setPagoAgora(false), 2000);
@@ -114,7 +127,7 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
         <div className="absolute inset-0 bg-blue-600 flex items-center justify-center z-10 animate-in fade-in duration-300">
           <div className="text-white text-center">
             <Check size={32} className="mx-auto mb-1 animate-bounce" />
-            <p className="font-bold text-sm">Pagamento informado</p>
+            <p className="font-bold text-sm">{semValorGuia ? 'Obrigação concluída' : 'Pagamento informado'}</p>
           </div>
         </div>
       )}
@@ -216,16 +229,16 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
            </p>
         )}
 
-        {!semValorGuia && (isConcluido || tributo.valorApurado > 0) && (
+        {!compact && (
           <div className="flex flex-col gap-3 pt-1">
-            {!isPago && !pagoAgora ? (
+            {!baixaRegistrada && !pagoAgora ? (
               confirmandoPagamento ? (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
                   <div className="flex items-start gap-3">
                     <AlertCircle size={18} className="mt-0.5 shrink-0 text-amber-700" />
                     <div>
-                      <p className="text-sm font-bold text-amber-900">Confirmar pagamento?</p>
-                      <p className="mt-1 text-xs leading-relaxed text-amber-800">Confirme somente depois que o pagamento tiver sido realizado. Em seguida, você poderá anexar o comprovante.</p>
+                      <p className="text-sm font-bold text-amber-900">{semValorGuia ? 'Confirmar conclusão?' : 'Confirmar baixa?'}</p>
+                      <p className="mt-1 text-xs leading-relaxed text-amber-800">{semValorGuia ? 'Confirme somente depois que esta obrigação tiver sido atendida.' : 'Confirme somente depois que o pagamento tiver sido realizado. Em seguida, você poderá anexar o comprovante.'}</p>
                     </div>
                   </div>
                   <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -242,7 +255,7 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
                       className="flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-60"
                     >
                       {marcando ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <Check size={15} />}
-                      Sim, o pagamento foi realizado
+                      {semValorGuia ? 'Sim, a obrigação foi concluída' : 'Sim, o pagamento foi realizado'}
                     </button>
                   </div>
                 </div>
@@ -252,7 +265,7 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
                 className="w-full flex items-center justify-center gap-2 bg-white border-2 border-emerald-600 text-emerald-600 hover:bg-emerald-50 px-4 py-3 rounded-lg text-xs font-bold transition-all active:scale-95"
               >
                 <Check size={16} />
-                Informar pagamento
+                {semValorGuia ? 'Dar baixa na obrigação' : 'Informar pagamento / dar baixa'}
               </button>
               )
             ) : (
@@ -260,14 +273,17 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
                 <div className="flex items-center gap-3 text-emerald-700 min-w-0">
                   <ShieldCheck size={18} />
                   <div>
-                     <span className="text-sm font-bold block">Pagamento informado</span>
-                     <p className="text-xs text-emerald-700/75 font-medium">{tributo.comprovanteUrl ? 'Comprovante registrado.' : 'Anexe o comprovante para completar o registro.'}</p>
+                     <span className="text-sm font-bold block">{semValorGuia ? 'Obrigação concluída' : 'Pagamento informado'}</span>
+                     <p className="text-xs text-emerald-700/75 font-medium">{semValorGuia ? 'Baixa registrada pelo portal.' : tributo.comprovanteUrl ? 'Comprovante registrado.' : 'Anexe o comprovante para completar o registro.'}</p>
                   </div>
                 </div>
-                <UploadComprovante 
-                  tributoId={tributo.id} 
-                  comprovanteUrl={tributo.comprovanteUrl} 
-                />
+                {!semValorGuia && (
+                  <UploadComprovante
+                    tributoId={tributo.id}
+                    comprovanteUrl={tributo.comprovanteUrl}
+                    collectionName={tributo.origemColecao || 'obrigacoes'}
+                  />
+                )}
               </div>
             )}
             {erroPagamento && (

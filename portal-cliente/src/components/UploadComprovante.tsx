@@ -8,10 +8,11 @@ import { useAuth } from '../contexts/AuthContext';
 interface UploadComprovanteProps {
   tributoId: string;
   comprovanteUrl: string | null;
+  collectionName?: 'obrigacoes' | 'tributos_calendario';
   onDone?: (url: string) => void;
 }
 
-export default function UploadComprovante({ tributoId, comprovanteUrl, onDone }: UploadComprovanteProps) {
+export default function UploadComprovante({ tributoId, comprovanteUrl, collectionName = 'obrigacoes', onDone }: UploadComprovanteProps) {
   const { currentUser } = useAuth();
   const inputRef = useRef<HTMLInputElement>(null);
   const [progresso, setProgresso] = useState<number | null>(null);
@@ -38,18 +39,25 @@ export default function UploadComprovante({ tributoId, comprovanteUrl, onDone }:
         try {
           const url = await getDownloadURL(task.snapshot.ref);
           const agora = new Date();
-          await updateDoc(doc(db, 'obrigacoes', tributoId), {
-            comprovanteUrl: url,
-            comprovantePath: path,
-            comprovanteNome: file.name,
-            comprovanteEnviadoEm: agora.toISOString(),
-            updatedAt: serverTimestamp(),
-            historico: arrayUnion({
-              texto: `Comprovante anexado pelo cliente em ${agora.toLocaleString('pt-BR')}`,
-              data: agora.toISOString(),
-              autor: 'Cliente (Portal)'
-            })
-          });
+          const dados = collectionName === 'tributos_calendario'
+            ? {
+              comprovanteUrl: url,
+              comprovantePath: path,
+              updatedAt: serverTimestamp(),
+            }
+            : {
+              comprovanteUrl: url,
+              comprovantePath: path,
+              comprovanteNome: file.name,
+              comprovanteEnviadoEm: agora.toISOString(),
+              updatedAt: serverTimestamp(),
+              historico: arrayUnion({
+                texto: `Comprovante anexado pelo cliente em ${agora.toLocaleString('pt-BR')}`,
+                data: agora.toISOString(),
+                autor: 'Cliente (Portal)'
+              })
+            };
+          await updateDoc(doc(db, collectionName, tributoId), dados);
           setSucesso(true);
           onDone?.(url);
         } catch {

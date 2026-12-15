@@ -2,6 +2,7 @@ import type { Timestamp } from 'firebase/firestore';
 
 export interface TributoCalendario {
   id: string;
+  origemColecao?: 'obrigacoes' | 'tributos_calendario';
   clienteId: string;
   titulo: string;
   valorApurado: number;

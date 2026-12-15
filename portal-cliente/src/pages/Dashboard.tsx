@@ -6,7 +6,7 @@ import {
   CalendarDays, List, LogOut, History, ChevronLeft, ChevronRight, X,
   MessageCircle, ExternalLink, Building2, PlayCircle, Briefcase,
   Bell, Search, User, AlertCircle, Clock, CheckCircle2, Play,
-  FileText, Download, Users, LayoutDashboard, FileUp, Landmark, Calculator, Menu
+  FileText, Download, Users, LayoutDashboard, FileUp, Landmark, Calculator, Menu, Eye
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { signOut } from 'firebase/auth';
@@ -110,7 +110,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
       where('exibirPortalCliente', '==', true)
     );
     const unsubT = onSnapshot(qT, snap => {
-      setObrigacoes(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      setObrigacoes(snap.docs.map(d => ({ id: d.id, origemColecao: 'obrigacoes', ...d.data() })));
     });
 
     // 2. Escuta Tributos (Calculadoras)
@@ -119,7 +119,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
       where('clienteId', '==', activeClienteData.clienteId)
     );
     const unsubTrib = onSnapshot(qTrib, snap => {
-      setTaxes(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      setTaxes(snap.docs.map(d => ({ id: d.id, origemColecao: 'tributos_calendario', ...d.data() })));
     });
 
     // 3. Escuta Processos
@@ -163,6 +163,15 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
       unsubSolicitacoes();
     };
   }, [currentUser, activeClienteData]);
+
+  useEffect(() => {
+    if (!selectedTributo) return;
+    const atualizado = [...obrigacoes, ...taxes].find(item =>
+      item.id === selectedTributo.id
+      && (item.origemColecao || 'obrigacoes') === (selectedTributo.origemColecao || 'obrigacoes')
+    );
+    if (atualizado) setSelectedTributo(atualizado as TributoCalendario);
+  }, [obrigacoes, taxes]);
 
   useEffect(() => {
     if (!currentUser || !activeClienteData || activeTab !== 'calculadoras') return;
@@ -701,7 +710,13 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                                   {tributosFiltradosH.map(t => {
                                     const stH = getStatusHistorico(t);
                                     return (
-                                      <tr key={t.id} className="hover:bg-slate-50/60 transition-colors group">
+                                      <tr
+                                        key={`${t.origemColecao || 'obrigacoes'}-${t.id}`}
+                                        onClick={() => setSelectedTributo(t)}
+                                        onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') setSelectedTributo(t); }}
+                                        tabIndex={0}
+                                        className="cursor-pointer transition-colors hover:bg-blue-50/50 focus:bg-blue-50/50 focus:outline-none group"
+                                      >
                                         <td className="px-6 py-4">
                                           <p className="text-xs font-bold text-slate-800 group-hover:text-blue-600 transition-colors">{formatTituloObrigacao(t.titulo)}</p>
                                         </td>
@@ -722,22 +737,20 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                                         <td className="px-4 py-4">
                                           <div className="flex items-center gap-2">
                                             {t.comprovanteUrl && (
-                                              <a href={t.comprovanteUrl} target="_blank" rel="noreferrer"
+                                              <a href={t.comprovanteUrl} target="_blank" rel="noreferrer" onClick={event => event.stopPropagation()}
                                                 className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
                                                 title="Baixar Comprovante">
                                                 <Download size={15} />
                                               </a>
                                             )}
                                             {t.linkDocumento && (
-                                              <a href={t.linkDocumento} target="_blank" rel="noreferrer"
+                                              <a href={t.linkDocumento} target="_blank" rel="noreferrer" onClick={event => event.stopPropagation()}
                                                 className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
                                                 title="Ver Documento">
                                                 <ExternalLink size={15} />
                                               </a>
                                             )}
-                                            {!t.comprovanteUrl && !t.linkDocumento && (
-                                              <span className="text-[10px] text-slate-300 font-medium">—</span>
-                                            )}
+                                            <button type="button" onClick={() => setSelectedTributo(t)} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-bold text-blue-600 hover:bg-blue-50"><Eye size={12} /> Ver resumo</button>
                                           </div>
                                         </td>
                                       </tr>
@@ -758,7 +771,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                               tributosFiltradosH.map(t => {
                                 const stH = getStatusHistorico(t);
                                 return (
-                                  <div key={t.id} className="bg-white border border-slate-200 rounded-lg p-5 shadow-sm space-y-3">
+                                  <div key={`${t.origemColecao || 'obrigacoes'}-${t.id}`} onClick={() => setSelectedTributo(t)} className="cursor-pointer bg-white border border-slate-200 rounded-lg p-5 shadow-sm space-y-3 transition hover:border-blue-200">
                                     <div className="flex items-start justify-between gap-3">
                                       <p className="text-xs font-bold text-slate-800 flex-1">{formatTituloObrigacao(t.titulo)}</p>
                                       <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-semibold shrink-0 ${stH === 'pago'
@@ -778,19 +791,20 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                                       <span className="text-sm font-bold text-slate-800">{formatMoeda(t.valorApurado)}</span>
                                       <div className="flex items-center gap-2">
                                         {t.comprovanteUrl && (
-                                          <a href={t.comprovanteUrl} target="_blank" rel="noreferrer"
+                                          <a href={t.comprovanteUrl} target="_blank" rel="noreferrer" onClick={event => event.stopPropagation()}
                                             className="p-2 bg-slate-50 text-slate-500 hover:text-blue-600 rounded-lg transition-all">
                                             <Download size={14} />
                                           </a>
                                         )}
                                         {t.linkDocumento && (
-                                          <a href={t.linkDocumento} target="_blank" rel="noreferrer"
+                                          <a href={t.linkDocumento} target="_blank" rel="noreferrer" onClick={event => event.stopPropagation()}
                                             className="p-2 bg-slate-50 text-slate-500 hover:text-blue-600 rounded-lg transition-all">
                                             <ExternalLink size={14} />
                                           </a>
                                         )}
                                       </div>
                                     </div>
+                                    <button type="button" onClick={() => setSelectedTributo(t)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-blue-100 bg-blue-50 py-2 text-[10px] font-bold text-blue-700"><Eye size={12} /> Ver resumo e dar baixa</button>
                                   </div>
                                 );
                               })
@@ -879,8 +893,8 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
               <div className="bg-white rounded-xl shadow-2xl overflow-hidden border border-slate-200">
                 <div className="px-8 py-6 border-b border-slate-100 flex items-center justify-between bg-white">
                   <div>
-                    <p className="text-[10px] font-semibold text-slate-400 leading-none mb-1.5">Pasta de documentos</p>
-                    <h3 className="font-bold text-slate-900 text-lg">Obrigação mensal</h3>
+                    <p className="text-[10px] font-semibold text-slate-400 leading-none mb-1.5">Resumo da obrigação</p>
+                    <h3 className="font-bold text-slate-900 text-lg">{formatTituloObrigacao(selectedTributo.titulo)}</h3>
                   </div>
                   <button
                     onClick={() => setSelectedTributo(null)}
@@ -897,7 +911,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                     onClick={() => setSelectedTributo(null)}
                     className="text-[10px] font-semibold text-slate-400 hover:text-blue-600 transition-colors"
                   >
-                    Voltar para a Agenda
+                    Fechar resumo
                   </button>
                 </div>
               </div>

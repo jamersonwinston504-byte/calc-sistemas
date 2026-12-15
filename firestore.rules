@@ -302,8 +302,10 @@ service cloud.firestore {
       allow create: if request.auth != null && request.auth.uid == request.resource.data.contadorUserId;
       allow update: if request.auth != null && (
         (request.auth.uid == resource.data.contadorUserId && request.auth.uid == request.resource.data.contadorUserId) ||
-        (request.auth.uid == resource.data.clienteAuthUid && request.resource.data.diff(resource.data).affectedKeys()
-                         .hasOnly(['status', 'marcadoPagoEm', 'marcadoPagoPor', 'comprovanteUrl', 'comprovantePath', 'updatedAt']))
+        (isPortalClientFor(resource.data.clienteId) &&
+         get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.contadorUserId == resource.data.contadorUserId &&
+         request.resource.data.diff(resource.data).affectedKeys()
+           .hasOnly(['status', 'marcadoPagoEm', 'marcadoPagoPor', 'comprovanteUrl', 'comprovantePath', 'updatedAt']))
       );
       allow delete: if request.auth != null && request.auth.uid == resource.data.contadorUserId;
     }
