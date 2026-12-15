@@ -60,6 +60,9 @@ export interface SolicitacaoDocumento {
   descricao?: string;
   categoria?: string;
   dataLimite?: string | null;
+  competencia?: string | null;
+  recorrenciaId?: string | null;
+  origem?: 'manual' | 'recorrente' | string;
   status: 'pendente' | 'recebido' | 'concluido';
   arquivoNome?: string | null;
   arquivoUrl?: string | null;

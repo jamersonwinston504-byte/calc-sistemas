@@ -6,12 +6,18 @@ import { onDocumentUpdated } from 'firebase-functions/v2/firestore';
 import Stripe from 'stripe';
 
 import { gerarObrigacoes as g1, gerarObrigacoesAgendado as g2 } from './obrigacoes';
+import {
+  gerarSolicitacoesRecorrentes as gerarSolicitacoesRecorrentesHandler,
+  gerarSolicitacoesRecorrentesAgendado as gerarSolicitacoesRecorrentesAgendadoHandler,
+} from './solicitacoesRecorrentes';
 import { dotMcpBridge as dotMcpBridgeHandler, dotMcpUpload as dotMcpUploadHandler, dotMcpCleanupExpiredUploads as dotMcpCleanupExpiredUploadsHandler } from './dotMcp';
 export const dotMcpBridge = dotMcpBridgeHandler;
 export const dotMcpUpload = dotMcpUploadHandler;
 export const dotMcpCleanupExpiredUploads = dotMcpCleanupExpiredUploadsHandler;
 export const gerarObrigacoes = g1;
 export const gerarObrigacoesAgendado = g2;
+export const gerarSolicitacoesRecorrentes = gerarSolicitacoesRecorrentesHandler;
+export const gerarSolicitacoesRecorrentesAgendado = gerarSolicitacoesRecorrentesAgendadoHandler;
 
 
 const db = admin.firestore();

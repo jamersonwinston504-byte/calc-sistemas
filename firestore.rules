@@ -350,6 +350,15 @@ service cloud.firestore {
       );
     }
 
+    // ── Escritório: modelos de solicitações recorrentes ──
+    match /recorrencias_solicitacoes_documentos/{docId} {
+      allow read: if isResourceOwner(resource.data.userId);
+      allow create: if isResourceOwner(request.resource.data.userId);
+      allow update: if isResourceOwner(resource.data.userId)
+                    && isResourceOwner(request.resource.data.userId);
+      allow delete: if isResourceOwner(resource.data.userId);
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

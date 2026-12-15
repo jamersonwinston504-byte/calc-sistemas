@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
-import { AlertCircle, CheckCircle2, Clock, ExternalLink, FileText, Upload, X } from 'lucide-react';
+import { AlertCircle, CalendarClock, CheckCircle2, Clock, ExternalLink, FileText, Upload, X } from 'lucide-react';
 import { db, storage } from '../services/firebase';
 import type { SolicitacaoDocumento } from '../types';
 import { formatDataBR } from '../utils/portalFormatters';
@@ -130,6 +130,11 @@ export default function SolicitacoesDocumentosPortal({ solicitacoes, clienteAuth
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <h4 className="font-bold text-slate-900">{item.titulo}</h4>
+                        {item.origem === 'recorrente' && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[10px] font-bold text-violet-700">
+                            <CalendarClock size={10} /> Recorrente
+                          </span>
+                        )}
                         <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${status.cls}`}>
                           <StatusIcon size={11} /> {status.label}
                         </span>

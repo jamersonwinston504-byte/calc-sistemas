@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Building2, CheckCircle2, FileUp, Info, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Building2, CalendarClock, CheckCircle2, FileUp, Info, Send, ShieldCheck } from 'lucide-react';
 import { ClienteSelector } from '../components/ClienteSelector';
+import RecorrenciasSolicitacoesDocumentos from '../components/RecorrenciasSolicitacoesDocumentos';
 import SolicitacoesDocumentosEscritorio from '../components/SolicitacoesDocumentosEscritorio';
 import { useAuth } from '../contexts/AuthContext';
 import { getClientePortalByClienteId, type ClientePortal } from '../services/tributosPortalService';
@@ -15,6 +16,7 @@ export default function SolicitacoesDocumentos({ onNavigate }: Props) {
   const [cliente, setCliente] = useState<Cliente | null>(null);
   const [portal, setPortal] = useState<ClientePortal | null>(null);
   const [carregandoPortal, setCarregandoPortal] = useState(false);
+  const [aba, setAba] = useState<'avulsas' | 'recorrencias'>('avulsas');
 
   useEffect(() => {
     if (!cliente || !currentUser) {
@@ -136,10 +138,35 @@ export default function SolicitacoesDocumentos({ onNavigate }: Props) {
               <CheckCircle2 size={12} /> Portal conectado
             </span>
           </div>
-          <SolicitacoesDocumentosEscritorio
-            clienteId={cliente.id}
-            contadorUserId={portal.contadorUserId}
-          />
+          <div className="mb-6 grid gap-2 rounded-xl bg-slate-100 p-1 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => setAba('avulsas')}
+              className={`flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs font-bold transition ${aba === 'avulsas' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+            >
+              <Send size={14} /> Solicitações avulsas
+            </button>
+            <button
+              type="button"
+              onClick={() => setAba('recorrencias')}
+              className={`flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs font-bold transition ${aba === 'recorrencias' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+            >
+              <CalendarClock size={14} /> Recorrências
+            </button>
+          </div>
+
+          {aba === 'avulsas' ? (
+            <SolicitacoesDocumentosEscritorio
+              clienteId={cliente.id}
+              contadorUserId={portal.contadorUserId}
+            />
+          ) : (
+            <RecorrenciasSolicitacoesDocumentos
+              clienteId={cliente.id}
+              clienteNome={cliente.nome_empresa}
+              contadorUserId={portal.contadorUserId}
+            />
+          )}
         </section>
       )}
     </div>
