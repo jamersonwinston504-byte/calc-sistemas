@@ -6,7 +6,7 @@ import {
   CalendarDays, List, LogOut, History, ChevronLeft, ChevronRight, X,
   MessageCircle, ExternalLink, Building2, PlayCircle, Briefcase,
   Bell, Search, User, AlertCircle, Clock, CheckCircle2, Play,
-  FileText, Download, Users, LayoutDashboard, FileUp, Landmark
+  FileText, Download, Users, LayoutDashboard, FileUp, Landmark, MoreHorizontal, Calculator
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { signOut } from 'firebase/auth';
@@ -76,6 +76,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
   const [taxes, setTaxes] = useState<any[]>([]);
   const [processos, setProcessos] = useState<Processo[]>([]);
   const [activeTab, setActiveTab] = useState<'inicio' | 'empresa' | 'obrigacoes' | 'processos' | 'solicitacoes' | 'documentos' | 'calculadoras'>('inicio');
+  const [menuMaisAberto, setMenuMaisAberto] = useState(false);
   const [abaObrigacoes, setAbaObrigacoes] = useState<'agenda' | 'historico'>('agenda');
   const [filtroStatus, setFiltroStatus] = useState<'todos' | 'disponivel' | 'processamento' | 'aguardando'>('todos');
   const [documentos, setDocumentos] = useState<any[]>([]);
@@ -337,35 +338,78 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
         <div className="grid grid-cols-1 gap-10">
 
           <div className="space-y-8">
-            <div className="flex max-w-full bg-white/80 backdrop-blur-md p-1.5 rounded-xl border border-slate-200 w-fit gap-1 overflow-x-auto scrollbar-none shadow-sm">
+            <nav className="relative grid w-full grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-white/90 p-1.5 shadow-sm backdrop-blur-md sm:grid-cols-6" aria-label="Navegação principal">
               {[
                 { id: 'inicio', label: 'Início', icon: LayoutDashboard },
-                { id: 'empresa', label: 'Minha empresa', icon: Landmark },
                 { id: 'obrigacoes', label: 'Obrigações', icon: CalendarDays },
                 { id: 'processos', label: 'Processos', icon: Briefcase },
                 { id: 'solicitacoes', label: 'Solicitações', icon: FileUp },
-                { id: 'documentos', label: 'Documentos PDF', icon: FileText },
-                { id: 'calculadoras', label: 'Cálculos', icon: FileText },
+                { id: 'documentos', label: 'Documentos', icon: FileText },
               ].map(tab => (
                 <button
                   key={tab.id}
-                  onClick={() => setActiveTab(tab.id as any)}
-                  className={`flex items-center gap-2 px-4 sm:px-6 py-2.5 rounded-lg font-semibold text-sm transition-all whitespace-nowrap ${activeTab === tab.id
+                  onClick={() => { setActiveTab(tab.id as any); setMenuMaisAberto(false); }}
+                  className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-2 py-2.5 text-[11px] font-semibold transition-all sm:flex-row sm:gap-2 sm:text-sm ${activeTab === tab.id
                     ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20'
                     : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50'
                     }`}
                 >
-                  <tab.icon size={16} />
-                  {tab.label}
+                  <tab.icon size={16} className="shrink-0" />
+                  <span className="truncate">{tab.label}</span>
                 </button>
               ))}
-              <button
-                onClick={() => onNavigate('meu-contador')}
-                className="flex items-center gap-2 px-4 sm:px-6 py-2.5 rounded-lg font-semibold text-sm transition-all whitespace-nowrap text-slate-500 hover:text-slate-700 hover:bg-slate-50"
-              >
-                <Users size={16} /> Meu Contador
-              </button>
-            </div>
+              <div className="relative min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setMenuMaisAberto(aberto => !aberto)}
+                  aria-expanded={menuMaisAberto}
+                  className={`flex h-full w-full min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-2 py-2.5 text-[11px] font-semibold transition-all sm:flex-row sm:gap-2 sm:text-sm ${activeTab === 'empresa' || activeTab === 'calculadoras'
+                    ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20'
+                    : 'text-slate-400 hover:bg-slate-50 hover:text-slate-600'
+                  }`}
+                >
+                  <MoreHorizontal size={17} className="shrink-0" />
+                  <span>Mais</span>
+                </button>
+
+                {menuMaisAberto && (
+                  <>
+                    <button type="button" aria-label="Fechar menu" className="fixed inset-0 z-20 cursor-default" onClick={() => setMenuMaisAberto(false)} />
+                    <div className="absolute right-0 top-[calc(100%+0.65rem)] z-30 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                      {[
+                        { id: 'empresa', label: 'Minha empresa', description: 'Dados cadastrais e sócios', icon: Landmark },
+                        { id: 'calculadoras', label: 'Cálculos', description: 'Memórias disponibilizadas', icon: Calculator },
+                      ].map(item => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => { setActiveTab(item.id as 'empresa' | 'calculadoras'); setMenuMaisAberto(false); }}
+                          className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition ${activeTab === item.id ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-50'}`}
+                        >
+                          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-50"><item.icon size={16} /></span>
+                          <span className="min-w-0">
+                            <span className="block text-xs font-bold">{item.label}</span>
+                            <span className="block truncate text-[10px] text-slate-400">{item.description}</span>
+                          </span>
+                        </button>
+                      ))}
+                      <div className="my-1 border-t border-slate-100" />
+                      <button
+                        type="button"
+                        onClick={() => { setMenuMaisAberto(false); onNavigate('meu-contador'); }}
+                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-slate-600 transition hover:bg-slate-50"
+                      >
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-50"><Users size={16} /></span>
+                        <span className="min-w-0">
+                          <span className="block text-xs font-bold">Meu Contador</span>
+                          <span className="block truncate text-[10px] text-slate-400">Contato e equipe responsável</span>
+                        </span>
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </nav>
 
             <AnimatePresence mode="wait">
               <motion.div
