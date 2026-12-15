@@ -6,7 +6,7 @@ import {
   CalendarDays, List, LogOut, History, ChevronLeft, ChevronRight, X,
   MessageCircle, ExternalLink, Building2, PlayCircle, Briefcase,
   Bell, Search, User, AlertCircle, Clock, CheckCircle2, Play,
-  FileText, Download, Users, LayoutDashboard, FileUp
+  FileText, Download, Users, LayoutDashboard, FileUp, Landmark
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { signOut } from 'firebase/auth';
@@ -23,6 +23,7 @@ const CalculadorasPortal = lazy(() => import('../components/CalculadorasPortal')
 const SolicitacoesDocumentosPortal = lazy(() => import('../components/SolicitacoesDocumentosPortal'));
 const PortalProcessos = lazy(() => import('../components/PortalProcessos'));
 const PortalDocumentos = lazy(() => import('../components/PortalDocumentos'));
+const DadosEmpresaPortal = lazy(() => import('../components/DadosEmpresaPortal'));
 
 const MESES = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
@@ -74,7 +75,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
   const [obrigacoes, setObrigacoes] = useState<any[]>([]);
   const [taxes, setTaxes] = useState<any[]>([]);
   const [processos, setProcessos] = useState<Processo[]>([]);
-  const [activeTab, setActiveTab] = useState<'inicio' | 'obrigacoes' | 'processos' | 'solicitacoes' | 'documentos' | 'calculadoras'>('inicio');
+  const [activeTab, setActiveTab] = useState<'inicio' | 'empresa' | 'obrigacoes' | 'processos' | 'solicitacoes' | 'documentos' | 'calculadoras'>('inicio');
   const [abaObrigacoes, setAbaObrigacoes] = useState<'agenda' | 'historico'>('agenda');
   const [filtroStatus, setFiltroStatus] = useState<'todos' | 'disponivel' | 'processamento' | 'aguardando'>('todos');
   const [documentos, setDocumentos] = useState<any[]>([]);
@@ -339,6 +340,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
             <div className="flex max-w-full bg-white/80 backdrop-blur-md p-1.5 rounded-xl border border-slate-200 w-fit gap-1 overflow-x-auto scrollbar-none shadow-sm">
               {[
                 { id: 'inicio', label: 'Início', icon: LayoutDashboard },
+                { id: 'empresa', label: 'Minha empresa', icon: Landmark },
                 { id: 'obrigacoes', label: 'Obrigações', icon: CalendarDays },
                 { id: 'processos', label: 'Processos', icon: Briefcase },
                 { id: 'solicitacoes', label: 'Solicitações', icon: FileUp },
@@ -384,6 +386,12 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                     onOpenTab={tab => setActiveTab(tab)}
                     onOpenContador={() => onNavigate('meu-contador')}
                   />
+                )}
+
+                {activeTab === 'empresa' && activeClienteData && (
+                  <Suspense fallback={<TabLoading />}>
+                    <DadosEmpresaPortal clienteId={activeClienteData.clienteId} />
+                  </Suspense>
                 )}
 
                 {activeTab === 'obrigacoes' && (

@@ -11,6 +11,7 @@ import {
   gerarSolicitacoesRecorrentesAgendado as gerarSolicitacoesRecorrentesAgendadoHandler,
 } from './solicitacoesRecorrentes';
 import { dotMcpBridge as dotMcpBridgeHandler, dotMcpUpload as dotMcpUploadHandler, dotMcpCleanupExpiredUploads as dotMcpCleanupExpiredUploadsHandler } from './dotMcp';
+import { consultarDadosEmpresaPortal as consultarDadosEmpresaPortalHandler } from './dadosEmpresa';
 export const dotMcpBridge = dotMcpBridgeHandler;
 export const dotMcpUpload = dotMcpUploadHandler;
 export const dotMcpCleanupExpiredUploads = dotMcpCleanupExpiredUploadsHandler;
@@ -18,6 +19,7 @@ export const gerarObrigacoes = g1;
 export const gerarObrigacoesAgendado = g2;
 export const gerarSolicitacoesRecorrentes = gerarSolicitacoesRecorrentesHandler;
 export const gerarSolicitacoesRecorrentesAgendado = gerarSolicitacoesRecorrentesAgendadoHandler;
+export const consultarDadosEmpresaPortal = consultarDadosEmpresaPortalHandler;
 
 
 const db = admin.firestore();
