@@ -70,7 +70,7 @@ interface DashboardProps {
   onNavigate: (page: PageName) => void;
 }
 
-type PortalActiveTab = 'inicio' | 'empresa' | 'obrigacoes' | 'processos' | 'solicitacoes' | 'documentos' | 'calculadoras';
+type PortalActiveTab = 'inicio' | 'empresa' | 'obrigacoes' | 'processos' | 'solicitacoes' | 'calculadoras';
 
 export default function Dashboard({ onNavigate }: DashboardProps) {
   const { currentUser, clienteData, activeClienteData, empresasDisponiveis, setActiveClienteId, officeData } = useAuth();
@@ -78,6 +78,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
   const [taxes, setTaxes] = useState<any[]>([]);
   const [processos, setProcessos] = useState<Processo[]>([]);
   const [activeTab, setActiveTab] = useState<PortalActiveTab>('inicio');
+  const [abaEmpresa, setAbaEmpresa] = useState<'dados' | 'documentos'>('dados');
   const [menuMobileAberto, setMenuMobileAberto] = useState(false);
   const [abaObrigacoes, setAbaObrigacoes] = useState<'agenda' | 'historico'>('agenda');
   const [filtroStatus, setFiltroStatus] = useState<'todos' | 'disponivel' | 'processamento' | 'aguardando'>('todos');
@@ -268,13 +269,21 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
     { id: 'obrigacoes', label: 'Obrigações', icon: CalendarDays },
     { id: 'processos', label: 'Processos', icon: Briefcase },
     { id: 'solicitacoes', label: 'Solicitações', icon: FileUp },
-    { id: 'documentos', label: 'Documentos', icon: FileText },
     { id: 'calculadoras', label: 'Cálculos', icon: Calculator },
   ];
 
   const selecionarAba = (aba: PortalActiveTab) => {
     setActiveTab(aba);
     setMenuMobileAberto(false);
+  };
+
+  const abrirDestinoPortal = (destino: 'obrigacoes' | 'processos' | 'solicitacoes' | 'documentos') => {
+    if (destino === 'documentos') {
+      setAbaEmpresa('documentos');
+      setActiveTab('empresa');
+      return;
+    }
+    setActiveTab(destino);
   };
 
   const renderNavegacao = () => (
@@ -344,7 +353,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                 processos={processos}
                 solicitacoes={solicitacoesDocumentos}
                 onOpenTributo={tributo => setSelectedTributo(tributo)}
-                onOpenTab={tab => setActiveTab(tab)}
+                onOpenTab={abrirDestinoPortal}
               />
               <button
                 onClick={() => onNavigate('historico')}
@@ -454,15 +463,37 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                     nomeEmpresa={activeClienteData?.nomeEmpresa}
                     nomeEscritorio={officeData?.companyName}
                     onOpenTributo={tributo => setSelectedTributo(tributo)}
-                    onOpenTab={tab => setActiveTab(tab)}
+                    onOpenTab={abrirDestinoPortal}
                     onOpenContador={() => onNavigate('meu-contador')}
                   />
                 )}
 
                 {activeTab === 'empresa' && activeClienteData && (
-                  <Suspense fallback={<TabLoading />}>
-                    <DadosEmpresaPortal clienteId={activeClienteData.clienteId} />
-                  </Suspense>
+                  <div className="space-y-5">
+                    <div className="grid gap-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm sm:inline-grid sm:grid-cols-2">
+                      <button
+                        type="button"
+                        onClick={() => setAbaEmpresa('dados')}
+                        className={`flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-xs font-bold transition ${abaEmpresa === 'dados' ? 'bg-blue-600 text-white shadow-md shadow-blue-200' : 'text-slate-500 hover:bg-slate-50'}`}
+                      >
+                        <Landmark size={15} /> Dados cadastrais
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAbaEmpresa('documentos')}
+                        className={`flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-xs font-bold transition ${abaEmpresa === 'documentos' ? 'bg-blue-600 text-white shadow-md shadow-blue-200' : 'text-slate-500 hover:bg-slate-50'}`}
+                      >
+                        <FileText size={15} /> Pasta digital
+                      </button>
+                    </div>
+                    <Suspense fallback={<TabLoading />}>
+                      {abaEmpresa === 'dados' ? (
+                        <DadosEmpresaPortal clienteId={activeClienteData.clienteId} />
+                      ) : (
+                        <PortalDocumentos documentos={documentos} solicitacoes={solicitacoesDocumentos} />
+                      )}
+                    </Suspense>
+                  </div>
                 )}
 
                 {activeTab === 'obrigacoes' && (
@@ -782,13 +813,6 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                     <PortalProcessos
                       processos={processos}
                       onContact={() => onNavigate('meu-contador')}
-                    />
-                  )}
-
-                  {activeTab === 'documentos' && (
-                    <PortalDocumentos
-                      documentos={documentos}
-                      solicitacoes={solicitacoesDocumentos}
                     />
                   )}
 
