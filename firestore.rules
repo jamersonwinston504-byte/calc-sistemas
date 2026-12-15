@@ -345,7 +345,7 @@ service cloud.firestore {
         && request.resource.data.status == 'recebido'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'status', 'arquivoNome', 'arquivoUrl', 'arquivoPath',
-          'mensagemCliente', 'respondidoEm', 'updatedAt'
+          'tipoResposta', 'mensagemCliente', 'respondidoEm', 'updatedAt'
         ])
       );
     }

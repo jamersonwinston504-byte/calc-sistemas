@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
-import { AlertCircle, Check, CheckCircle2, Clock, ExternalLink, FileText, Plus, Send, Trash2, X } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, Clock, ExternalLink, FileText, MessageSquareText, Plus, Send, Trash2, X } from 'lucide-react';
 import { db } from '../services/firebase';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -18,6 +18,7 @@ interface SolicitacaoDocumento {
   status: StatusSolicitacao;
   arquivoNome?: string | null;
   arquivoUrl?: string | null;
+  tipoResposta?: 'arquivo' | 'sem_movimento' | null;
   mensagemCliente?: string | null;
   respondidoEm?: any;
   createdAt?: any;
@@ -108,6 +109,7 @@ export default function SolicitacoesDocumentosEscritorio({ clienteId, contadorUs
         arquivoNome: null,
         arquivoUrl: null,
         arquivoPath: null,
+        tipoResposta: null,
         mensagemCliente: null,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -219,6 +221,11 @@ export default function SolicitacoesDocumentosEscritorio({ clienteId, contadorUs
                   </div>
                   <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-bold ${status.cls}`}><StatusIcon size={10} /> {status.label}</span>
                 </div>
+                {item.tipoResposta === 'sem_movimento' && (
+                  <div className="mt-2 inline-flex items-center gap-1 rounded-md border border-violet-200 bg-violet-50 px-2 py-1 text-[10px] font-bold text-violet-700">
+                    <MessageSquareText size={11} /> Cliente informou ausência de movimento
+                  </div>
+                )}
                 {item.mensagemCliente && <p className="mt-2 rounded-md bg-slate-50 px-2.5 py-2 text-[11px] text-slate-600">“{item.mensagemCliente}”</p>}
                 <div className="mt-2 flex items-center justify-end gap-1">
                   {item.arquivoUrl && <a href={item.arquivoUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-bold text-blue-600 hover:bg-blue-50"><ExternalLink size={12} /> Abrir arquivo</a>}

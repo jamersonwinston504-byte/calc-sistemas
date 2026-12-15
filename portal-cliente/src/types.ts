@@ -67,6 +67,7 @@ export interface SolicitacaoDocumento {
   arquivoNome?: string | null;
   arquivoUrl?: string | null;
   arquivoPath?: string | null;
+  tipoResposta?: 'arquivo' | 'sem_movimento' | null;
   mensagemCliente?: string | null;
   respondidoEm?: any;
   createdAt?: any;
