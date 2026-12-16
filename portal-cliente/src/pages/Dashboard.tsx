@@ -581,7 +581,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
 
                           <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
                             <div className="xl:col-span-5 space-y-6">
-                              <div className="bg-white border border-slate-200 rounded-lg p-6 shadow-sm">
+                              <div className="bg-white border border-slate-200 rounded-lg p-4 sm:p-6 shadow-sm">
                                 <CalendarioMes
                                   ano={anoSelecionado}
                                   mes={mesSelecionado}
@@ -589,20 +589,6 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                                   onDiaClick={(d) => setDiaFiltro(diaFiltro === d ? null : d)}
                                   diaSelecionado={diaFiltro}
                                 />
-                              </div>
-                              <div className="flex items-center gap-6 px-2">
-                                <div className="flex items-center gap-2">
-                                  <div className="w-2 h-2 rounded-full bg-rose-500" />
-                                  <span className="text-[10px] font-semibold text-slate-400">Pendência</span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  <div className="w-2 h-2 rounded-full bg-amber-400" />
-                                  <span className="text-[10px] font-semibold text-slate-400">Escritório</span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  <div className="w-2 h-2 rounded-full bg-blue-500" />
-                                  <span className="text-[10px] font-semibold text-slate-400">Disponível</span>
-                                </div>
                               </div>
                             </div>
 
