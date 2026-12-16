@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import type { Processo, TributoCalendario } from '../types';
 import { formatCompetenciaBR, formatDataBR, formatTituloObrigacao } from '../utils/portalFormatters';
+import { obrigacaoFoiFinalizada } from '../utils/obrigacaoStatus';
 
 interface PortalOverviewProps {
   tributos: any[];
@@ -41,7 +42,7 @@ export default function PortalOverview({
   onOpenTab,
   onOpenContador,
 }: PortalOverviewProps) {
-  const naoPagos = tributos.filter(t => !t.pagoPeloCliente && t.status !== 'pago');
+  const naoPagos = tributos.filter(t => !obrigacaoFoiFinalizada(t));
   const vencidos = naoPagos.filter(t => {
     const dias = diasParaVencer(t.dataVencimento);
     return dias != null && dias < 0;

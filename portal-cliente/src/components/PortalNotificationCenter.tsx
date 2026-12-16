@@ -6,6 +6,7 @@ import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import type { Processo, SolicitacaoDocumento, TributoCalendario } from '../types';
 import { auth, db } from '../services/firebase';
 import { formatDataBR, formatTituloObrigacao } from '../utils/portalFormatters';
+import { obrigacaoFoiFinalizada } from '../utils/obrigacaoStatus';
 
 type PortalTab = 'obrigacoes' | 'processos' | 'solicitacoes' | 'documentos';
 
@@ -135,7 +136,7 @@ export default function PortalNotificationCenter({
     const items: PortalNotification[] = [];
 
     tributos.forEach(tributo => {
-      if (tributo.pagoPeloCliente || tributo.status === 'pago') return;
+      if (obrigacaoFoiFinalizada(tributo)) return;
       const dias = diasParaVencer(tributo.dataVencimento);
       const aguardando = tributo.status === 'aguardando_cliente' || tributo.aguardandoCliente;
       const version = timestampFrom(tributo.updatedAt) || timestampFrom(tributo.createdAt) || tributo.dataVencimento || 'item';

@@ -18,6 +18,7 @@ import CalendarioMes from '../components/CalendarioMes';
 import PortalOverview from '../components/PortalOverview';
 import PortalNotificationCenter from '../components/PortalNotificationCenter';
 import { formatCompetenciaBR, formatDataBR, formatTituloObrigacao } from '../utils/portalFormatters';
+import { statusHistoricoObrigacao, type StatusHistoricoObrigacao } from '../utils/obrigacaoStatus';
 
 const CalculadorasPortal = lazy(() => import('../components/CalculadorasPortal'));
 const SolicitacoesDocumentosPortal = lazy(() => import('../components/SolicitacoesDocumentosPortal'));
@@ -46,16 +47,6 @@ function resolverStatusPortal(t: any): 'disponivel' | 'processamento' | 'aguarda
 
 function formatarDia(dia: number, mes: number, ano: number): string {
   return `${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')}/${ano}`;
-}
-
-function getStatusHistorico(t: any): 'pago' | 'vencido' | 'em_aberto' {
-  if (t.pagoPeloCliente || t.status === 'pago') return 'pago';
-  if (!t.dataVencimento) return 'em_aberto';
-  const hoje = new Date();
-  hoje.setHours(0, 0, 0, 0);
-  const venc = new Date(t.dataVencimento + 'T00:00:00');
-  if (venc < hoje) return 'vencido';
-  return 'em_aberto';
 }
 
 function formatMoeda(v?: number): string {
@@ -90,7 +81,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
   const [buscaH, setBuscaH] = useState('');
   const [filtroAnoH, setFiltroAnoH] = useState('');
   const [filtroMesH, setFiltroMesH] = useState('');
-  const [filtroStatusH, setFiltroStatusH] = useState<'todos' | 'pago' | 'vencido' | 'em_aberto'>('todos');
+  const [filtroStatusH, setFiltroStatusH] = useState<'todos' | StatusHistoricoObrigacao>('todos');
 
   const [selectedTributo, setSelectedTributo] = useState<TributoCalendario | null>(null);
 
@@ -225,12 +216,12 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
   }, [tributos]);
 
   const qtdVencidos = useMemo(() =>
-    tributos.filter(t => getStatusHistorico(t) === 'vencido').length,
+    tributos.filter(t => statusHistoricoObrigacao(t) === 'vencido').length,
     [tributos]);
 
   const tributosFiltradosH = useMemo(() => {
     return tributos.filter(t => {
-      const statusH = getStatusHistorico(t);
+      const statusH = statusHistoricoObrigacao(t);
       if (filtroStatusH !== 'todos' && statusH !== filtroStatusH) return false;
       if (filtroAnoH && t.dataVencimento && !t.dataVencimento.startsWith(filtroAnoH)) return false;
       if (filtroMesH && t.dataVencimento) {
@@ -683,14 +674,14 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                               </select>
                               {/* Status */}
                               <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-lg p-1">
-                                {(['todos', 'pago', 'vencido', 'em_aberto'] as const).map(s => (
+                                {(['todos', 'pago', 'concluido', 'vencido', 'em_aberto'] as const).map(s => (
                                   <button
                                     key={s}
                                     onClick={() => setFiltroStatusH(s)}
                                     className={`px-3 py-1.5 rounded-md text-[10px] font-semibold transition-all ${filtroStatusH === s
                                       ? s === 'vencido'
                                         ? 'bg-rose-500 text-white'
-                                        : s === 'pago'
+                                        : s === 'pago' || s === 'concluido'
                                           ? 'bg-emerald-500 text-white'
                                           : s === 'em_aberto'
                                             ? 'bg-blue-500 text-white'
@@ -698,7 +689,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                                       : 'text-slate-400 hover:text-slate-600'
                                       }`}
                                   >
-                                    {s === 'todos' ? 'Todos' : s === 'pago' ? 'Pago' : s === 'vencido' ? 'Vencido' : 'Em Aberto'}
+                                    {s === 'todos' ? 'Todos' : s === 'pago' ? 'Pago' : s === 'concluido' ? 'Concluída' : s === 'vencido' ? 'Vencido' : 'Em Aberto'}
                                   </button>
                                 ))}
                               </div>
@@ -728,7 +719,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                                 </thead>
                                 <tbody className="divide-y divide-slate-50">
                                   {tributosFiltradosH.map(t => {
-                                    const stH = getStatusHistorico(t);
+                                    const stH = statusHistoricoObrigacao(t);
                                     return (
                                       <tr
                                         key={`${t.origemColecao || 'obrigacoes'}-${t.id}`}
@@ -744,14 +735,14 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                                         <td className="px-4 py-4 text-xs font-medium text-slate-500">{formatDataBR(t.dataVencimento)}</td>
                                         <td className="px-4 py-4 text-xs font-bold text-slate-700">{formatMoeda(t.valorApurado)}</td>
                                         <td className="px-4 py-4">
-                                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold border ${stH === 'pago'
+                                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold border ${stH === 'pago' || stH === 'concluido'
                                             ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
                                             : stH === 'vencido'
                                               ? 'bg-rose-50 text-rose-700 border-rose-100'
                                               : 'bg-blue-50 text-blue-700 border-blue-100'
                                             }`}>
-                                            {stH === 'pago' ? <CheckCircle2 size={10} /> : stH === 'vencido' ? <AlertCircle size={10} /> : <Clock size={10} />}
-                                            {stH === 'pago' ? 'Pago' : stH === 'vencido' ? 'Vencido' : 'Em Aberto'}
+                                            {stH === 'pago' || stH === 'concluido' ? <CheckCircle2 size={10} /> : stH === 'vencido' ? <AlertCircle size={10} /> : <Clock size={10} />}
+                                            {stH === 'pago' ? 'Pago' : stH === 'concluido' ? 'Concluída' : stH === 'vencido' ? 'Vencido' : 'Em Aberto'}
                                           </span>
                                         </td>
                                         <td className="px-4 py-4">
@@ -789,18 +780,18 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                               </div>
                             ) : (
                               tributosFiltradosH.map(t => {
-                                const stH = getStatusHistorico(t);
+                                const stH = statusHistoricoObrigacao(t);
                                 return (
                                   <div key={`${t.origemColecao || 'obrigacoes'}-${t.id}`} onClick={() => setSelectedTributo(t)} className="cursor-pointer bg-white border border-slate-200 rounded-lg p-5 shadow-sm space-y-3 transition hover:border-blue-200">
                                     <div className="flex items-start justify-between gap-3">
                                       <p className="text-xs font-bold text-slate-800 flex-1">{formatTituloObrigacao(t.titulo)}</p>
-                                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-semibold shrink-0 ${stH === 'pago'
+                                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-semibold shrink-0 ${stH === 'pago' || stH === 'concluido'
                                         ? 'bg-emerald-50 text-emerald-700'
                                         : stH === 'vencido'
                                           ? 'bg-rose-50 text-rose-700'
                                           : 'bg-blue-50 text-blue-700'
                                         }`}>
-                                        {stH === 'pago' ? 'Pago' : stH === 'vencido' ? 'Vencido' : 'Em Aberto'}
+                                        {stH === 'pago' ? 'Pago' : stH === 'concluido' ? 'Concluída' : stH === 'vencido' ? 'Vencido' : 'Em Aberto'}
                                       </span>
                                     </div>
                                     <div className="flex items-center gap-4 text-[10px] font-semibold text-slate-400">
