@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Calculator, Users, Clock, Zap, BarChart3, CheckCircle2,
-  TrendingUp, TrendingDown, FileText, Layout
+  TrendingUp, TrendingDown, FileText, Layout, ListChecks
 } from 'lucide-react';
 import { db } from '../services/firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
@@ -33,6 +33,7 @@ export default function Dashboard({
   const [clientesCount, setClientesCount] = useState(0);
   const [listaClientes, setListaClientes] = useState<Cliente[]>([]);
   const [realObrigacoes, setRealObrigacoes] = useState<Obrigacao[]>([]);
+  const [listaTarefas, setListaTarefas] = useState<any[]>([]);
   const [loadingRealData, setLoadingRealData] = useState(true);
 
   // Buscar dados reais do Firestore
@@ -111,7 +112,17 @@ export default function Dashboard({
       (err) => console.error("Erro listener processos:", err)
     );
 
-    // 6. Automação de Obrigações Recorrentes
+    // 6. Tarefas pontuais do escritório
+    const qTarefas = query(
+      collection(db, 'tarefas_escritorio'),
+      where('userId', '==', officeId)
+    );
+    const unsubTarefas = onSnapshot(qTarefas,
+      (snap) => setListaTarefas(snap.docs.map(d => ({ id: d.id, ...d.data() }))),
+      (err) => console.error("Erro listener tarefas:", err)
+    );
+
+    // 7. Automação de Obrigações Recorrentes
 
     return () => {
       unsubProcessos();
@@ -119,6 +130,7 @@ export default function Dashboard({
       unsubFinanceiro();
       unsubObrigacoes();
       unsubTodosProcessos();
+      unsubTarefas();
     };
   }, [currentUser, userData?.officeId]);
 
@@ -229,6 +241,7 @@ export default function Dashboard({
 
   const clientesFiltrados = useMemo(() => filterByPeriod(listaClientes, 'createdAt'), [listaClientes, filterByPeriod]);
   const processosFiltrados = useMemo(() => filterByPeriod(listaProcessos, 'createdAt'), [listaProcessos, filterByPeriod]);
+  const tarefasFiltradas = useMemo(() => filterByPeriod(listaTarefas, 'createdAt'), [listaTarefas, filterByPeriod]);
   
   const filteredObrigacoes = useMemo(() => filterByPeriod(obrigacoesBase, 'dataVencimento'), [obrigacoesBase, filterByPeriod]);
   const filteredStats = useMemo(() => filterByPeriod(statistics, 'data'), [statistics, filterByPeriod]);
@@ -278,11 +291,22 @@ export default function Dashboard({
       sub: periodo === 'total' ? 'Workflows ativos' : 'Iniciados no período',
       badge: false
     },
+    {
+      id: 'tarefas-escritorio',
+      label: periodo === 'total' ? 'Tarefas abertas' : `Novas tarefas (${periodLabel})`,
+      value: periodo === 'total' ? listaTarefas.filter(t => t.status !== 'concluido').length : tarefasFiltradas.length,
+      icon: <ListChecks size={18} />,
+      color: 'text-violet-600',
+      bg: 'bg-violet-50',
+      border: 'border-violet-100',
+      sub: periodo === 'total' ? 'Ações internas pendentes' : 'Criadas no período',
+      badge: false
+    },
   ];
 
   const popularTools = [
     { label: 'Novo Processo', sub: 'Serviços', action: () => onNavigate('processos', { action: 'new' }) },
-    { label: 'Fluxo de Processos', sub: 'Gestão', action: () => onNavigate('processos') },
+    { label: 'Central de Trabalho', sub: 'Agenda operacional', action: () => onNavigate('central-trabalho') },
     { label: 'Utilitários de Escritório', sub: 'PDF, XML e Dados', action: () => onNavigate('ferramentas-pdf') },
     { label: 'Financeiro', sub: 'Gestão de Caixa', action: () => onNavigate('financeiro') },
   ];
@@ -334,7 +358,7 @@ export default function Dashboard({
       </div>
 
       {/* KPI Section */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
         {stats.map((stat, idx) => (
           <div
             key={idx}
@@ -342,6 +366,7 @@ export default function Dashboard({
               if (stat.id === 'obrigacoes') onNavigate('obrigacoes', { filter: 'pending' });
               else if (stat.id === 'clientes') onNavigate('clientes');
               else if (stat.id === 'processos') onNavigate('processos');
+              else if (stat.id === 'tarefas-escritorio') onNavigate('tarefas-escritorio');
             }}
             className={`
               bg-white border border-slate-200 rounded-xl p-4 transition-all duration-300 group flex flex-col justify-between relative overflow-hidden

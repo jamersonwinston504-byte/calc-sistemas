@@ -3,7 +3,7 @@ import {
   LayoutGrid, CheckSquare, Layers, Calculator, Zap, ShieldCheck,
   Users, CreditCard, HelpCircle, User, LogOut,
   Receipt, Contact, BarChart3, FileText, DollarSign,
-  ChevronDown, ChevronRight, BookOpen, Lock, FileUp
+  ChevronDown, ChevronRight, BookOpen, Lock, FileUp, ClipboardList, CalendarRange
 } from 'lucide-react';
 import { Page } from '../types';
 import { useAuth } from '../contexts/AuthContext';
@@ -73,9 +73,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const menuItems: MenuItem[] = [
     { id: 'dashboard', label: 'Painel', icon: LayoutGrid },
+    { id: 'central-trabalho', label: 'Central de Trabalho', icon: CalendarRange },
     { id: 'monitor-fiscal', label: 'Monitor Fiscal', icon: ShieldCheck },
     { id: 'obrigacoes', label: 'Obrigações', icon: CheckSquare },
     { id: 'processos', label: 'Processos', icon: Layers },
+    { id: 'tarefas-escritorio', label: 'Tarefas', icon: ClipboardList },
     { id: 'solicitacoes-documentos', label: 'Solicitações', icon: FileUp },
     { 
       id: 'calculators-group', 

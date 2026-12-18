@@ -37,6 +37,8 @@ import BaseJuridica from './pages/BaseJuridica';
 import GuiasManuais from './pages/GuiasManuais';
 import MonitorFiscal from './pages/MonitorFiscal';
 import SolicitacoesDocumentos from './pages/SolicitacoesDocumentos';
+import TarefasEscritorio from './pages/TarefasEscritorio';
+import CentralTrabalho from './pages/CentralTrabalho';
 
 // Components
 import { Sidebar } from './components/Sidebar';
@@ -54,10 +56,12 @@ import { PainelGestao } from './components/PainelGestao';
 
 const PAGE_TITLES: Record<string, string> = {
   dashboard: 'Painel de controle',
+  'central-trabalho': 'Central de Trabalho',
   'monitor-fiscal': 'Monitor Fiscal',
   financeiro: 'Movimentação financeira',
   obrigacoes: 'Cronograma de obrigações',
   processos: 'Gestão de processos',
+  'tarefas-escritorio': 'Tarefas do escritório',
   'solicitacoes-documentos': 'Solicitações de documentos',
   clientes: 'Base de clientes',
   equipe: 'Gestão de time',
@@ -202,9 +206,11 @@ export default function App() {
 
   const searchItems = useMemo(() => ([
     { page: 'dashboard' as Page, title: 'Painel de Controle', keywords: 'inicio dashboard resumo indicadores' },
+    { page: 'central-trabalho' as Page, title: 'Central de Trabalho', keywords: 'agenda calendario fila obrigacoes processos tarefas prazos equipe' },
     { page: 'monitor-fiscal' as Page, title: 'Monitor Fiscal', keywords: 'fiscal pendencias certidoes regularidade clientes cnpj' },
     { page: 'obrigacoes' as Page, title: 'ObrigaÃ§Ãµes', keywords: 'matriz agenda prazos vencimentos tarefas modelos vinculos' },
     { page: 'processos' as Page, title: 'Processos', keywords: 'legalizacao abertura alteracao acompanhamento etapas' },
+    { page: 'tarefas-escritorio' as Page, title: 'Tarefas do Escritório', keywords: 'tarefas internas pontuais equipe carteira clientes prazo prioridade' },
     { page: 'solicitacoes-documentos' as Page, title: 'Solicitações de Documentos', keywords: 'cliente portal solicitar receber arquivo documento upload pendente' },
     { page: 'clientes' as Page, title: 'Clientes', keywords: 'crm empresas carteira cadastro contatos documentos' },
     { page: 'financeiro' as Page, title: 'Financeiro', keywords: 'caixa dre receitas despesas cobrancas' },
@@ -382,6 +388,9 @@ export default function App() {
       case 'monitor-fiscal':
         return <MonitorFiscal />;
 
+      case 'central-trabalho':
+        return <CentralTrabalho onNavigate={handleNavigate} />;
+
       case 'reports':
         return (
           <ReportsPage
@@ -425,6 +434,9 @@ export default function App() {
 
       case 'processos':
         return <Processos onNavigate={handleNavigate} initialAction={(reportData as any)?.action} />;
+
+      case 'tarefas-escritorio':
+        return <TarefasEscritorio initialTaskId={(reportData as any)?.tarefaId} />;
 
       case 'solicitacoes-documentos':
         return <SolicitacoesDocumentos onNavigate={handleNavigate} />;

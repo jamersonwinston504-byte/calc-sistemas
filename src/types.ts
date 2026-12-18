@@ -458,6 +458,40 @@ export interface Funcionario {
  updatedAt?: any;
 }
 
+export type TarefaEscritorioStatus = 'pendente' | 'em_andamento' | 'concluido';
+export type TarefaClienteStatus = 'pendente' | 'em_andamento' | 'concluido' | 'nao_aplica' | 'bloqueado';
+export type TarefaPrioridade = 'baixa' | 'media' | 'alta' | 'urgente';
+
+export interface TarefaEscritorioCliente {
+  clienteId: string;
+  nomeCliente: string;
+  status: TarefaClienteStatus;
+  observacao?: string;
+  atualizadoEm?: any;
+  concluidoEm?: any;
+}
+
+export interface TarefaEscritorio {
+  id: string;
+  userId: string;
+  titulo: string;
+  descricao?: string;
+  prazo?: string;
+  prioridade: TarefaPrioridade;
+  status: TarefaEscritorioStatus;
+  escopo: 'escritorio' | 'clientes';
+  departamentoId?: string;
+  departamentoNome?: string;
+  responsavelId?: string;
+  responsavelNome?: string;
+  clientes: TarefaEscritorioCliente[];
+  createdBy?: string;
+  createdByNome?: string;
+  createdAt?: any;
+  updatedAt?: any;
+  concluidoEm?: any;
+}
+
 export type UserStatus = 'ativo' | 'inativo' | 'pendente' | 'pagamento_falhou';
 export type UserRole = 'admin' | 'manager' | 'leader' | 'staff' | 'viewer';
 export type AppThemeId = 'blue' | 'red' | 'purple' | 'green' | 'pink' | 'orange' | 'gray';
@@ -572,6 +606,7 @@ export interface TemplateProcesso {
 
 export type Page =
   | 'dashboard'
+  | 'central-trabalho'
   | 'monitor-fiscal'
   | 'clientes'
   | 'equipe'
@@ -620,6 +655,7 @@ export type Page =
   | 'financeiro'
   | 'obrigacoes'
   | 'processos'
+  | 'tarefas-escritorio'
   | 'solicitacoes-documentos'
   | 'ferramentas-pdf'
   | 'calculadoraFiscal'

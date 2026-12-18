@@ -1,0 +1,282 @@
+import { useEffect, useMemo, useState } from 'react';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import {
+  AlertTriangle, ArrowRight, BriefcaseBusiness, CalendarClock, CalendarDays,
+  CheckCircle2, ChevronLeft, ChevronRight, Circle, Clock3, Filter, Layers3,
+  ListChecks, Search, UserRound, UsersRound,
+} from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import { db } from '../services/firebase';
+import type { Cliente, Obrigacao, Page, Processo, TarefaEscritorio } from '../types';
+
+type TipoItem = 'obrigacao' | 'processo' | 'tarefa';
+type StatusUnificado = 'pendente' | 'em_andamento' | 'aguardando_cliente' | 'bloqueado' | 'concluido' | 'atrasado';
+
+interface ItemCentral {
+  id: string;
+  origemId: string;
+  tipo: TipoItem;
+  titulo: string;
+  subtitulo?: string;
+  data?: string;
+  status: StatusUnificado;
+  clienteId?: string;
+  clienteNome?: string;
+  responsavelId?: string;
+  responsavelNome?: string;
+  departamentoId?: string;
+  departamentoNome?: string;
+  prioridade?: string;
+  source: any;
+}
+
+const tipoConfig: Record<TipoItem, { label: string; cor: string; fundo: string; borda: string; ponto: string }> = {
+  obrigacao: { label: 'Obrigação', cor: 'text-amber-700', fundo: 'bg-amber-50', borda: 'border-amber-100', ponto: 'bg-amber-500' },
+  processo: { label: 'Processo', cor: 'text-violet-700', fundo: 'bg-violet-50', borda: 'border-violet-100', ponto: 'bg-violet-500' },
+  tarefa: { label: 'Tarefa', cor: 'text-blue-700', fundo: 'bg-blue-50', borda: 'border-blue-100', ponto: 'bg-blue-500' },
+};
+
+const statusConfig: Record<StatusUnificado, { label: string; classe: string }> = {
+  pendente: { label: 'Pendente', classe: 'bg-slate-100 text-slate-600' },
+  em_andamento: { label: 'Em andamento', classe: 'bg-blue-50 text-blue-700' },
+  aguardando_cliente: { label: 'Aguardando cliente', classe: 'bg-amber-50 text-amber-700' },
+  bloqueado: { label: 'Bloqueado', classe: 'bg-violet-50 text-violet-700' },
+  concluido: { label: 'Concluído', classe: 'bg-emerald-50 text-emerald-700' },
+  atrasado: { label: 'Atrasado', classe: 'bg-rose-50 text-rose-700' },
+};
+
+const meses = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const diasSemana = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const hojeIso = () => new Date().toLocaleDateString('en-CA');
+
+function dataIso(value: any): string | undefined {
+  if (!value) return undefined;
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10);
+  const date = typeof value?.toDate === 'function' ? value.toDate() : new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : date.toLocaleDateString('en-CA');
+}
+
+function formatarData(value?: string) {
+  if (!value) return 'Sem prazo';
+  const [ano, mes, dia] = value.split('-');
+  return `${dia}/${mes}/${ano}`;
+}
+
+function nomeCliente(clientes: Map<string, Cliente>, clienteId?: string) {
+  return clienteId ? clientes.get(clienteId)?.nome_empresa : undefined;
+}
+
+function statusComPrazo(status: StatusUnificado, data?: string): StatusUnificado {
+  if (status !== 'concluido' && data && data < hojeIso()) return 'atrasado';
+  return status;
+}
+
+function proximaEtapa(processo: Processo) {
+  return [...(processo.etapas || [])]
+    .filter(etapa => !etapa.concluido)
+    .sort((a, b) => (a.ordem || 0) - (b.ordem || 0))[0];
+}
+
+export default function CentralTrabalho({ onNavigate }: { onNavigate: (page: Page, data?: any) => void }) {
+  const { currentUser, userData } = useAuth();
+  const officeId = userData?.officeId || currentUser?.uid || '';
+  const agora = new Date();
+  const [mes, setMes] = useState(agora.getMonth());
+  const [ano, setAno] = useState(agora.getFullYear());
+  const [diaSelecionado, setDiaSelecionado] = useState<number | null>(agora.getDate());
+  const [obrigacoes, setObrigacoes] = useState<Obrigacao[]>([]);
+  const [processos, setProcessos] = useState<Processo[]>([]);
+  const [tarefas, setTarefas] = useState<TarefaEscritorio[]>([]);
+  const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [tipo, setTipo] = useState<'todos' | TipoItem>('todos');
+  const [busca, setBusca] = useState('');
+  const [clienteId, setClienteId] = useState('');
+  const [responsavelId, setResponsavelId] = useState('');
+  const [minhaFila, setMinhaFila] = useState(false);
+  const [mostrarConcluidos, setMostrarConcluidos] = useState(false);
+
+  useEffect(() => {
+    if (!officeId) return;
+    const unsubs = [
+      onSnapshot(query(collection(db, 'obrigacoes'), where('userId', '==', officeId)), snap => {
+        setObrigacoes(snap.docs.map(item => ({ id: item.id, ...item.data() } as Obrigacao)));
+        setLoading(false);
+      }, () => setLoading(false)),
+      onSnapshot(query(collection(db, 'processos'), where('userId', '==', officeId)), snap => setProcessos(snap.docs.map(item => ({ id: item.id, ...item.data() } as Processo)))),
+      onSnapshot(query(collection(db, 'tarefas_escritorio'), where('userId', '==', officeId)), snap => setTarefas(snap.docs.map(item => ({ id: item.id, ...item.data() } as TarefaEscritorio)))),
+      onSnapshot(query(collection(db, 'clientes'), where('userId', '==', officeId)), snap => setClientes(snap.docs.map(item => ({ id: item.id, ...item.data() } as Cliente)))),
+    ];
+    return () => unsubs.forEach(unsub => unsub());
+  }, [officeId]);
+
+  const clientesMap = useMemo(() => new Map(clientes.map(item => [item.id, item])), [clientes]);
+
+  const itens = useMemo<ItemCentral[]>(() => {
+    const itemsObrigacoes = obrigacoes.map(item => {
+      const data = dataIso(item.dataVencimento);
+      let status: StatusUnificado = item.status === 'concluido' ? 'concluido' : item.status === 'aguardando_cliente' ? 'aguardando_cliente' : item.status === 'em_andamento' ? 'em_andamento' : 'pendente';
+      status = statusComPrazo(status, data);
+      return {
+        id: `obrigacao-${item.id}`,
+        origemId: item.id,
+        tipo: 'obrigacao' as const,
+        titulo: item.titulo,
+        subtitulo: item.mesCompetencia || item.competencia || undefined,
+        data,
+        status,
+        clienteId: item.clienteId,
+        clienteNome: nomeCliente(clientesMap, item.clienteId),
+        responsavelId: item.responsavelId,
+        responsavelNome: (item as any).responsavelNome,
+        departamentoId: (item as any).departamentoId,
+        departamentoNome: (item as any).departamentoNome,
+        prioridade: item.prioridade,
+        source: item,
+      };
+    });
+
+    const itemsProcessos = processos.map(item => {
+      const etapa = proximaEtapa(item);
+      const data = dataIso(etapa?.dataLimite || etapa?.dataPrevista || item.dataEntregaEstimada);
+      const concluido = item.status === 'concluido' || !etapa;
+      let status: StatusUnificado = concluido ? 'concluido' : item.status === 'suspenso' ? 'bloqueado' : 'em_andamento';
+      status = statusComPrazo(status, data);
+      return {
+        id: `processo-${item.id}`,
+        origemId: item.id,
+        tipo: 'processo' as const,
+        titulo: item.titulo,
+        subtitulo: etapa ? `Próxima etapa: ${etapa.titulo}` : 'Processo concluído',
+        data,
+        status,
+        clienteId: item.clienteId,
+        clienteNome: nomeCliente(clientesMap, item.clienteId),
+        responsavelId: etapa?.responsavelId || item.responsavelId,
+        responsavelNome: etapa?.responsavelNome || (item as any).responsavelNome,
+        departamentoId: (item as any).departamentoId,
+        departamentoNome: item.categoria,
+        source: item,
+      };
+    });
+
+    const itemsTarefas = tarefas.map(item => {
+      const data = dataIso(item.prazo);
+      let status: StatusUnificado = item.status;
+      status = statusComPrazo(status, data);
+      return {
+        id: `tarefa-${item.id}`,
+        origemId: item.id,
+        tipo: 'tarefa' as const,
+        titulo: item.titulo,
+        subtitulo: item.escopo === 'clientes' ? `${item.clientes.filter(cliente => cliente.status === 'concluido' || cliente.status === 'nao_aplica').length} de ${item.clientes.length} clientes finalizados` : 'Tarefa interna do escritório',
+        data,
+        status,
+        responsavelId: item.responsavelId,
+        responsavelNome: item.responsavelNome,
+        departamentoId: item.departamentoId,
+        departamentoNome: item.departamentoNome,
+        prioridade: item.prioridade,
+        source: item,
+      };
+    });
+    return [...itemsObrigacoes, ...itemsProcessos, ...itemsTarefas];
+  }, [clientesMap, obrigacoes, processos, tarefas]);
+
+  const responsaveis = useMemo(() => {
+    const mapa = new Map<string, string>();
+    itens.forEach(item => { if (item.responsavelId) mapa.set(item.responsavelId, item.responsavelNome || 'Responsável'); });
+    return [...mapa.entries()].map(([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome));
+  }, [itens]);
+
+  const itensFiltrados = useMemo(() => itens.filter(item => {
+    if (!mostrarConcluidos && item.status === 'concluido') return false;
+    if (tipo !== 'todos' && item.tipo !== tipo) return false;
+    if (clienteId && item.clienteId !== clienteId) return false;
+    if (responsavelId && item.responsavelId !== responsavelId) return false;
+    if (minhaFila && item.responsavelId !== currentUser?.uid) return false;
+    const termo = busca.trim().toLowerCase();
+    if (termo && !`${item.titulo} ${item.subtitulo || ''} ${item.clienteNome || ''} ${item.responsavelNome || ''}`.toLowerCase().includes(termo)) return false;
+    return true;
+  }), [busca, clienteId, currentUser?.uid, itens, minhaFila, mostrarConcluidos, responsavelId, tipo]);
+
+  const primeiroDia = new Date(ano, mes, 1).getDay();
+  const ultimoDia = new Date(ano, mes + 1, 0).getDate();
+  const celulas: (number | null)[] = [...Array(primeiroDia).fill(null), ...Array.from({ length: ultimoDia }, (_, index) => index + 1)];
+  while (celulas.length % 7) celulas.push(null);
+
+  const itensMes = itensFiltrados.filter(item => item.data?.startsWith(`${ano}-${String(mes + 1).padStart(2, '0')}`));
+  const porDia = new Map<number, ItemCentral[]>();
+  itensMes.forEach(item => {
+    const dia = Number(item.data?.slice(8, 10));
+    porDia.set(dia, [...(porDia.get(dia) || []), item]);
+  });
+  const dataSelecionada = diaSelecionado ? `${ano}-${String(mes + 1).padStart(2, '0')}-${String(diaSelecionado).padStart(2, '0')}` : '';
+  const itensDia = itensFiltrados.filter(item => item.data === dataSelecionada).sort((a, b) => a.tipo.localeCompare(b.tipo));
+  const semPrazo = itensFiltrados.filter(item => !item.data);
+
+  const resumo = useMemo(() => {
+    const hoje = hojeIso();
+    const limite = new Date(`${hoje}T12:00:00`);
+    limite.setDate(limite.getDate() + 7);
+    const ate = limite.toLocaleDateString('en-CA');
+    return {
+      hoje: itensFiltrados.filter(item => item.data === hoje).length,
+      atrasados: itensFiltrados.filter(item => item.status === 'atrasado').length,
+      proximos: itensFiltrados.filter(item => item.data && item.data > hoje && item.data <= ate).length,
+      semPrazo: semPrazo.length,
+    };
+  }, [itensFiltrados, semPrazo.length]);
+
+  const navegarMes = (direcao: number) => {
+    const data = new Date(ano, mes + direcao, 1);
+    setAno(data.getFullYear());
+    setMes(data.getMonth());
+    setDiaSelecionado(null);
+  };
+
+  const abrirItem = (item: ItemCentral) => {
+    if (item.tipo === 'obrigacao') onNavigate('obrigacoes', { selectedObrigacao: item.source });
+    if (item.tipo === 'processo') onNavigate('processos');
+    if (item.tipo === 'tarefa') onNavigate('tarefas-escritorio', { tarefaId: item.origemId });
+  };
+
+  return <div className="min-h-full bg-slate-50 px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-600">Operação unificada</p><h1 className="mt-1 text-2xl font-bold text-slate-900">Central de Trabalho</h1><p className="mt-1 text-sm text-slate-500">Obrigações, próximas etapas de processos e tarefas em uma única agenda.</p></div><button onClick={() => onNavigate('tarefas-escritorio')} className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-blue-200 hover:bg-blue-700"><ListChecks size={18} /> Nova tarefa</button></div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[
+        { label: 'Para hoje', value: resumo.hoje, icon: CalendarDays, cor: 'text-blue-600', bg: 'bg-blue-50' },
+        { label: 'Atrasados', value: resumo.atrasados, icon: AlertTriangle, cor: 'text-rose-600', bg: 'bg-rose-50' },
+        { label: 'Próximos 7 dias', value: resumo.proximos, icon: CalendarClock, cor: 'text-amber-700', bg: 'bg-amber-50' },
+        { label: 'Sem prazo', value: resumo.semPrazo, icon: Clock3, cor: 'text-slate-600', bg: 'bg-slate-100' },
+      ].map(card => <div key={card.label} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-center justify-between"><div><p className="text-xs font-semibold text-slate-500">{card.label}</p><p className="mt-2 text-2xl font-bold text-slate-900">{card.value}</p></div><div className={`flex h-11 w-11 items-center justify-center rounded-xl ${card.bg} ${card.cor}`}><card.icon size={20} /></div></div></div>)}</div>
+
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><div className="grid gap-3 lg:grid-cols-[1fr_auto_auto_auto]">
+        <div className="relative"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input value={busca} onChange={event => setBusca(event.target.value)} placeholder="Buscar por atividade, cliente ou responsável..." className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-blue-400 focus:bg-white" /></div>
+        <select value={clienteId} onChange={event => setClienteId(event.target.value)} className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-600 outline-none"><option value="">Todos os clientes</option>{clientes.filter(item => item.status !== 'inativo').sort((a, b) => a.nome_empresa.localeCompare(b.nome_empresa)).map(item => <option key={item.id} value={item.id}>{item.nome_empresa}</option>)}</select>
+        <select value={responsavelId} onChange={event => setResponsavelId(event.target.value)} className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-600 outline-none"><option value="">Todos os responsáveis</option>{responsaveis.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}</select>
+        <button onClick={() => setMinhaFila(value => !value)} className={`inline-flex items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-xs font-bold ${minhaFila ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-slate-200 text-slate-600'}`}><UserRound size={15} /> Minha fila</button>
+      </div><div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3"><Filter size={15} className="text-slate-400" />{(['todos', 'obrigacao', 'processo', 'tarefa'] as const).map(value => <button key={value} onClick={() => setTipo(value)} className={`rounded-full px-3 py-1.5 text-xs font-bold ${tipo === value ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-500'}`}>{value === 'todos' ? 'Todos' : tipoConfig[value].label}</button>)}<label className="ml-auto flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-500"><input type="checkbox" checked={mostrarConcluidos} onChange={event => setMostrarConcluidos(event.target.checked)} className="h-4 w-4 rounded accent-blue-600" /> Mostrar concluídos</label></div></div>
+
+      {loading ? <div className="flex min-h-72 items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" /></div> : <div className="grid gap-6 xl:grid-cols-[minmax(560px,1fr)_minmax(360px,0.75fr)]">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"><div className="mb-5 flex items-center justify-between"><button onClick={() => navegarMes(-1)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-blue-600"><ChevronLeft size={20} /></button><div className="text-center"><h2 className="text-base font-bold text-slate-900">{meses[mes]} de {ano}</h2><p className="text-xs text-slate-400">Clique em um dia para ver a fila</p></div><button onClick={() => navegarMes(1)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-blue-600"><ChevronRight size={20} /></button></div>
+          <div className="grid grid-cols-7 border-b border-slate-100 pb-3">{diasSemana.map(dia => <div key={dia} className="text-center text-xs font-bold text-slate-400">{dia}</div>)}</div>
+          <div className="mt-2 grid grid-cols-7 gap-1.5 sm:gap-2">{celulas.map((dia, index) => { if (!dia) return <div key={index} />; const items = porDia.get(dia) || []; const selecionado = diaSelecionado === dia; const hoje = ano === agora.getFullYear() && mes === agora.getMonth() && dia === agora.getDate(); const contagens = (['obrigacao', 'processo', 'tarefa'] as TipoItem[]).map(t => ({ tipo: t, quantidade: items.filter(item => item.tipo === t).length })).filter(item => item.quantidade); return <button key={index} onClick={() => setDiaSelecionado(dia)} className={`relative min-h-16 rounded-lg border p-1.5 transition sm:min-h-[82px] ${selecionado ? 'border-blue-600 bg-blue-600 text-white shadow-lg shadow-blue-200' : hoje ? 'border-blue-200 bg-blue-50 text-blue-800' : items.length ? 'border-slate-200 bg-slate-50 text-slate-900 hover:border-blue-300' : 'border-transparent text-slate-500 hover:bg-slate-50'}`}><span className="block text-sm font-extrabold sm:text-base">{dia}</span>{contagens.length > 0 && <span className="absolute bottom-1.5 left-1/2 flex -translate-x-1/2 gap-1">{contagens.map(item => <span key={item.tipo} title={`${item.quantidade} ${tipoConfig[item.tipo].label.toLowerCase()}`} className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[9px] font-extrabold text-white ${tipoConfig[item.tipo].ponto}`}>{item.quantidade}</span>)}</span>}</button>; })}</div>
+          <div className="mt-6 flex flex-wrap justify-center gap-5 border-t border-slate-100 pt-4">{(Object.entries(tipoConfig) as [TipoItem, typeof tipoConfig[TipoItem]][]).map(([id, config]) => <div key={id} className="flex items-center gap-2"><span className={`h-3 w-3 rounded-full ${config.ponto}`} /><span className="text-xs font-bold text-slate-600">{config.label}</span></div>)}</div>
+        </div>
+
+        <div className="space-y-4"><div className="flex items-end justify-between px-1"><div><p className="text-xs font-bold uppercase tracking-wider text-blue-600">Agenda do dia</p><h2 className="mt-1 text-lg font-bold text-slate-900">{diaSelecionado ? `${String(diaSelecionado).padStart(2, '0')} de ${meses[mes]}` : 'Selecione uma data'}</h2></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">{itensDia.length} itens</span></div><div className="max-h-[620px] space-y-3 overflow-y-auto pr-1">{itensDia.length === 0 ? <div className="rounded-xl border border-dashed border-slate-300 bg-white py-16 text-center"><CalendarDays size={28} className="mx-auto text-slate-300" /><p className="mt-3 text-sm font-bold text-slate-600">Nenhum item nesta data</p><p className="mt-1 text-xs text-slate-400">Use os filtros ou escolha outro dia.</p></div> : itensDia.map(item => <ItemCard key={item.id} item={item} onOpen={() => abrirItem(item)} />)}</div></div>
+      </div>}
+
+      {!loading && semPrazo.length > 0 && <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><div className="mb-4 flex items-center justify-between"><div><h2 className="text-base font-bold text-slate-900">Sem prazo definido</h2><p className="text-xs text-slate-500">Itens que precisam receber uma data para entrar no calendário.</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">{semPrazo.length}</span></div><div className="grid gap-3 lg:grid-cols-2">{semPrazo.slice(0, 8).map(item => <ItemCard key={item.id} item={item} onOpen={() => abrirItem(item)} />)}</div>{semPrazo.length > 8 && <p className="mt-3 text-center text-xs font-semibold text-slate-400">Exibindo 8 de {semPrazo.length} itens sem prazo.</p>}</div>}
+    </div>
+  </div>;
+}
+
+function ItemCard({ item, onOpen }: { item: ItemCentral; onOpen: () => void }) {
+  const tipo = tipoConfig[item.tipo];
+  const status = statusConfig[item.status];
+  const Icon = item.tipo === 'obrigacao' ? CalendarClock : item.tipo === 'processo' ? Layers3 : ListChecks;
+  return <button onClick={onOpen} className="group w-full rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-200 hover:shadow-md"><div className="flex items-start gap-3"><div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${tipo.fundo} ${tipo.borda} ${tipo.cor}`}><Icon size={19} /></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className={`rounded-full border px-2 py-0.5 text-[9px] font-bold ${tipo.fundo} ${tipo.borda} ${tipo.cor}`}>{tipo.label}</span><span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${status.classe}`}>{status.label}</span></div><p className="mt-2 truncate text-sm font-bold text-slate-900 group-hover:text-blue-700">{item.titulo}</p>{item.subtitulo && <p className="mt-0.5 truncate text-xs text-slate-500">{item.subtitulo}</p>}<div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[10px] font-semibold text-slate-400">{item.clienteNome && <span className="flex items-center gap-1"><UsersRound size={12} />{item.clienteNome}</span>}<span className="flex items-center gap-1"><CalendarDays size={12} />{formatarData(item.data)}</span>{item.responsavelNome && <span className="flex items-center gap-1"><UserRound size={12} />{item.responsavelNome}</span>}</div></div><ArrowRight size={17} className="mt-1 shrink-0 text-slate-300 transition group-hover:translate-x-1 group-hover:text-blue-500" /></div></button>;
+}

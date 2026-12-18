@@ -213,6 +213,16 @@ service cloud.firestore {
       allow update: if isResourceOwner(resource.data.userId);
     }
 
+    // ── Tarefas pontuais do escritório ──
+    match /tarefas_escritorio/{docId} {
+      allow read: if isResourceOwner(resource.data.userId);
+      allow create: if isResourceOwner(request.resource.data.userId);
+      allow update: if isResourceOwner(resource.data.userId) &&
+                    isResourceOwner(request.resource.data.userId);
+      allow delete: if isResourceOwner(resource.data.userId) &&
+                    (isAdminOrManager() || request.auth.uid == resource.data.userId);
+    }
+
     // ── Stripe ──
     match /customers/{uid} {
       allow read: if isOwner(uid);
