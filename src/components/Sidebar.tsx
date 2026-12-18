@@ -35,6 +35,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const { userData, isModuloBloqueado } = useAuth();
 
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
+    'work-group': true,
     'calculators-group': true,
     'utilities-group': false,
     'registration-group': false,
@@ -73,11 +74,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const menuItems: MenuItem[] = [
     { id: 'dashboard', label: 'Painel', icon: LayoutGrid },
-    { id: 'central-trabalho', label: 'Central de Trabalho', icon: CalendarRange },
+    {
+      id: 'work-group',
+      label: 'Central de Trabalho',
+      icon: CalendarRange,
+      children: [
+        { id: 'central-trabalho', label: 'Visão geral', icon: CalendarRange },
+        { id: 'obrigacoes', label: 'Obrigações', icon: CheckSquare },
+        { id: 'processos', label: 'Processos', icon: Layers },
+        { id: 'tarefas-escritorio', label: 'Tarefas', icon: ClipboardList },
+      ],
+    },
     { id: 'monitor-fiscal', label: 'Monitor Fiscal', icon: ShieldCheck },
-    { id: 'obrigacoes', label: 'Obrigações', icon: CheckSquare },
-    { id: 'processos', label: 'Processos', icon: Layers },
-    { id: 'tarefas-escritorio', label: 'Tarefas', icon: ClipboardList },
     { id: 'solicitacoes-documentos', label: 'Solicitações', icon: FileUp },
     { 
       id: 'calculators-group', 

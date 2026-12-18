@@ -164,33 +164,31 @@ export default function TarefasEscritorio({ initialTaskId }: { initialTaskId?: s
   };
 
   return (
-    <div className="min-h-full bg-slate-50 px-4 py-6 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl space-y-6">
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-600">Organização interna</p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900">Tarefas do Escritório</h1>
-            <p className="mt-1 text-sm text-slate-500">Ações pontuais da equipe, com ou sem acompanhamento por cliente.</p>
+            <h2 className="text-xl font-bold tracking-tight text-slate-800">Tarefas do Escritório</h2>
+            <p className="mt-0.5 text-[10px] font-medium text-slate-500">Ações pontuais da equipe, com ou sem acompanhamento por cliente.</p>
           </div>
-          <button onClick={() => setModalNova(true)} className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-blue-200 transition hover:bg-blue-700">
-            <Plus size={18} /> Nova tarefa
+          <button onClick={() => setModalNova(true)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700 active:scale-95">
+            <Plus size={16} /> Nova tarefa
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {[
             { label: 'Pendentes', value: totais.pendentes, icon: Circle, cor: 'text-slate-600', bg: 'bg-slate-100' },
             { label: 'Em andamento', value: totais.andamento, icon: Clock3, cor: 'text-blue-600', bg: 'bg-blue-50' },
             { label: 'Atrasadas', value: totais.atrasadas, icon: AlertTriangle, cor: 'text-rose-600', bg: 'bg-rose-50' },
             { label: 'Concluídas', value: totais.concluidas, icon: CheckCircle2, cor: 'text-emerald-600', bg: 'bg-emerald-50' },
           ].map(card => (
-            <div key={card.label} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <div key={card.label} className="relative overflow-hidden rounded-xl border border-slate-200 bg-white p-4 transition-all hover:border-slate-300">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-semibold text-slate-500">{card.label}</p>
-                  <p className="mt-2 text-2xl font-bold text-slate-900">{card.value}</p>
+                  <p className="mb-2 text-[9px] font-semibold text-slate-400">{card.label}</p>
+                  <p className="text-xl font-bold tracking-tight text-slate-900">{card.value}</p>
                 </div>
-                <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${card.bg} ${card.cor}`}><card.icon size={20} /></div>
+                <div className={`rounded-xl border border-slate-100 p-2 ${card.bg} ${card.cor}`}><card.icon size={18} /></div>
               </div>
             </div>
           ))}
@@ -255,8 +253,6 @@ export default function TarefasEscritorio({ initialTaskId }: { initialTaskId?: s
             })}
           </div>
         )}
-      </div>
-
       <AnimatePresence>
         {modalNova && (
           <NovaTarefaModal
