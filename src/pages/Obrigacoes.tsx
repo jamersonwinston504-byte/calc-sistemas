@@ -32,6 +32,7 @@ import {
 import { gerarBibliotecaObrigacoesPDF, gerarProtocoloEntregaPDF, gerarRelatorioObrigacoesPDF } from '../services/pdfProtocoloService';
 import { cleanupRecurringDuplicateObrigacoes } from '../services/ObrigacaoAutomationService';
 import ImportarCadastroObrigacoesModal from '../components/ImportarCadastroObrigacoesModal';
+import PageHelp from '../components/PageHelp';
 
 function removeUndefinedFields<T extends Record<string, any>>(obj: T): Partial<T> {
   return Object.fromEntries(
@@ -1364,7 +1365,20 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="space-y-4">
             <div>
-              <h2 className="text-2xl font-bold text-slate-900">{viewMeta[view].title}</h2>
+              <div className="flex items-center gap-2">
+                <h2 className="text-2xl font-bold text-slate-900">{viewMeta[view].title}</h2>
+                <PageHelp
+                  title={viewMeta[view].title}
+                  description={view === 'fluxo'
+                    ? 'Controle aqui as obrigações contábeis, fiscais e trabalhistas geradas para cada cliente e competência.'
+                    : view === 'matriz'
+                      ? 'Use esta visão para comparar clientes e obrigações, identificando rapidamente volume, pendências e atrasos.'
+                      : 'Defina os modelos, vínculos e regras que determinam quais obrigações serão geradas para cada cliente.'}
+                  items={view === 'fluxo'
+                    ? ['Acompanhe vencimento, responsável e situação.', 'Registre andamento, conclusão, protocolo e documentos.', 'Obrigações recorrentes são geradas pelos vínculos configurados.']
+                    : []}
+                />
+              </div>
               <p className="mt-1 max-w-2xl text-sm font-medium text-slate-500">{viewMeta[view].description}</p>
             </div>
 

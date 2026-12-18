@@ -10,6 +10,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
+import PageHelp from '../components/PageHelp';
 import { db } from '../services/firebase';
 import type {
   Cliente, Departamento, Funcionario, TarefaClienteStatus, TarefaEscritorio,
@@ -167,7 +168,10 @@ export default function TarefasEscritorio({ initialTaskId }: { initialTaskId?: s
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-xl font-bold tracking-tight text-slate-800">Tarefas do Escritório</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-xl font-bold tracking-tight text-slate-800">Tarefas do Escritório</h2>
+              <PageHelp title="Tarefas do Escritório" description="Use para ações internas e pontuais que precisam ser executadas uma vez, estejam ou não ligadas a clientes." items={["Pode ser uma tarefa geral do escritório.", "Também pode acompanhar a execução cliente por cliente.", "Não cria recorrência automática nem substitui obrigações legais."]} />
+            </div>
             <p className="mt-0.5 text-[10px] font-medium text-slate-500">Ações pontuais da equipe, com ou sem acompanhamento por cliente.</p>
           </div>
           <button onClick={() => setModalNova(true)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700 active:scale-95">

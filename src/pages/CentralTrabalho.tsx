@@ -6,6 +6,7 @@ import {
   ListChecks, Search, UserRound, UsersRound,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import PageHelp from '../components/PageHelp';
 import { db } from '../services/firebase';
 import type { Cliente, Obrigacao, Page, Processo, TarefaEscritorio } from '../types';
 
@@ -242,7 +243,7 @@ export default function CentralTrabalho({ onNavigate }: { onNavigate: (page: Pag
   };
 
   return <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="text-xl font-bold tracking-tight text-slate-800">Central de Trabalho</h2><p className="mt-0.5 text-[10px] font-medium text-slate-500">Obrigações, próximas etapas de processos e tarefas em uma única agenda.</p></div><button onClick={() => onNavigate('tarefas-escritorio')} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700 active:scale-95"><ListChecks size={16} /> Nova tarefa</button></div>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><div className="flex items-center gap-2"><h2 className="text-xl font-bold tracking-tight text-slate-800">Central de Trabalho</h2><PageHelp title="Central de Trabalho" description="Reúne em uma única agenda tudo o que exige atenção do escritório, sem substituir os módulos de origem." items={["Obrigações aparecem pela data de vencimento.", "Processos aparecem pela próxima etapa pendente.", "Tarefas pontuais aparecem pelo prazo definido pela equipe."]} /></div><p className="mt-0.5 text-[10px] font-medium text-slate-500">Obrigações, próximas etapas de processos e tarefas em uma única agenda.</p></div><button onClick={() => onNavigate('tarefas-escritorio')} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700 active:scale-95"><ListChecks size={16} /> Nova tarefa</button></div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{[
         { label: 'Para hoje', value: resumo.hoje, icon: CalendarDays, cor: 'text-blue-600', bg: 'bg-blue-50' },

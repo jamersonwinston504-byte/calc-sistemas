@@ -18,6 +18,7 @@ import { AcompanhamentoWidget } from '../components/AcompanhamentoWidget';
 import { gerarProcessoPDF, gerarRelatorioListaProcessosPDF } from '../services/pdfProtocoloService';
 import { seedProcessosPadrao } from '../services/seedProcessos';
 import { toast } from 'react-hot-toast';
+import PageHelp from '../components/PageHelp';
 
 // --- Templates Padrão (Seeds para evitar bug de seleção vazia) ---
 const DEFAULT_TEMPLATES: TemplateProcesso[] = [
@@ -287,9 +288,12 @@ export default function Processos({ onNavigate, initialAction }: ProcessosPagePr
   <div className="space-y-6 pb-20 p-2 md:p-0">
   <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
   <div>
+  <div className="flex items-center gap-2">
   <h2 className="text-2xl font-bold text-slate-900">
   Fluxo de processos
   </h2>
+  <PageHelp title="Fluxo de processos" description="Use para serviços que passam por várias etapas até a entrega, normalmente vinculados a um cliente." items={["Cada processo segue um modelo de etapas e checklist.", "Permite controlar responsável, prazo, impedimentos e progresso.", "O cliente pode acompanhar o andamento quando essa opção estiver habilitada."]} />
+  </div>
   <p className="text-sm font-medium text-slate-500 mt-1">Controle de jornadas e checklists inteligentes</p>
   </div>
 
