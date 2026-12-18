@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import PageHelp from '../components/PageHelp';
 import { useAuth } from '../contexts/AuthContext';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../services/firebase';
@@ -150,7 +151,7 @@ export default function MySubscriptionPage({ onNavigate }: { onNavigate: (page: 
             <ArrowLeft size={18} className="text-slate-400 group-hover:text-blue-600 transition-colors" />
           </button>
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">Minha Assinatura</h1>
+            <div className="flex items-center gap-2"><h1 className="text-2xl font-bold text-slate-900">Minha Assinatura</h1><PageHelp title="Minha Assinatura" description="Consulte o plano contratado, os recursos disponíveis e as informações de cobrança da conta Calc." items={["Veja o plano ativo e seus limites.", "Acesse as opções de alteração ou gerenciamento da assinatura.", "Recursos bloqueados dependem da disponibilidade do plano."]} /></div>
           </div>
         </div>
 

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import PageHelp from '../components/PageHelp';
 import { 
   Search, ArrowLeft, Filter, ListFilter, Printer, Download, 
   Trash2, ExternalLink, Pencil, FolderOpen, Eye
@@ -503,7 +504,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
     <div className="max-w-7xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
         <div>
-          <h2 className="text-2xl font-bold text-slate-800 mb-3">Central de relatórios</h2>
+          <div className="mb-3 flex items-center gap-2"><h2 className="text-2xl font-bold text-slate-800">Central de relatórios</h2><PageHelp title="Central de relatórios" description="Reúne relatórios operacionais e gerenciais para acompanhar clientes, obrigações, processos e desempenho do escritório." items={["Escolha o relatório conforme a análise desejada.", "Use filtros antes de gerar ou exportar o resultado.", "Os dados refletem as informações registradas nos módulos do Calc."]} /></div>
           <p className="text-slate-500 text-sm font-medium ml-1">
             Gerencie e visualize todo o histórico de cálculos do sistema.{' '}
             <span className="text-blue-600 font-semibold">

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import PageHelp from '../components/PageHelp';
 import {
   AlertTriangle,
   Building2,
@@ -285,7 +286,7 @@ export default function MonitorFiscal() {
             </div>
             <div>
               <div className="mb-1 flex flex-wrap items-center gap-2">
-                <h2 className="text-2xl font-bold tracking-tight text-slate-900">Monitor Fiscal</h2>
+                <div className="flex items-center gap-2"><h2 className="text-2xl font-bold tracking-tight text-slate-900">Monitor Fiscal</h2><PageHelp title="Monitor Fiscal" description="Consulta dados públicos cadastrais e o enquadramento tributário da carteira para destacar alterações que merecem análise." items={["A consulta usa os clientes já cadastrados no Calc.", "Não substitui certidões, e-CAC ou consultas de débitos.", "Atualize a carteira para verificar mudanças recentes."]} /></div>
                 <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${
                   integracao === 'conectada'
                     ? 'border-emerald-200 bg-emerald-50 text-emerald-700'

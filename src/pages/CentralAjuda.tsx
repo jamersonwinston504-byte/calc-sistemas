@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import PageHelp from '../components/PageHelp';
 import { ArrowLeft, Search, BookOpen, HelpCircle, FileText, Mail, Sparkles, Receipt, Users, BarChart3, ChevronDown, MessageSquare, ShieldCheck, Zap, X } from 'lucide-react';
 import { Page } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
@@ -75,10 +76,10 @@ const CentralAjuda: React.FC<CentralAjudaProps> = ({ onNavigate, onNavigateBack 
                 <ArrowLeft size={20} />
               </button>
               <div>
-                <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+                <div className="flex items-center gap-2"><h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
                   <HelpCircle size={22} className="text-blue-600" />
                   Central de Ajuda
-                </h1>
+                </h1><PageHelp title="Central de Ajuda" description="Encontre respostas rápidas sobre os módulos, cálculos e rotinas disponíveis no Sistema Calc." items={["Pesquise pelo nome do recurso ou pela sua dúvida.", "Consulte as perguntas frequentes por categoria.", "Use os guias para aprender os fluxos passo a passo."]} /></div>
                 <p className="text-slate-500 text-xs font-medium">Tudo o que você precisa para dominar o Sistema Calc</p>
               </div>
             </div>

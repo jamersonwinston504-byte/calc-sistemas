@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import PageHelp from './PageHelp';
 import {
   ArrowLeft,
   FileText,
@@ -641,14 +642,14 @@ export function FerramentasPdf({ onNavigate }: FerramentasPdfProps) {
           <ArrowLeft size={20} className="text-slate-600" />
         </button>
         <div>
-          <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-3">
+          <div className="flex items-center gap-2"><h2 className="text-2xl font-bold text-slate-800 flex items-center gap-3">
             Utilitários de Escritório
             {activeTool && (
               <span className="text-slate-400 font-medium">
                 / {UI_TOOLS.find((t) => t.id === activeTool)?.title}
               </span>
             )}
-          </h2>
+          </h2><PageHelp title="Utilitários de Escritório" description="Ferramentas para tratar PDFs, XMLs e outros arquivos da rotina contábil diretamente no navegador." items={["Escolha a ferramenta conforme o tipo de arquivo.", "Os processamentos locais preservam a privacidade dos documentos.", "Confira o arquivo gerado antes de compartilhar ou arquivar."]} /></div>
         </div>
       </div>
       <p className="text-slate-500 text-sm ml-14 mb-6">

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import PageHelp from '../components/PageHelp';
 import { 
   ArrowLeft, User, Briefcase, Lock, Camera, Check, Save, 
   ShieldCheck, HelpCircle 
@@ -148,7 +149,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             <ArrowLeft size={20} className="text-slate-400 group-hover:text-slate-900 transition-colors" />
           </button>
           <div>
-            <h1 className="text-2xl font-bold text-slate-800">Perfil</h1>
+            <div className="flex items-center gap-2"><h1 className="text-2xl font-bold text-slate-800">Perfil</h1><PageHelp title="Perfil do escritório" description="Mantenha os dados institucionais usados na identificação do escritório e na comunicação com os clientes." items={["Revise contatos, endereço e informações cadastrais.", "Esses dados podem aparecer no portal e em documentos gerados.", "Mantenha as informações atualizadas para facilitar o atendimento."]} /></div>
             <div className="flex items-center gap-2 mt-1">
               <span className="text-slate-500 text-[10px] font-medium">Gerencie suas informações e as do seu escritório</span>
             </div>

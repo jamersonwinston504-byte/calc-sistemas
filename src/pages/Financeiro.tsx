@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import PageHelp from '../components/PageHelp';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
@@ -779,7 +780,7 @@ export default function Financeiro({ onNavigate }: FinanceiroProps) {
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-slate-800 tracking-tight">Financeiro</h2>
+          <div className="flex items-center gap-2"><h2 className="text-2xl font-bold text-slate-800 tracking-tight">Financeiro</h2><PageHelp title="Financeiro" description="Controle as receitas, despesas, contas e movimentações financeiras do escritório." items={["Acompanhe saldos e resultados por período.", "Cadastre contas e classifique cada movimentação.", "Use os gráficos e filtros para analisar o fluxo financeiro."]} /></div>
           <p className="text-xs text-slate-500 mt-0.5 font-medium">Controle de caixa e fluxo financeiro</p>
         </div>
         <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">

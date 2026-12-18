@@ -1,8 +1,6 @@
 import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
-  ChevronLeft, 
-  ChevronRight, 
   Calendar as CalendarIcon,
   CheckCircle2,
   Clock,
@@ -13,6 +11,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { Obrigacao, Cliente } from '../types';
+import StandardMonthCalendar from './StandardMonthCalendar';
 
 interface DashboardCalendarProps {
   obrigacoes: Obrigacao[];
@@ -28,23 +27,6 @@ export function DashboardCalendar({ obrigacoes, clientes, onObrigacaoClick }: Da
   const [rangeStart, setRangeStart] = useState<Date | null>(null);
   const [rangeEnd, setRangeEnd] = useState<Date | null>(null);
 
-  const daysInMonth = (year: number, month: number) => new Date(year, month + 1, 0).getDate();
-  const firstDayOfMonth = (year: number, month: number) => new Date(year, month, 1).getDay();
-
-  const handlePrevMonth = () => {
-    const nextDate = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1);
-    setCurrentDate(nextDate);
-    setSelectedDate(nextDate);
-  };
-
-  const handleNextMonth = () => {
-    const nextDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1);
-    setCurrentDate(nextDate);
-    setSelectedDate(nextDate);
-  };
-
-  const monthYearLabel = currentDate.toLocaleString('pt-BR', { month: 'long', year: 'numeric' });
-
   // Agrupar obrigações por data para os indicadores
   const obrigacoesByDate = useMemo(() => {
     const acc: Record<string, Obrigacao[]> = {};
@@ -57,23 +39,6 @@ export function DashboardCalendar({ obrigacoes, clientes, onObrigacaoClick }: Da
     });
     return acc;
   }, [obrigacoes]);
-
-  const calendarDays = useMemo(() => {
-    const year = currentDate.getFullYear();
-    const month = currentDate.getMonth();
-    const days = daysInMonth(year, month);
-    const startDay = firstDayOfMonth(year, month);
-    
-    const result = [];
-    // Padding for first day
-    for (let i = 0; i < startDay; i++) {
-      result.push(null);
-    }
-    for (let i = 1; i <= days; i++) {
-      result.push(new Date(year, month, i));
-    }
-    return result;
-  }, [currentDate]);
 
   const formatDate = (date: Date) => {
     const y = date.getFullYear();
@@ -183,133 +148,45 @@ export function DashboardCalendar({ obrigacoes, clientes, onObrigacaoClick }: Da
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full min-w-0">
       {/* Calendário (1/3) */}
-      <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-          <div className="flex items-center gap-3">
-            <div>
-              <h3 className="font-semibold text-slate-800 capitalize">{monthYearLabel}</h3>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button 
-              onClick={handlePrevMonth}
-              className="p-2 hover:bg-white hover:shadow-sm rounded-lg text-slate-600 transition-all border border-transparent hover:border-slate-200"
-            >
-              <ChevronLeft size={20} />
-            </button>
-            <button 
-              onClick={() => {
-                setCurrentDate(new Date());
-                setSelectedDate(new Date());
-              }}
-              className="px-3 py-1.5 text-xs font-medium text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-            >
-              Hoje
-            </button>
-            <button 
-              onClick={handleNextMonth}
-              className="p-2 hover:bg-white hover:shadow-sm rounded-lg text-slate-600 transition-all border border-transparent hover:border-slate-200"
-            >
-              <ChevronRight size={20} />
-            </button>
-          </div>
-        </div>
-
-        <div className="flex-1 p-2 sm:p-4">
-          <div className="grid grid-cols-7 mb-1">
-            {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(d => (
-              <div key={d} className="text-center text-[9px] font-bold text-slate-400 uppercase py-1">
-                {d}
-              </div>
-            ))}
-          </div>
-          <div className="grid grid-cols-7 gap-0.5">
-            {calendarDays.map((date, idx) => {
-              if (!date) return <div key={`empty-${idx}`} className="aspect-square" />;
-              
-              const isSelected = formatDate(date) === selectedDateKey;
-              const isToday = formatDate(date) === formatDate(new Date());
-              const status = getDayStatus(date);
-              
-              const isInRange = () => {
-                if (!rangeStart) return false;
-                const start = rangeStart.getTime();
-                const end = rangeEnd ? rangeEnd.getTime() : start;
-                const current = date.getTime();
-                const min = Math.min(start, end);
-                const max = Math.max(start, end);
-                return current >= min && current <= max;
-              };
-              
-              const isRangeBoundary = () => {
-                if (!rangeStart || !rangeEnd) return false;
-                return date.getTime() === rangeStart.getTime() || date.getTime() === rangeEnd.getTime();
-              };
-              
-              return (
-                <button
-                  key={idx}
-                  onClick={() => {
-                    if (viewPeriod === 'periodo') {
-                      // Normalizar para meia-noite para comparação de data pura
-                      const normalizedDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-                      if (!rangeStart || (rangeStart && rangeEnd)) {
-                        setRangeStart(normalizedDate);
-                        setRangeEnd(null);
-                        setSelectedDate(normalizedDate);
-                      } else {
-                        setRangeEnd(normalizedDate);
-                        setSelectedDate(normalizedDate);
-                      }
-                    } else {
-                      setSelectedDate(date);
-                    }
-                  }}
-                  className={`
-                    aspect-square rounded-xl flex flex-col items-center justify-center relative transition-all group
-                    ${isSelected ? 'bg-blue-600 text-white shadow-lg shadow-blue-200 scale-105 z-10' : 'hover:bg-slate-50 text-slate-700'}
-                    ${isToday && !isSelected ? 'border-2 border-blue-100' : ''}
-                    ${viewPeriod === 'periodo' && isInRange() && !isSelected ? 'bg-blue-50 text-blue-700' : ''}
-                    ${viewPeriod === 'periodo' && isRangeBoundary() && !isSelected ? 'ring-2 ring-blue-200 ring-inset' : ''}
-                  `}
-                >
-                  <span className={`text-sm font-semibold ${isSelected ? 'text-white' : isToday ? 'text-blue-600' : ''}`}>
-                    {date.getDate()}
-                  </span>
-                  
-                  {status && (
-                    <div className="absolute bottom-1.5 flex gap-0.5">
-                      {status === 'delayed' && <div className={`w-1 h-1 rounded-full ${isSelected ? 'bg-white' : 'bg-rose-500 animate-pulse'}`} />}
-                      {status === 'urgent' && <div className={`w-1 h-1 rounded-full ${isSelected ? 'bg-white' : 'bg-amber-500'}`} />}
-                      {status === 'pending' && <div className={`w-1 h-1 rounded-full ${isSelected ? 'bg-white' : 'bg-blue-400'}`} />}
-                      {status === 'done' && <div className={`w-1 h-1 rounded-full ${isSelected ? 'bg-white' : 'bg-emerald-400'}`} />}
-                    </div>
-                  )}
-
-                  {!isSelected && status && (
-                    <div className="absolute inset-0 rounded-xl ring-1 ring-inset ring-slate-100 group-hover:ring-slate-200 transition-all" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="p-3 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[9px] font-medium text-slate-500">
-          <div className="flex items-center gap-1.5">
-            <div className="w-2 h-2 rounded-full bg-rose-500" /> Atrasado
-          </div>
-          <div className="flex items-center gap-1.5">
-            <div className="w-2 h-2 rounded-full bg-amber-500" /> Urgente
-          </div>
-          <div className="flex items-center gap-1.5">
-            <div className="w-2 h-2 rounded-full bg-blue-400" /> Pendente
-          </div>
-          <div className="flex items-center gap-1.5">
-            <div className="w-2 h-2 rounded-full bg-emerald-400" /> Concluído
-          </div>
-        </div>
-      </div>
+      <StandardMonthCalendar
+        year={currentDate.getFullYear()}
+        month={currentDate.getMonth()}
+        onMonthChange={(year, month) => {
+          const next = new Date(year, month, 1);
+          setCurrentDate(next);
+          setSelectedDate(next);
+        }}
+        onDayClick={iso => {
+          const date = new Date(`${iso}T12:00:00`);
+          if (viewPeriod === 'periodo') {
+            if (!rangeStart || rangeEnd) {
+              setRangeStart(date);
+              setRangeEnd(null);
+            } else {
+              setRangeEnd(date);
+            }
+          }
+          setSelectedDate(date);
+        }}
+        selectedDate={selectedDateKey}
+        rangeStart={rangeStart ? formatDate(rangeStart) : null}
+        rangeEnd={rangeEnd ? formatDate(rangeEnd) : null}
+        getIndicators={iso => {
+          const status = getDayStatus(new Date(`${iso}T12:00:00`));
+          const config = status === 'delayed' ? { color: 'bg-rose-500', label: 'Atrasado' }
+            : status === 'urgent' ? { color: 'bg-amber-500', label: 'Urgente' }
+              : status === 'pending' ? { color: 'bg-blue-400', label: 'Pendente' }
+                : status === 'done' ? { color: 'bg-emerald-400', label: 'Concluído' } : null;
+          return config ? [{ id: status!, ...config }] : [];
+        }}
+        legend={[
+          { id: 'delayed', color: 'bg-rose-500', label: 'Atrasado' },
+          { id: 'urgent', color: 'bg-amber-500', label: 'Urgente' },
+          { id: 'pending', color: 'bg-blue-400', label: 'Pendente' },
+          { id: 'done', color: 'bg-emerald-400', label: 'Concluído' },
+        ]}
+        className="lg:col-span-4"
+      />
 
       {/* Painel Lateral (2/3) */}
       <div className="lg:col-span-8 flex flex-col gap-4 h-[500px] lg:h-auto min-w-0">

@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import PageHelp from '../components/PageHelp';
 import { ArrowLeft, Receipt, Users, BarChart3, ChevronDown, ExternalLink, Search, X, Gavel, CheckCircle2, Link as LinkIcon, Info, BookOpen, ShieldCheck, ClipboardCheck } from 'lucide-react';
 import { Page } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
@@ -194,10 +195,10 @@ const BaseJuridica: React.FC<BaseJuridicaProps> = ({ onNavigate }) => {
                 <ArrowLeft size={20} />
               </button>
               <div>
-                <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+                <div className="flex items-center gap-2"><h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
                   <Gavel size={22} className="text-slate-900" />
                   Base Jurídica
-                </h1>
+                </h1><PageHelp title="Base Jurídica" description="Reúne referências legais para apoiar a consulta das regras usadas nas rotinas e calculadoras do Calc." items={["Pesquise normas por assunto ou identificação.", "Abra a fonte oficial para conferir o texto vigente.", "A base é informativa e não substitui análise profissional específica."]} /></div>
                 <p className="text-slate-500 text-xs font-medium">Fundamentação legal atualizada para 2026</p>
               </div>
             </div>

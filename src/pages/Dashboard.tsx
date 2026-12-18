@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import PageHelp from '../components/PageHelp';
 import {
   Calculator, Users, Clock, Zap, BarChart3, CheckCircle2,
   TrendingUp, TrendingDown, FileText, Layout, ListChecks
@@ -315,7 +316,7 @@ export default function Dashboard({
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-800 tracking-tight">Painel de Controle</h2>
+          <div className="flex items-center gap-2"><h2 className="text-xl font-bold text-slate-800 tracking-tight">Painel de Controle</h2><PageHelp title="Painel de Controle" description="Apresenta um resumo da operação do escritório, com indicadores, atalhos e os vencimentos que exigem atenção." items={["Os números acompanham o período selecionado.", "O calendário permite abrir as obrigações diretamente.", "Use os atalhos para acessar os módulos operacionais."]} /></div>
           <p className="text-[10px] text-slate-500 mt-0.5 font-medium">Bem-vindo de volta! Aqui está o resumo operacional em tempo real.</p>
         </div>
 

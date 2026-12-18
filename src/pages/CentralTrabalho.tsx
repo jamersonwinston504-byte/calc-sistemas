@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import {
   AlertTriangle, ArrowRight, BriefcaseBusiness, CalendarClock, CalendarDays,
-  CheckCircle2, ChevronLeft, ChevronRight, Circle, Clock3, Filter, Layers3,
+  CheckCircle2, Circle, Clock3, Filter, Layers3,
   ListChecks, Search, UserRound, UsersRound,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import PageHelp from '../components/PageHelp';
+import StandardMonthCalendar from '../components/StandardMonthCalendar';
 import { db } from '../services/firebase';
 import type { Cliente, Obrigacao, Page, Processo, TarefaEscritorio } from '../types';
 
@@ -47,7 +48,6 @@ const statusConfig: Record<StatusUnificado, { label: string; classe: string }> =
 };
 
 const meses = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-const diasSemana = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const hojeIso = () => new Date().toLocaleDateString('en-CA');
 
 function dataIso(value: any): string | undefined {
@@ -201,11 +201,6 @@ export default function CentralTrabalho({ onNavigate }: { onNavigate: (page: Pag
     return true;
   }), [busca, clienteId, currentUser?.uid, itens, minhaFila, mostrarConcluidos, responsavelId, tipo]);
 
-  const primeiroDia = new Date(ano, mes, 1).getDay();
-  const ultimoDia = new Date(ano, mes + 1, 0).getDate();
-  const celulas: (number | null)[] = [...Array(primeiroDia).fill(null), ...Array.from({ length: ultimoDia }, (_, index) => index + 1)];
-  while (celulas.length % 7) celulas.push(null);
-
   const itensMes = itensFiltrados.filter(item => item.data?.startsWith(`${ano}-${String(mes + 1).padStart(2, '0')}`));
   const porDia = new Map<number, ItemCentral[]>();
   itensMes.forEach(item => {
@@ -228,13 +223,6 @@ export default function CentralTrabalho({ onNavigate }: { onNavigate: (page: Pag
       semPrazo: semPrazo.length,
     };
   }, [itensFiltrados, semPrazo.length]);
-
-  const navegarMes = (direcao: number) => {
-    const data = new Date(ano, mes + direcao, 1);
-    setAno(data.getFullYear());
-    setMes(data.getMonth());
-    setDiaSelecionado(null);
-  };
 
   const abrirItem = (item: ItemCentral) => {
     if (item.tipo === 'obrigacao') onNavigate('obrigacoes', { selectedObrigacao: item.source });
@@ -260,11 +248,22 @@ export default function CentralTrabalho({ onNavigate }: { onNavigate: (page: Pag
       </div><div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3"><Filter size={15} className="text-slate-400" />{(['todos', 'obrigacao', 'processo', 'tarefa'] as const).map(value => <button key={value} onClick={() => setTipo(value)} className={`rounded-full px-3 py-1.5 text-xs font-bold ${tipo === value ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-500'}`}>{value === 'todos' ? 'Todos' : tipoConfig[value].label}</button>)}<label className="ml-auto flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-500"><input type="checkbox" checked={mostrarConcluidos} onChange={event => setMostrarConcluidos(event.target.checked)} className="h-4 w-4 rounded accent-blue-600" /> Mostrar concluídos</label></div></div>
 
       {loading ? <div className="flex min-h-72 items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" /></div> : <div className="grid gap-6 xl:grid-cols-[minmax(560px,1fr)_minmax(360px,0.75fr)]">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"><div className="mb-5 flex items-center justify-between"><button onClick={() => navegarMes(-1)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-blue-600"><ChevronLeft size={20} /></button><div className="text-center"><h2 className="text-base font-bold text-slate-900">{meses[mes]} de {ano}</h2><p className="text-xs text-slate-400">Clique em um dia para ver a fila</p></div><button onClick={() => navegarMes(1)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-blue-600"><ChevronRight size={20} /></button></div>
-          <div className="grid grid-cols-7 border-b border-slate-100 pb-3">{diasSemana.map(dia => <div key={dia} className="text-center text-xs font-bold text-slate-400">{dia}</div>)}</div>
-          <div className="mt-2 grid grid-cols-7 gap-1.5 sm:gap-2">{celulas.map((dia, index) => { if (!dia) return <div key={index} />; const items = porDia.get(dia) || []; const selecionado = diaSelecionado === dia; const hoje = ano === agora.getFullYear() && mes === agora.getMonth() && dia === agora.getDate(); const contagens = (['obrigacao', 'processo', 'tarefa'] as TipoItem[]).map(t => ({ tipo: t, quantidade: items.filter(item => item.tipo === t).length })).filter(item => item.quantidade); return <button key={index} onClick={() => setDiaSelecionado(dia)} className={`relative min-h-16 rounded-lg border p-1.5 transition sm:min-h-[82px] ${selecionado ? 'border-blue-600 bg-blue-600 text-white shadow-lg shadow-blue-200' : hoje ? 'border-blue-200 bg-blue-50 text-blue-800' : items.length ? 'border-slate-200 bg-slate-50 text-slate-900 hover:border-blue-300' : 'border-transparent text-slate-500 hover:bg-slate-50'}`}><span className="block text-sm font-extrabold sm:text-base">{dia}</span>{contagens.length > 0 && <span className="absolute bottom-1.5 left-1/2 flex -translate-x-1/2 gap-1">{contagens.map(item => <span key={item.tipo} title={`${item.quantidade} ${tipoConfig[item.tipo].label.toLowerCase()}`} className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[9px] font-extrabold text-white ${tipoConfig[item.tipo].ponto}`}>{item.quantidade}</span>)}</span>}</button>; })}</div>
-          <div className="mt-6 flex flex-wrap justify-center gap-5 border-t border-slate-100 pt-4">{(Object.entries(tipoConfig) as [TipoItem, typeof tipoConfig[TipoItem]][]).map(([id, config]) => <div key={id} className="flex items-center gap-2"><span className={`h-3 w-3 rounded-full ${config.ponto}`} /><span className="text-xs font-bold text-slate-600">{config.label}</span></div>)}</div>
-        </div>
+        <StandardMonthCalendar
+          year={ano}
+          month={mes}
+          onMonthChange={(nextYear, nextMonth) => { setAno(nextYear); setMes(nextMonth); setDiaSelecionado(null); }}
+          onDayClick={date => setDiaSelecionado(Number(date.slice(-2)))}
+          selectedDate={dataSelecionada || null}
+          subtitle="Clique em um dia para ver a fila"
+          getIndicators={date => {
+            const items = porDia.get(Number(date.slice(-2))) || [];
+            return (['obrigacao', 'processo', 'tarefa'] as TipoItem[]).map(type => {
+              const count = items.filter(item => item.tipo === type).length;
+              return { id: type, label: `${count} ${tipoConfig[type].label.toLowerCase()}(s)`, color: tipoConfig[type].ponto, count };
+            }).filter(item => item.count > 0);
+          }}
+          legend={(Object.entries(tipoConfig) as [TipoItem, typeof tipoConfig[TipoItem]][]).map(([id, config]) => ({ id, label: config.label, color: config.ponto }))}
+        />
 
         <div className="space-y-4"><div className="flex items-end justify-between px-1"><div><p className="text-[10px] font-semibold text-slate-400">Agenda do dia</p><h2 className="mt-1 text-sm font-bold text-slate-800">{diaSelecionado ? `${String(diaSelecionado).padStart(2, '0')} de ${meses[mes]}` : 'Selecione uma data'}</h2></div><span className="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold text-slate-600">{itensDia.length} itens</span></div><div className="max-h-[620px] space-y-3 overflow-y-auto pr-1">{itensDia.length === 0 ? <div className="rounded-xl border border-dashed border-slate-300 bg-white py-16 text-center"><CalendarDays size={24} className="mx-auto text-slate-300" /><p className="mt-3 text-xs font-bold text-slate-600">Nenhum item nesta data</p><p className="mt-1 text-[10px] text-slate-400">Use os filtros ou escolha outro dia.</p></div> : itensDia.map(item => <ItemCard key={item.id} item={item} onOpen={() => abrirItem(item)} />)}</div></div>
       </div>}

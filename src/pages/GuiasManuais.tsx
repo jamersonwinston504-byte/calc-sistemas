@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import PageHelp from '../components/PageHelp';
 import { ArrowLeft, Receipt, Users, BarChart3, ChevronDown, Clock, Search, X, BookOpen, Lightbulb, CheckCircle2, History, Briefcase, Contact2, Settings2, ShieldCheck, Zap } from 'lucide-react';
 import { Page } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
@@ -293,10 +294,10 @@ const GuiasManuais: React.FC<GuiasManuaisProps> = ({ onNavigate }) => {
               >
                 <ArrowLeft size={16} /> Central de Ajuda
               </button>
-                <h1 className="text-3xl font-extrabold text-slate-900 flex items-center gap-3">
+                <div className="flex items-center gap-2"><h1 className="text-3xl font-extrabold text-slate-900 flex items-center gap-3">
                   <BookOpen className="text-blue-600" size={32} />
                   Guias e Manuais
-                </h1>
+                </h1><PageHelp title="Guias e Manuais" description="Apresenta orientações práticas para configurar e usar os principais recursos do Calc." items={["Pesquise pelo assunto que deseja aprender.", "Siga as etapas do guia na ordem indicada.", "Consulte novamente quando houver dúvida durante uma operação."]} /></div>
               <p className="text-slate-500 text-sm font-medium mt-1">
                 Aprenda a potencializar sua operação com o Sistema Calc.
               </p>

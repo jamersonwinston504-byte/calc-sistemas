@@ -3,6 +3,7 @@
 // ============================================================
 
 import { useState, useEffect, useMemo } from 'react';
+import PageHelp from '../components/PageHelp';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'react-hot-toast';
 import {
@@ -207,7 +208,7 @@ export default function ClientesPage({ onNavigate }: ClientesPageProps) {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6">
         <div>
           <div className="flex items-center gap-3 mb-3">
-            <h2 className="text-2xl font-bold text-slate-800">Clientes</h2>
+            <div className="flex items-center gap-2"><h2 className="text-2xl font-bold text-slate-800">Clientes</h2><PageHelp title="Clientes" description="Centraliza o cadastro das empresas e pessoas atendidas pelo escritório e os acessos ao portal do cliente." items={["Mantenha identificação, contatos e enquadramento atualizados.", "Use o cadastro nos vínculos, processos, tarefas e solicitações.", "Gerencie o acesso individual ao portal do cliente."]} /></div>
           </div>
           <div className="flex items-center gap-4 ml-1 flex-wrap">
             <p className="text-slate-500 text-[13px] font-medium">

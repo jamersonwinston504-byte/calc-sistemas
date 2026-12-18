@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import PageHelp from '../components/PageHelp';
 import { ArrowRight, Building2, CalendarClock, CheckCircle2, FileUp, Info, Send, ShieldCheck } from 'lucide-react';
 import { ClienteSelector } from '../components/ClienteSelector';
 import RecorrenciasSolicitacoesDocumentos from '../components/RecorrenciasSolicitacoesDocumentos';
@@ -53,7 +54,7 @@ export default function SolicitacoesDocumentos({ onNavigate }: Props) {
               <FileUp size={23} />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-slate-900">Solicitações de documentos</h1>
+              <div className="flex items-center gap-2"><h1 className="text-xl font-bold text-slate-900">Solicitações de documentos</h1><PageHelp title="Solicitações de documentos" description="Envie pedidos de arquivos ao portal do cliente e acompanhe as respostas em um só lugar." items={["Crie solicitações pontuais ou recorrentes.", "O cliente pode anexar arquivos ou informar que não houve movimento.", "Acompanhe pendências, respostas e documentos recebidos."]} /></div>
               <p className="mt-1 max-w-2xl text-sm text-slate-500">
                 Solicite arquivos aos clientes e acompanhe o recebimento diretamente pelo Portal do Cliente.
               </p>

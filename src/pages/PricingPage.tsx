@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import PageHelp from '../components/PageHelp';
 import {
   CheckCircle2,
   Sparkles,
@@ -126,7 +127,7 @@ export default function PricingPage({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <div className="text-center mb-14 space-y-3">
-        <h1 className="text-3xl md:text-4xl font-bold text-slate-900">Planos e assinaturas</h1>
+        <div className="flex items-center justify-center gap-2"><h1 className="text-3xl md:text-4xl font-bold text-slate-900">Planos e assinaturas</h1><PageHelp title="Planos e assinaturas" description="Compare os planos do Calc e escolha os recursos adequados ao tamanho e à rotina do escritório." items={["Confira recursos e limites incluídos em cada opção.", "A contratação libera os módulos correspondentes ao plano.", "A assinatura pode ser gerenciada posteriormente em Minha Assinatura."]} /></div>
         <p className="text-base text-slate-500 font-medium max-w-2xl mx-auto">
           Escolha o plano ideal para impulsionar o seu escritório e centralizar sua gestão contábil.
         </p>

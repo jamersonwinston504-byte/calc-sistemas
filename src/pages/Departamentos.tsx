@@ -3,6 +3,7 @@
 // ============================================================
 
 import { useState, useEffect, useRef } from 'react';
+import PageHelp from '../components/PageHelp';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   FolderPlus, Search, Trash2, Edit2, X, Check,
@@ -179,7 +180,7 @@ export default function DepartamentosPage({ onNavigate }: DepartamentosPageProps
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6">
         <div>
           <div className="flex items-center gap-3 mb-3">
-            <h2 className="text-2xl font-bold text-slate-800">Departamentos</h2>
+            <div className="flex items-center gap-2"><h2 className="text-2xl font-bold text-slate-800">Departamentos</h2><PageHelp title="Departamentos" description="Organize a estrutura do escritório para classificar atividades e facilitar a distribuição por área responsável." items={["Use departamentos como Fiscal, Contábil, Pessoal ou Societário.", "Eles aparecem em cadastros, filtros e relatórios.", "A organização por área melhora a visão da carga de trabalho."]} /></div>
           </div>
           <p className="text-slate-500 text-sm font-medium ml-1">
             {departamentos.length} Departamento{departamentos.length !== 1 ? 's' : ''} para Organização da Equipe

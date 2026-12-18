@@ -33,6 +33,7 @@ import { gerarBibliotecaObrigacoesPDF, gerarProtocoloEntregaPDF, gerarRelatorioO
 import { cleanupRecurringDuplicateObrigacoes } from '../services/ObrigacaoAutomationService';
 import ImportarCadastroObrigacoesModal from '../components/ImportarCadastroObrigacoesModal';
 import PageHelp from '../components/PageHelp';
+import StandardMonthCalendar from '../components/StandardMonthCalendar';
 
 function removeUndefinedFields<T extends Record<string, any>>(obj: T): Partial<T> {
   return Object.fromEntries(
@@ -302,26 +303,6 @@ function MiniCalendarioFiltro({
 
   const [tipoSelecao, setTipoSelecao] = useState<'dia' | 'semana' | 'mes' | 'periodo'>('dia');
 
-  const diasNoMes = new Date(mes.year, mes.month + 1, 0).getDate();
-  const primeiroDia = new Date(mes.year, mes.month, 1).getDay();
-  const nomeMes = new Date(mes.year, mes.month, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-  const mesISO = `${mes.year}-${String(mes.month + 1).padStart(2, '0')}`;
-
-  const navMes = (d: -1 | 1) => {
-    setMes(m => {
-      let mo = m.month + d, y = m.year;
-      if (mo < 0) { mo = 11; y--; } if (mo > 11) { mo = 0; y++; }
-      const proximoMes = `${y}-${String(mo + 1).padStart(2, '0')}`;
-      onMesChange?.(proximoMes);
-      return { year: y, month: mo };
-    });
-  };
-
-  const hasItems = (d: number) => {
-    const ds = `${mesISO}-${String(d).padStart(2, '0')}`;
-    return obrigacoes.some(t => (t.dataVencimento === ds || t.dataMeta === ds) && t.status !== 'concluido');
-  };
-
   const handleDateClick = (ds: string) => {
     const date = new Date(ds + 'T12:00:00');
 
@@ -352,8 +333,6 @@ function MiniCalendarioFiltro({
     }
   };
 
-  const hj = new Date().toISOString().split('T')[0];
-
   return (
     <div className="bg-white">
       <div className="flex bg-slate-100 p-1 rounded-lg mb-4 border border-slate-200">
@@ -376,46 +355,23 @@ function MiniCalendarioFiltro({
         ))}
       </div>
 
-      <div className="flex items-center justify-between mb-4">
-        <button onClick={() => navMes(-1)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-blue-600 transition-colors">
-          <ChevronLeft size={16} />
-        </button>
-
-        <span className="text-[11px] font-bold text-slate-700">{nomeMes}</span>
-
-        <button onClick={() => navMes(1)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-blue-600 transition-colors">
-          <ChevronRight size={16} />
-        </button>
-      </div>
-
-      <div className="grid grid-cols-7 gap-0.5 text-center">
-        {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(s => (
-          <div key={s} className="text-[9px] font-bold text-slate-400 h-6 flex items-center justify-center ">{s}</div>
-        ))}
-        {Array.from({ length: primeiroDia }).map((_, i) => <div key={i} className="h-7" />)}
-        {Array.from({ length: diasNoMes }).map((_, i) => {
-          const d = i + 1;
-          const ds = `${mesISO}-${String(d).padStart(2, '0')}`;
-
-          const isSelected = ds === valorInicio || ds === valorFim;
-          const inRange = valorInicio && valorFim && ds >= valorInicio && ds <= valorFim;
-
-          return (
-            <button
-              key={d}
-              onClick={() => handleDateClick(ds)}
-              className={`h-7 transition-all relative text-[10px] font-bold flex items-center justify-center rounded-lg
-                ${isSelected ? 'bg-blue-600 text-white z-10 shadow-md shadow-blue-200' : ''}
-                ${inRange && !isSelected ? 'bg-blue-50 text-blue-600' : ''}
-                ${!inRange && !isSelected ? 'hover:bg-slate-100 text-slate-600' : ''}
-                ${ds === hj && !isSelected && !inRange ? 'text-blue-600 border border-blue-200 bg-blue-50/50' : ''}
-              `}
-            >
-              {d}
-            </button>
-          );
-        })}
-      </div>
+      <StandardMonthCalendar
+        year={mes.year}
+        month={mes.month}
+        compact
+        showTodayButton={false}
+        onMonthChange={(year, month) => {
+          setMes({ year, month });
+          onMesChange?.(`${year}-${String(month + 1).padStart(2, '0')}`);
+        }}
+        onDayClick={handleDateClick}
+        selectedDate={valorInicio}
+        rangeStart={valorInicio}
+        rangeEnd={valorFim}
+        getIndicators={date => obrigacoes.some(item => (item.dataVencimento === date || item.dataMeta === date) && item.status !== 'concluido')
+          ? [{ id: 'pendente', color: 'bg-amber-500', label: 'Há obrigações pendentes' }]
+          : []}
+      />
     </div>
   );
 }

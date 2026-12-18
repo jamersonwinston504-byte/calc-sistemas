@@ -3,6 +3,7 @@
 // ============================================================
 
 import { useState, useEffect } from 'react';
+import PageHelp from '../components/PageHelp';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   UserPlus, Search, Trash2, Edit2, X, Check,
@@ -190,7 +191,7 @@ export default function EquipePage({ onNavigate }: EquipePageProps) {
       {/* Cabeçalho */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Equipe</h1>
+          <div className="flex items-center gap-2"><h1 className="text-2xl font-bold text-slate-900">Equipe</h1><PageHelp title="Equipe" description="Cadastre os colaboradores do escritório para distribuir responsabilidades e acompanhar a execução do trabalho." items={["Defina os dados e o departamento de cada pessoa.", "Os integrantes podem ser responsáveis por obrigações, processos e tarefas.", "A disponibilidade da equipe alimenta os filtros operacionais."]} /></div>
           <p className="text-slate-500 text-sm">Controle colaboradores e níveis de acesso ao sistema.</p>
         </div>
         <button
