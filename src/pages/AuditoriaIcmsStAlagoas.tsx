@@ -47,8 +47,8 @@ export default function AuditoriaIcmsStAlagoas() {
   const [loadingReport, setLoadingReport] = useState(false);
   const [mvaOriginal, setMvaOriginal] = useState(0);
   const [aliquotaInterestadual, setAliquotaInterestadual] = useState(12);
-  const [aliquotaInterna, setAliquotaInterna] = useState(19);
-  const [aliquotaFecoep, setAliquotaFecoep] = useState(2);
+  const [aliquotaInterna, setAliquotaInterna] = useState(20.5);
+  const [aliquotaFecoep, setAliquotaFecoep] = useState(1);
   const [remetenteSimples, setRemetenteSimples] = useState(false);
   const [mvaOverrides, setMvaOverrides] = useState<Record<string, number>>({});
 
@@ -70,6 +70,41 @@ export default function AuditoriaIcmsStAlagoas() {
   }), { icms: 0, fecoep: 0, xml: 0, pending: 0 }), [results]);
   const calculatedTotal = totals.icms + totals.fecoep;
   const sefazDifference = sefazReport ? calculatedTotal - sefazReport.totalGeral : 0;
+  const noteConfrontations = useMemo(() => {
+    const notes = new Map<string, {
+      numero: string; emissao: string; emitente: string; uf: string; base: number;
+      calculatedIcms: number; calculatedFecoep: number; sefazIcms: number; sefazFecoep: number;
+      matched: boolean; items: number; pending: number;
+    }>();
+    const normalizeNote = (value: string) => value.replace(/^0+/, '') || '0';
+
+    results.forEach(item => {
+      const key = normalizeNote(item.numeroNota);
+      const note = notes.get(key) || {
+        numero: item.numeroNota, emissao: item.dataEmissao, emitente: item.emitente, uf: item.emitenteUf,
+        base: 0, calculatedIcms: 0, calculatedFecoep: 0, sefazIcms: 0, sefazFecoep: 0,
+        matched: false, items: 0, pending: 0,
+      };
+      note.base += item.baseOperacao;
+      note.calculatedIcms += item.icmsStCalculado;
+      note.calculatedFecoep += item.fecoepCalculado;
+      note.items += 1;
+      note.pending += item.calculavel ? 0 : 1;
+      notes.set(key, note);
+    });
+
+    sefazReport?.cobrancas.forEach(charge => {
+      const key = normalizeNote(charge.numeroNota);
+      const note = notes.get(key);
+      if (!note) return;
+      note.matched = true;
+      if (charge.tipo === 'fecoep') note.sefazFecoep += charge.valor;
+      else note.sefazIcms += charge.valor;
+    });
+
+    return [...notes.values()].sort((a, b) => Number(a.numero) - Number(b.numero));
+  }, [results, sefazReport]);
+  const matchedNotes = noteConfrontations.filter(note => note.matched).length;
 
   const loadXml = async (files: File[]) => {
     setLoadingXml(true);
@@ -140,7 +175,7 @@ export default function AuditoriaIcmsStAlagoas() {
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="mb-4 flex items-center gap-2"><FileSearch size={18} className="text-blue-600" /><h3 className="text-sm font-bold text-slate-900">3. Parâmetros para itens sem tributação completa no XML</h3></div>
+        <div className="mb-4 flex items-center gap-2"><FileSearch size={18} className="text-blue-600" /><div><h3 className="text-sm font-bold text-slate-900">3. Parâmetros para itens sem tributação completa no XML</h3><p className="mt-0.5 text-[10px] text-slate-400">A alíquota interestadual e a MVA são identificadas automaticamente quando houver regra cadastrada. Estes valores funcionam como fallback.</p></div></div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
           {[
             ['MVA original (%)', mvaOriginal, setMvaOriginal],
@@ -174,6 +209,27 @@ export default function AuditoriaIcmsStAlagoas() {
         </div>
       )}
 
+      {results.length > 0 && (
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-col gap-2 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div><h3 className="text-sm font-bold text-slate-900">Confronto por NF-e</h3><p className="mt-0.5 text-[10px] text-slate-400">Valores calculados pelos XMLs comparados com as cobranças individualizadas no relatório da SEFAZ.</p></div>
+            <span className="self-start rounded-full bg-blue-50 px-3 py-1 text-[10px] font-bold text-blue-700">{sefazReport ? `${matchedNotes} de ${noteConfrontations.length} notas vinculadas` : 'Carregue o PDF da SEFAZ'}</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="min-w-[1120px] w-full text-left">
+              <thead className="bg-slate-50"><tr className="text-[9px] font-bold text-slate-400"><th className="px-4 py-3">NF-e</th><th className="px-4 py-3">EMITENTE</th><th className="px-4 py-3">VALOR DOS ITENS</th><th className="px-4 py-3">SEFAZ ICMS / FECOEP</th><th className="px-4 py-3">CALCULADO ICMS / FECOEP</th><th className="px-4 py-3">DIFERENÇA</th><th className="px-4 py-3">SITUAÇÃO</th></tr></thead>
+              <tbody className="divide-y divide-slate-100">{noteConfrontations.map(note => {
+                const sefazTotal = note.sefazIcms + note.sefazFecoep;
+                const calculated = note.calculatedIcms + note.calculatedFecoep;
+                const difference = calculated - sefazTotal;
+                const ok = note.matched && note.pending === 0 && Math.abs(difference) <= 0.05;
+                return <tr key={note.numero} className="text-xs hover:bg-slate-50/70"><td className="px-4 py-4"><p className="font-bold text-slate-800">{note.numero}</p><p className="mt-1 text-[9px] text-slate-400">{note.emissao || 'Data não informada'} · {note.items} item(ns)</p></td><td className="max-w-64 px-4 py-4"><p className="truncate font-bold text-slate-700" title={note.emitente}>{note.emitente}</p><p className="mt-1 text-[9px] text-slate-400">{note.uf} → AL</p></td><td className="px-4 py-4 font-bold text-slate-700">{currency(note.base)}</td><td className="px-4 py-4"><p className="font-bold text-amber-700">{currency(note.sefazIcms)}</p><p className="mt-1 text-[9px] text-violet-600">FECOEP {currency(note.sefazFecoep)}</p></td><td className="px-4 py-4"><p className="font-bold text-blue-700">{currency(note.calculatedIcms)}</p><p className="mt-1 text-[9px] text-violet-600">FECOEP {currency(note.calculatedFecoep)}</p></td><td className={`px-4 py-4 font-bold ${Math.abs(difference) <= 0.05 ? 'text-emerald-700' : 'text-rose-700'}`}>{note.matched ? currency(difference) : '—'}</td><td className="px-4 py-4">{!sefazReport ? <span className="text-[9px] font-bold text-slate-400">Aguardando relatório</span> : !note.matched ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-[9px] font-bold text-amber-700"><AlertTriangle size={11} /> Sem cobrança vinculada</span> : note.pending > 0 ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-[9px] font-bold text-amber-700"><AlertTriangle size={11} /> {note.pending} item(ns) para revisar</span> : ok ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700"><CheckCircle2 size={11} /> Conferente</span> : <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-1 text-[9px] font-bold text-rose-700"><XCircle size={11} /> Divergência</span>}</td></tr>;
+              })}</tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4"><div><h3 className="text-sm font-bold text-slate-900">Memória por item da NF-e</h3><p className="mt-0.5 text-[10px] text-slate-400">Revise NCM, CEST, MVA e as diferenças antes de concluir a auditoria.</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold text-slate-600">{results.length} itens</span></div>
         {results.length === 0 ? (
@@ -181,7 +237,7 @@ export default function AuditoriaIcmsStAlagoas() {
         ) : (
           <div className="overflow-x-auto"><table className="min-w-[1180px] w-full text-left"><thead className="bg-slate-50"><tr className="text-[9px] font-bold text-slate-400"><th className="px-4 py-3">NF-e / ITEM</th><th className="px-4 py-3">PRODUTO</th><th className="px-4 py-3">NCM / CEST</th><th className="px-4 py-3">BASE OPERAÇÃO</th><th className="px-4 py-3">MVA APLICADA</th><th className="px-4 py-3">BASE ST</th><th className="px-4 py-3">ICMS-ST CALC.</th><th className="px-4 py-3">ICMS-ST XML</th><th className="px-4 py-3">FECOEP</th><th className="px-4 py-3">SITUAÇÃO</th></tr></thead><tbody className="divide-y divide-slate-100">{results.map(item => {
             const ok = item.calculavel && item.icmsStXml > 0 && Math.abs(item.divergenciaXml) <= 0.05;
-            return <tr key={item.id} className="text-xs hover:bg-slate-50/70"><td className="px-4 py-4"><p className="font-bold text-slate-800">{item.numeroNota} / {item.numeroItem}</p><p className="mt-1 max-w-28 truncate text-[9px] text-slate-400" title={item.chave}>{item.emitenteUf} → {item.destinatarioUf}</p></td><td className="max-w-60 px-4 py-4"><p className="truncate font-bold text-slate-700" title={item.descricao}>{item.descricao}</p><p className="mt-1 text-[9px] text-slate-400">CFOP {item.cfop} · CST {item.cst}</p></td><td className="px-4 py-4"><p className="font-bold text-slate-700">{item.ncm}</p><p className="mt-1 text-[9px] text-slate-400">CEST {item.cest}</p></td><td className="px-4 py-4 font-semibold text-slate-700">{currency(item.baseOperacao)}</td><td className="px-4 py-4"><input type="number" min="0" step="0.01" value={mvaOverrides[item.id] ?? (item.mvaStXml || mvaOriginal || '')} disabled={item.mvaStXml > 0} placeholder="Informar" onChange={event => setMvaOverrides(current => ({ ...current, [item.id]: numberValue(event.target.value) }))} className="w-24 rounded-lg border border-slate-200 bg-slate-50 px-2 py-2 text-xs font-bold outline-none disabled:cursor-not-allowed disabled:text-slate-400" /><p className="mt-1 text-[8px] text-slate-400">{item.origemMva === 'xml' ? 'XML' : item.origemMva === 'manual' ? `Aplicada: ${item.mvaAplicada.toFixed(2)}%` : 'Pendente'}</p></td><td className="px-4 py-4 font-semibold text-slate-700">{item.calculavel ? currency(item.baseStCalculada) : '—'}</td><td className="px-4 py-4 font-bold text-blue-700">{item.calculavel ? currency(item.icmsStCalculado) : '—'}</td><td className="px-4 py-4 font-semibold text-slate-700">{currency(item.icmsStXml)}</td><td className="px-4 py-4 font-semibold text-violet-700">{item.calculavel ? currency(item.fecoepCalculado) : '—'}</td><td className="px-4 py-4">{!item.calculavel ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-[9px] font-bold text-amber-700"><AlertTriangle size={11} /> Revisar MVA</span> : item.icmsStXml <= 0 ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-[9px] font-bold text-amber-700"><AlertTriangle size={11} /> ST não destacado</span> : ok ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700"><CheckCircle2 size={11} /> Conferente</span> : <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-1 text-[9px] font-bold text-rose-700"><XCircle size={11} /> Diferença {currency(item.divergenciaXml)}</span>}<p className="mt-2 max-w-48 text-[8px] leading-relaxed text-slate-400">{item.alertas.slice(0, 2).join(' · ')}</p></td></tr>;
+            return <tr key={item.id} className="text-xs hover:bg-slate-50/70"><td className="px-4 py-4"><p className="font-bold text-slate-800">{item.numeroNota} / {item.numeroItem}</p><p className="mt-1 max-w-28 truncate text-[9px] text-slate-400" title={item.chave}>{item.emitenteUf} → {item.destinatarioUf}</p></td><td className="max-w-60 px-4 py-4"><p className="truncate font-bold text-slate-700" title={item.descricao}>{item.descricao}</p><p className="mt-1 text-[9px] text-slate-400">CFOP {item.cfop} · CST {item.cstCompleto}</p></td><td className="px-4 py-4"><p className="font-bold text-slate-700">{item.ncm}</p><p className="mt-1 text-[9px] text-slate-400">CEST {item.cest}</p></td><td className="px-4 py-4 font-semibold text-slate-700">{currency(item.baseOperacao)}</td><td className="px-4 py-4"><input type="number" min="0" step="0.01" value={mvaOverrides[item.id] ?? (item.mvaAplicada || '')} disabled={item.mvaStXml > 0} placeholder="Informar" onChange={event => setMvaOverrides(current => ({ ...current, [item.id]: numberValue(event.target.value) }))} className="w-24 rounded-lg border border-slate-200 bg-slate-50 px-2 py-2 text-xs font-bold outline-none disabled:cursor-not-allowed disabled:text-slate-400" /><p className="mt-1 max-w-28 text-[8px] leading-tight text-slate-400" title={item.regraMva}>{item.origemMva === 'xml' ? 'XML' : item.origemMva === 'catalogo' ? `Decreto · ${item.aliquotaInterestadualAplicada}% interestadual` : item.origemMva === 'manual' ? 'Ajuste manual' : 'Pendente'}</p></td><td className="px-4 py-4 font-semibold text-slate-700">{item.calculavel ? currency(item.baseStCalculada) : '—'}</td><td className="px-4 py-4 font-bold text-blue-700">{item.calculavel ? currency(item.icmsStCalculado) : '—'}</td><td className="px-4 py-4 font-semibold text-slate-700">{currency(item.icmsStXml)}</td><td className="px-4 py-4 font-semibold text-violet-700">{item.calculavel ? currency(item.fecoepCalculado) : '—'}</td><td className="px-4 py-4">{!item.calculavel ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-[9px] font-bold text-amber-700"><AlertTriangle size={11} /> Revisar MVA</span> : item.icmsStXml <= 0 ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-[9px] font-bold text-amber-700"><AlertTriangle size={11} /> ST não destacado</span> : ok ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700"><CheckCircle2 size={11} /> Conferente</span> : <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-1 text-[9px] font-bold text-rose-700"><XCircle size={11} /> Diferença {currency(item.divergenciaXml)}</span>}<p className="mt-2 max-w-48 text-[8px] leading-relaxed text-slate-400">{item.alertas.slice(0, 2).join(' · ')}</p></td></tr>;
           })}</tbody></table></div>
         )}
       </div>

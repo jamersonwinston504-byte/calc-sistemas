@@ -7,6 +7,7 @@ export interface IcmsStAuditItem {
   numeroNota: string;
   dataEmissao: string;
   emitente: string;
+  emitenteDocumento: string;
   emitenteUf: string;
   destinatario: string;
   destinatarioUf: string;
@@ -17,6 +18,8 @@ export interface IcmsStAuditItem {
   cest: string;
   cfop: string;
   cst: string;
+  origemMercadoria: string;
+  cstCompleto: string;
   valorProduto: number;
   frete: number;
   seguro: number;
@@ -51,7 +54,18 @@ export interface SefazStReport {
   totalFecoep: number;
   totalGeral: number;
   totalCobrancas?: number;
+  cobrancas: SefazStCharge[];
   textoExtraido: string;
+}
+
+export interface SefazStCharge {
+  numeroNota: string;
+  emissao: string;
+  vencimento: string;
+  emitenteDocumento: string;
+  tipo: 'icms-st' | 'fecoep';
+  valor: number;
+  situacao: string;
 }
 
 export interface IcmsStAuditParameters {
@@ -66,7 +80,9 @@ export interface IcmsStAuditParameters {
 export interface IcmsStAuditResultItem extends IcmsStAuditItem {
   baseOperacao: number;
   mvaAplicada: number;
-  origemMva: 'xml' | 'manual' | 'ausente';
+  origemMva: 'xml' | 'catalogo' | 'manual' | 'ausente';
+  regraMva: string;
+  aliquotaInterestadualAplicada: number;
   baseStCalculada: number;
   icmsProprioConsiderado: number;
   icmsStCalculado: number;
@@ -126,6 +142,7 @@ export async function parseIcmsStXmlFiles(files: File[]): Promise<{ documents: I
       const numero = text(ide, 'nNF') || '-';
       const dataEmissao = (text(ide, 'dhEmi') || text(ide, 'dEmi')).slice(0, 10);
       const emitente = text(emit, 'xNome') || text(emit, 'xFant') || 'Emitente não informado';
+      const emitenteDocumento = text(emit, 'CNPJ') || text(emit, 'CPF');
       const destinatario = text(dest, 'xNome') || 'Destinatário não informado';
       const emitenteUf = text(firstByLocalName(emit, 'enderEmit'), 'UF');
       const destinatarioUf = text(firstByLocalName(dest, 'enderDest'), 'UF');
@@ -136,6 +153,8 @@ export async function parseIcmsStXmlFiles(files: File[]): Promise<{ documents: I
         const icms = firstByLocalName(imposto, 'ICMS');
         const ipi = firstByLocalName(imposto, 'IPI');
         const numeroItem = det.getAttribute('nItem') || String(index + 1);
+        const origemMercadoria = text(icms, 'orig');
+        const cst = text(icms, 'CST') || text(icms, 'CSOSN') || '-';
         return {
           id: `${chave || file.name}-${numeroItem}`,
           arquivo: file.name,
@@ -143,6 +162,7 @@ export async function parseIcmsStXmlFiles(files: File[]): Promise<{ documents: I
           numeroNota: numero,
           dataEmissao,
           emitente,
+          emitenteDocumento,
           emitenteUf,
           destinatario,
           destinatarioUf,
@@ -152,7 +172,9 @@ export async function parseIcmsStXmlFiles(files: File[]): Promise<{ documents: I
           ncm: text(prod, 'NCM') || '-',
           cest: text(prod, 'CEST') || '-',
           cfop: text(prod, 'CFOP') || '-',
-          cst: text(icms, 'CST') || text(icms, 'CSOSN') || '-',
+          cst,
+          origemMercadoria,
+          cstCompleto: origemMercadoria && cst !== '-' ? `${origemMercadoria}${cst}` : cst,
           valorProduto: number(prod, 'vProd'),
           frete: number(prod, 'vFrete'),
           seguro: number(prod, 'vSeg'),
@@ -199,6 +221,16 @@ export async function parseSefazStReport(file: File): Promise<SefazStReport> {
       pages.push(content.items.map(item => ('str' in item ? item.str : '')).join(' '));
     }
     const extracted = pages.join('\n');
+    const chargePattern = /(\d+)\s+(\d{2}\/\d{2}\/\d{4})\s+\$\s*([\d.,]+)\s+(Em\s+Aberto|Liquidado)\s*(ICMS\s+SUBSTITUI(?:Ç|C)(?:Ã|A)O\s+TRIBUT(?:Á|A)RIA\s*-\s*POR\s+OPERA(?:Ç|C)(?:Ã|A)O|FECOEP\s*-\s*ICMS\s+ST\s*-\s*OPERA(?:Ç|C)(?:Ã|A)O\s+INTERESTADUAL)\s*(\d{2}\/\d{2}\/\d{4})\s+([\d./-]+)/giu;
+    const cobrancas: SefazStCharge[] = [...extracted.matchAll(chargePattern)].map(match => ({
+      numeroNota: match[1],
+      emissao: match[2],
+      valor: parseCurrency(match[3]),
+      situacao: match[4].replace(/\s+/g, ' '),
+      tipo: /FECOEP/i.test(match[5]) ? 'fecoep' : 'icms-st',
+      vencimento: match[6],
+      emitenteDocumento: match[7],
+    }));
     const currencies = [...extracted.matchAll(/\$\s*[\d.,]+/g)].map(match => parseCurrency(match[0]));
     if (currencies.length < 3) throw new Error('Não foi possível identificar os totais de ICMS-ST e FECOEP no relatório.');
 
@@ -218,12 +250,44 @@ export async function parseSefazStReport(file: File): Promise<SefazStReport> {
       totalFecoep,
       totalGeral,
       totalCobrancas: countMatch ? Number(countMatch[1]) : undefined,
+      cobrancas,
       textoExtraido: extracted,
     };
   } finally {
     await dispose();
   }
 }
+
+interface MvaCatalogRule {
+  original: number;
+  adjusted: Record<number, number>;
+  description: string;
+}
+
+const normalizeCest = (value: string) => value.replace(/\D/g, '').padStart(7, '0');
+
+const getMvaCatalogRule = (item: IcmsStAuditItem): MvaCatalogRule | null => {
+  const cest = normalizeCest(item.cest);
+  if (cest === '1100700' && item.ncm.startsWith('3402')) {
+    return { original: 30.26, adjusted: { 12: 46.02, 7: 54.32, 4: 59.30 }, description: 'CEST 11.007.00 — materiais de limpeza' };
+  }
+  if (cest === '0801900' && item.ncm.startsWith('8467')) {
+    return { original: 71.93, adjusted: { 12: 92.74, 7: 103.69, 4: 110.26 }, description: 'CEST 08.019.00 — ferramentas com motor' };
+  }
+  if (cest.startsWith('01')) {
+    return { original: 36.56, adjusted: { 12: 53.09, 7: 61.78, 4: 67 }, description: 'Anexo I — autopeças, índice de fidelidade' };
+  }
+  return null;
+};
+
+const roundCurrency = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+
+const getInterstateRate = (item: IcmsStAuditItem, fallback: number): number => {
+  if (['1', '2', '3', '8'].includes(item.origemMercadoria)) return 4;
+  if (['MG', 'PR', 'RJ', 'RS', 'SC', 'SP'].includes(item.emitenteUf) && item.destinatarioUf !== item.emitenteUf) return 7;
+  if (item.emitenteUf && item.destinatarioUf && item.emitenteUf !== item.destinatarioUf) return 12;
+  return fallback;
+};
 
 export function calculateAdjustedMva(mvaOriginal: number, aliquotaInterestadual: number, aliquotaInterna: number, remetenteSimples = false): number {
   if (remetenteSimples || !mvaOriginal || aliquotaInterna <= aliquotaInterestadual) return mvaOriginal;
@@ -234,30 +298,35 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
   return items.map(item => {
     const override = parameters.mvaOverrides?.[item.id];
     const hasXmlMva = item.mvaStXml > 0;
-    const hasManualMva = Number.isFinite(override) || parameters.mvaOriginal > 0;
-    const originalMva = Number.isFinite(override) ? Number(override) : parameters.mvaOriginal;
+    const catalogRule = getMvaCatalogRule(item);
+    const aliquotaInterestadualAplicada = getInterstateRate(item, parameters.aliquotaInterestadual);
+    const hasItemOverride = Number.isFinite(override);
+    const hasManualMva = hasItemOverride || parameters.mvaOriginal > 0;
     const mvaAplicada = hasXmlMva
       ? item.mvaStXml
+      : hasItemOverride
+        ? Number(override)
+      : catalogRule
+        ? (catalogRule.adjusted[aliquotaInterestadualAplicada] || calculateAdjustedMva(catalogRule.original, aliquotaInterestadualAplicada, parameters.aliquotaInterna + parameters.aliquotaFecoep, parameters.remetenteSimples))
       : hasManualMva
-        ? calculateAdjustedMva(originalMva, parameters.aliquotaInterestadual, parameters.aliquotaInterna + parameters.aliquotaFecoep, parameters.remetenteSimples)
+        ? calculateAdjustedMva(parameters.mvaOriginal, aliquotaInterestadualAplicada, parameters.aliquotaInterna + parameters.aliquotaFecoep, parameters.remetenteSimples)
         : 0;
-    const origemMva: IcmsStAuditResultItem['origemMva'] = hasXmlMva ? 'xml' : hasManualMva ? 'manual' : 'ausente';
+    const origemMva: IcmsStAuditResultItem['origemMva'] = hasXmlMva ? 'xml' : hasItemOverride ? 'manual' : catalogRule ? 'catalogo' : hasManualMva ? 'manual' : 'ausente';
+    const regraMva = hasXmlMva ? 'MVA informada na NF-e' : hasItemOverride ? 'Ajuste manual do item' : catalogRule?.description || (hasManualMva ? 'Parâmetro manual' : 'Sem regra automática');
     const baseOperacao = item.valorProduto + item.frete + item.seguro + item.outrasDespesas + item.ipi - item.desconto;
     const baseStCalculada = mvaAplicada > 0 ? baseOperacao * (1 + mvaAplicada / 100) : 0;
     const aliquotaInterna = item.aliquotaStXml || parameters.aliquotaInterna;
-    const icmsProprioConsiderado = item.icmsProprioXml > 0
-      ? item.icmsProprioXml
-      : (item.valorProduto + item.frete + item.seguro + item.outrasDespesas - item.desconto) * (parameters.aliquotaInterestadual / 100);
+    const icmsProprioConsiderado = (item.valorProduto + item.frete + item.seguro + item.outrasDespesas - item.desconto) * (aliquotaInterestadualAplicada / 100);
     const icmsStCalculado = baseStCalculada > 0 && aliquotaInterna > 0
-      ? Math.max(0, baseStCalculada * (aliquotaInterna / 100) - icmsProprioConsiderado)
+      ? roundCurrency(Math.max(0, baseStCalculada * (aliquotaInterna / 100) - icmsProprioConsiderado))
       : 0;
     const aliquotaFecoep = item.aliquotaFcpStXml || parameters.aliquotaFecoep;
-    const fecoepCalculado = baseStCalculada > 0 ? baseStCalculada * (aliquotaFecoep / 100) : 0;
+    const fecoepCalculado = baseStCalculada > 0 ? roundCurrency(baseStCalculada * (aliquotaFecoep / 100)) : 0;
     const calculavel = mvaAplicada > 0 && aliquotaInterna > 0;
     const alertas: string[] = [];
     if (!item.cest || item.cest === '-') alertas.push('CEST ausente no XML');
-    if (!hasXmlMva) alertas.push(hasManualMva ? 'MVA informada manualmente' : 'MVA não informada');
-    if (!item.icmsProprioXml) alertas.push('ICMS próprio estimado pela alíquota interestadual');
+    if (!hasXmlMva) alertas.push(catalogRule ? 'MVA identificada pelo CEST' : hasManualMva ? 'MVA informada manualmente' : 'MVA não informada');
+    if (!item.icmsProprioXml) alertas.push('XML sem destaque do ICMS próprio');
     if (!item.aliquotaStXml) alertas.push('Alíquota interna informada nos parâmetros');
     if (!item.icmsStXml) alertas.push('XML sem ICMS-ST destacado');
 
@@ -266,6 +335,8 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
       baseOperacao,
       mvaAplicada,
       origemMva,
+      regraMva,
+      aliquotaInterestadualAplicada,
       baseStCalculada,
       icmsProprioConsiderado,
       icmsStCalculado,
