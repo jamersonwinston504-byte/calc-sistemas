@@ -84,6 +84,7 @@ export interface IcmsStAuditResultItem extends IcmsStAuditItem {
   regraMva: string;
   aliquotaInterestadualAplicada: number;
   mvaXmlDivergente: boolean;
+  classificacaoSt: 'aplicavel' | 'nao-aplicavel' | 'revisar';
   baseStCalculada: number;
   icmsProprioConsiderado: number;
   icmsStCalculado: number;
@@ -300,6 +301,13 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
     const override = parameters.mvaOverrides?.[item.id];
     const hasXmlMva = item.mvaStXml > 0;
     const catalogRule = getMvaCatalogRule(item);
+    const hasCest = Boolean(item.cest && item.cest !== '-' && normalizeCest(item.cest) !== '0000000');
+    const hasXmlSt = item.baseStXml > 0 || item.icmsStXml > 0 || hasXmlMva;
+    const classificacaoSt: IcmsStAuditResultItem['classificacaoSt'] = catalogRule || hasXmlSt
+      ? 'aplicavel'
+      : hasCest
+        ? 'revisar'
+        : 'nao-aplicavel';
     const aliquotaInterestadualAplicada = getInterstateRate(item, parameters.aliquotaInterestadual);
     const hasItemOverride = Number.isFinite(override);
     const hasManualMva = hasItemOverride || parameters.mvaOriginal > 0;
@@ -316,7 +324,7 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
     const regraMva = hasItemOverride ? 'Ajuste manual do item' : catalogRule?.description || (hasXmlMva ? 'MVA do XML usada como fallback' : hasManualMva ? 'Parâmetro manual' : 'Sem regra automática');
     const mvaXmlDivergente = Boolean(catalogRule && hasXmlMva && Math.abs(item.mvaStXml - mvaAplicada) > 0.01);
     const baseOperacao = item.valorProduto + item.frete + item.seguro + item.outrasDespesas + item.ipi - item.desconto;
-    const baseStCalculada = mvaAplicada > 0 ? baseOperacao * (1 + mvaAplicada / 100) : 0;
+    const baseStCalculada = classificacaoSt === 'aplicavel' && mvaAplicada > 0 ? baseOperacao * (1 + mvaAplicada / 100) : 0;
     const aliquotaInterna = item.aliquotaStXml || parameters.aliquotaInterna;
     const icmsProprioConsiderado = (item.valorProduto + item.frete + item.seguro + item.outrasDespesas - item.desconto) * (aliquotaInterestadualAplicada / 100);
     const icmsStCalculado = baseStCalculada > 0 && aliquotaInterna > 0
@@ -324,12 +332,14 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
       : 0;
     const aliquotaFecoep = item.aliquotaFcpStXml || parameters.aliquotaFecoep;
     const fecoepCalculado = baseStCalculada > 0 ? roundCurrency(baseStCalculada * (aliquotaFecoep / 100)) : 0;
-    const calculavel = mvaAplicada > 0 && aliquotaInterna > 0;
+    const calculavel = classificacaoSt === 'aplicavel' && mvaAplicada > 0 && aliquotaInterna > 0;
     const alertas: string[] = [];
-    if (!item.cest || item.cest === '-') alertas.push('CEST ausente no XML');
+    if (classificacaoSt === 'nao-aplicavel') alertas.push('Sem CEST ou destaque de ST no XML; item fora do cálculo de ST');
+    else if (!item.cest || item.cest === '-') alertas.push('CEST ausente no XML');
     if (catalogRule) alertas.push('MVA legal identificada por CEST e NCM');
     else if (hasXmlMva) alertas.push('MVA do XML usada como fallback; regra legal não cadastrada');
-    else alertas.push(hasManualMva ? 'MVA informada manualmente' : 'MVA não informada');
+    else if (classificacaoSt === 'revisar') alertas.push('CEST/NCM sem regra legal cadastrada; revisar classificação');
+    else if (classificacaoSt === 'aplicavel') alertas.push(hasManualMva ? 'MVA informada manualmente' : 'MVA não informada');
     if (mvaXmlDivergente) alertas.push(`MVA do XML (${item.mvaStXml.toFixed(2)}%) diverge da MVA legal (${mvaAplicada.toFixed(2)}%)`);
     if (!item.icmsProprioXml) alertas.push('XML sem destaque do ICMS próprio');
     if (!item.aliquotaStXml) alertas.push('Alíquota interna informada nos parâmetros');
@@ -343,6 +353,7 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
       regraMva,
       aliquotaInterestadualAplicada,
       mvaXmlDivergente,
+      classificacaoSt,
       baseStCalculada,
       icmsProprioConsiderado,
       icmsStCalculado,
