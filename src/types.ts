@@ -608,6 +608,7 @@ export type Page =
   | 'dashboard'
   | 'central-trabalho'
   | 'monitor-fiscal'
+  | 'auditoria-icms-st-al'
   | 'clientes'
   | 'equipe'
   | 'departamentos'

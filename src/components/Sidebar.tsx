@@ -3,7 +3,7 @@ import {
   LayoutGrid, CheckSquare, Layers, Calculator, Zap, ShieldCheck,
   Users, CreditCard, HelpCircle, User, LogOut,
   Receipt, Contact, BarChart3, FileText, DollarSign,
-  ChevronDown, ChevronRight, BookOpen, Lock, FileUp, ClipboardList, CalendarRange
+  ChevronDown, ChevronRight, BookOpen, Lock, FileUp, ClipboardList, CalendarRange, ScanSearch
 } from 'lucide-react';
 import { Page } from '../types';
 import { useAuth } from '../contexts/AuthContext';
@@ -36,6 +36,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     'work-group': true,
+    'audit-group': true,
     'calculators-group': true,
     'utilities-group': false,
     'registration-group': false,
@@ -86,6 +87,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
       ],
     },
     { id: 'monitor-fiscal', label: 'Monitor Fiscal', icon: ShieldCheck },
+    {
+      id: 'audit-group',
+      label: 'Auditoria',
+      icon: ScanSearch,
+      children: [
+        { id: 'auditoria-icms-st-al', label: 'ICMS-ST Alagoas', icon: Receipt },
+      ],
+    },
     { id: 'solicitacoes-documentos', label: 'Solicitações', icon: FileUp },
     { 
       id: 'calculators-group', 

@@ -39,6 +39,7 @@ import MonitorFiscal from './pages/MonitorFiscal';
 import SolicitacoesDocumentos from './pages/SolicitacoesDocumentos';
 import TarefasEscritorio from './pages/TarefasEscritorio';
 import CentralTrabalho from './pages/CentralTrabalho';
+import AuditoriaIcmsStAlagoas from './pages/AuditoriaIcmsStAlagoas';
 
 // Components
 import { Sidebar } from './components/Sidebar';
@@ -58,6 +59,7 @@ const PAGE_TITLES: Record<string, string> = {
   dashboard: 'Painel de controle',
   'central-trabalho': 'Central de Trabalho',
   'monitor-fiscal': 'Monitor Fiscal',
+  'auditoria-icms-st-al': 'Auditoria de ICMS-ST - Alagoas',
   financeiro: 'Movimentação financeira',
   obrigacoes: 'Cronograma de obrigações',
   processos: 'Gestão de processos',
@@ -208,6 +210,7 @@ export default function App() {
     { page: 'dashboard' as Page, title: 'Painel de Controle', keywords: 'inicio dashboard resumo indicadores' },
     { page: 'central-trabalho' as Page, title: 'Central de Trabalho', keywords: 'agenda calendario fila obrigacoes processos tarefas prazos equipe' },
     { page: 'monitor-fiscal' as Page, title: 'Monitor Fiscal', keywords: 'fiscal pendencias certidoes regularidade clientes cnpj' },
+    { page: 'auditoria-icms-st-al' as Page, title: 'Auditoria de ICMS-ST - Alagoas', keywords: 'auditoria xml nfe sefaz alagoas icms st mva fecoep confronto' },
     { page: 'obrigacoes' as Page, title: 'ObrigaÃ§Ãµes', keywords: 'matriz agenda prazos vencimentos tarefas modelos vinculos' },
     { page: 'processos' as Page, title: 'Processos', keywords: 'legalizacao abertura alteracao acompanhamento etapas' },
     { page: 'tarefas-escritorio' as Page, title: 'Tarefas do Escritório', keywords: 'tarefas internas pontuais equipe carteira clientes prazo prioridade' },
@@ -387,6 +390,9 @@ export default function App() {
 
       case 'monitor-fiscal':
         return <MonitorFiscal />;
+
+      case 'auditoria-icms-st-al':
+        return <AuditoriaIcmsStAlagoas />;
 
       case 'central-trabalho':
         return <CentralTrabalho onNavigate={handleNavigate} />;
