@@ -83,6 +83,7 @@ export interface IcmsStAuditResultItem extends IcmsStAuditItem {
   origemMva: 'xml' | 'catalogo' | 'manual' | 'ausente';
   regraMva: string;
   aliquotaInterestadualAplicada: number;
+  mvaXmlDivergente: boolean;
   baseStCalculada: number;
   icmsProprioConsiderado: number;
   icmsStCalculado: number;
@@ -302,17 +303,18 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
     const aliquotaInterestadualAplicada = getInterstateRate(item, parameters.aliquotaInterestadual);
     const hasItemOverride = Number.isFinite(override);
     const hasManualMva = hasItemOverride || parameters.mvaOriginal > 0;
-    const mvaAplicada = hasXmlMva
-      ? item.mvaStXml
-      : hasItemOverride
+    const mvaAplicada = hasItemOverride
         ? Number(override)
       : catalogRule
         ? (catalogRule.adjusted[aliquotaInterestadualAplicada] || calculateAdjustedMva(catalogRule.original, aliquotaInterestadualAplicada, parameters.aliquotaInterna + parameters.aliquotaFecoep, parameters.remetenteSimples))
+      : hasXmlMva
+        ? item.mvaStXml
       : hasManualMva
         ? calculateAdjustedMva(parameters.mvaOriginal, aliquotaInterestadualAplicada, parameters.aliquotaInterna + parameters.aliquotaFecoep, parameters.remetenteSimples)
         : 0;
-    const origemMva: IcmsStAuditResultItem['origemMva'] = hasXmlMva ? 'xml' : hasItemOverride ? 'manual' : catalogRule ? 'catalogo' : hasManualMva ? 'manual' : 'ausente';
-    const regraMva = hasXmlMva ? 'MVA informada na NF-e' : hasItemOverride ? 'Ajuste manual do item' : catalogRule?.description || (hasManualMva ? 'Parâmetro manual' : 'Sem regra automática');
+    const origemMva: IcmsStAuditResultItem['origemMva'] = hasItemOverride ? 'manual' : catalogRule ? 'catalogo' : hasXmlMva ? 'xml' : hasManualMva ? 'manual' : 'ausente';
+    const regraMva = hasItemOverride ? 'Ajuste manual do item' : catalogRule?.description || (hasXmlMva ? 'MVA do XML usada como fallback' : hasManualMva ? 'Parâmetro manual' : 'Sem regra automática');
+    const mvaXmlDivergente = Boolean(catalogRule && hasXmlMva && Math.abs(item.mvaStXml - mvaAplicada) > 0.01);
     const baseOperacao = item.valorProduto + item.frete + item.seguro + item.outrasDespesas + item.ipi - item.desconto;
     const baseStCalculada = mvaAplicada > 0 ? baseOperacao * (1 + mvaAplicada / 100) : 0;
     const aliquotaInterna = item.aliquotaStXml || parameters.aliquotaInterna;
@@ -325,7 +327,10 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
     const calculavel = mvaAplicada > 0 && aliquotaInterna > 0;
     const alertas: string[] = [];
     if (!item.cest || item.cest === '-') alertas.push('CEST ausente no XML');
-    if (!hasXmlMva) alertas.push(catalogRule ? 'MVA identificada pelo CEST' : hasManualMva ? 'MVA informada manualmente' : 'MVA não informada');
+    if (catalogRule) alertas.push('MVA legal identificada por CEST e NCM');
+    else if (hasXmlMva) alertas.push('MVA do XML usada como fallback; regra legal não cadastrada');
+    else alertas.push(hasManualMva ? 'MVA informada manualmente' : 'MVA não informada');
+    if (mvaXmlDivergente) alertas.push(`MVA do XML (${item.mvaStXml.toFixed(2)}%) diverge da MVA legal (${mvaAplicada.toFixed(2)}%)`);
     if (!item.icmsProprioXml) alertas.push('XML sem destaque do ICMS próprio');
     if (!item.aliquotaStXml) alertas.push('Alíquota interna informada nos parâmetros');
     if (!item.icmsStXml) alertas.push('XML sem ICMS-ST destacado');
@@ -337,6 +342,7 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
       origemMva,
       regraMva,
       aliquotaInterestadualAplicada,
+      mvaXmlDivergente,
       baseStCalculada,
       icmsProprioConsiderado,
       icmsStCalculado,
