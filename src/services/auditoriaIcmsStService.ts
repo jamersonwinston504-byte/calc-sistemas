@@ -1,4 +1,5 @@
 import { loadPdfJsDocument } from '../utils/pdfToolsHelper';
+import mvaCatalogData from '../data/icmsStMvaAlagoas.json';
 
 export interface IcmsStAuditItem {
   id: string;
@@ -94,6 +95,7 @@ export interface IcmsStAuditParameters {
   reducaoBaseAntecipado?: number;
   diferimentoAtivoAtacadista?: boolean;
   segmentoEmpresa?: string;
+  usarMva2?: boolean;
   mvaOverrides?: Record<string, number>;
 }
 
@@ -354,25 +356,58 @@ interface MvaCatalogRule {
   description: string;
 }
 
-const normalizeCest = (value: string) => value.replace(/\D/g, '').padStart(7, '0');
+interface MvaCatalogEntry {
+  status: string;
+  anexo: string;
+  segmento: string;
+  cest: string;
+  ncm: string;
+  descricao: string;
+  mva: number | null;
+  mva2: number | null;
+  condicaoMva2: string | null;
+  cargaInterna: number | null;
+  ajustada12: number | null;
+  ajustada7: number | null;
+  ajustada4: number | null;
+  mva2Ajustada12: number | null;
+  mva2Ajustada7: number | null;
+  mva2Ajustada4: number | null;
+  observacao: string | null;
+  pagina: number | null;
+}
 
-const getMvaCatalogRule = (item: IcmsStAuditItem): MvaCatalogRule | null => {
+const activeMvaCatalog = (mvaCatalogData.rules as MvaCatalogEntry[]).filter(rule => rule.status === 'Vigente no PDF');
+
+const normalizeCest = (value: string) => value.replace(/\D/g, '').padStart(7, '0');
+const normalizeNcm = (value: string) => value.replace(/\D/g, '');
+
+const ncmMatches = (itemNcm: string, ruleNcm: string) => {
+  const item = normalizeNcm(itemNcm);
+  const rule = normalizeNcm(ruleNcm);
+  return Boolean(item && rule && item.startsWith(rule));
+};
+
+const getMvaCatalogEntry = (item: IcmsStAuditItem): MvaCatalogEntry | null => {
   const cest = normalizeCest(item.cest);
-  if (cest === '1100700' && item.ncm.startsWith('3402')) {
-    return { original: 30.26, adjusted: { 12: 46.02, 7: 54.32, 4: 59.30 }, description: 'CEST 11.007.00 — materiais de limpeza' };
+  const hasCest = Boolean(item.cest && item.cest !== '-' && cest !== '0000000');
+  let candidates = activeMvaCatalog.filter(rule => {
+    const sameCest = hasCest && normalizeCest(rule.cest) === cest;
+    if (hasCest && !sameCest) return false;
+    return !rule.ncm || ncmMatches(item.ncm, rule.ncm);
+  });
+  if (!hasCest) {
+    candidates = candidates.filter(rule => rule.ncm && ncmMatches(item.ncm, rule.ncm));
+    const maxSpecificity = Math.max(0, ...candidates.map(rule => normalizeNcm(rule.ncm).length));
+    candidates = candidates.filter(rule => normalizeNcm(rule.ncm).length === maxSpecificity);
+    if (new Set(candidates.map(rule => `${rule.cest}|${rule.segmento}`)).size > 1) return null;
   }
-  if (cest === '0801900' && item.ncm.startsWith('8467')) {
-    return { original: 71.93, adjusted: { 12: 92.74, 7: 103.69, 4: 110.26 }, description: 'CEST 08.019.00 — ferramentas com motor' };
-  }
-  if (cest.startsWith('01')) {
-    return { original: 36.56, adjusted: { 12: 53.09, 7: 61.78, 4: 67 }, description: 'Anexo I — autopeças, índice de fidelidade' };
-  }
-  return null;
+  return candidates.sort((a, b) => normalizeNcm(b.ncm).length - normalizeNcm(a.ncm).length)[0] || null;
 };
 
 const isKnownCatalogCest = (value: string) => {
   const cest = normalizeCest(value);
-  return cest === '1100700' || cest === '0801900' || cest.startsWith('01');
+  return activeMvaCatalog.some(rule => rule.cest && normalizeCest(rule.cest) === cest);
 };
 
 const roundCurrency = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
@@ -393,8 +428,19 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
   return items.map(item => {
     const override = parameters.mvaOverrides?.[item.id];
     const hasXmlMva = item.mvaStXml > 0;
-    const catalogRule = getMvaCatalogRule(item);
-    const knownCestWithInvalidNcm = isKnownCatalogCest(item.cest) && !catalogRule;
+    const catalogEntry = getMvaCatalogEntry(item);
+    const useMva2 = Boolean(parameters.usarMva2 && catalogEntry?.mva2 != null);
+    const catalogOriginal = useMva2 ? catalogEntry?.mva2 : catalogEntry?.mva;
+    const catalogAdjusted = useMva2
+      ? { 12: catalogEntry?.mva2Ajustada12, 7: catalogEntry?.mva2Ajustada7, 4: catalogEntry?.mva2Ajustada4 }
+      : { 12: catalogEntry?.ajustada12, 7: catalogEntry?.ajustada7, 4: catalogEntry?.ajustada4 };
+    const useCatalogAdjusted = catalogEntry?.cargaInterna != null && Math.abs(catalogEntry.cargaInterna - (parameters.aliquotaInterna + parameters.aliquotaFecoep)) <= 0.01;
+    const catalogRule: MvaCatalogRule | null = catalogEntry && catalogOriginal != null ? {
+      original: catalogOriginal,
+      adjusted: useCatalogAdjusted ? Object.fromEntries(Object.entries(catalogAdjusted).filter((entry): entry is [string, number] => entry[1] != null).map(([rate, value]) => [Number(rate), value])) : {},
+      description: `${catalogEntry.segmento} · CEST ${catalogEntry.cest || 'sem CEST'} · Anexo ${catalogEntry.anexo}${catalogEntry.pagina ? ` · pág. ${catalogEntry.pagina}` : ''}${useMva2 && catalogEntry.condicaoMva2 ? ` · MVA 2: ${catalogEntry.condicaoMva2}` : ''}`,
+    } : null;
+    const knownCestWithInvalidNcm = isKnownCatalogCest(item.cest) && !catalogEntry;
     const hasCest = Boolean(item.cest && item.cest !== '-' && normalizeCest(item.cest) !== '0000000');
     const segmentoSelecionado = ICMS_ST_BUSINESS_SEGMENTS.find(segment => segment.value === parameters.segmentoEmpresa);
     const segmentoCest = hasCest ? normalizeCest(item.cest).slice(0, 2) : '';
@@ -402,6 +448,8 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
     const hasXmlSt = item.baseStXml > 0 || item.icmsStXml > 0 || hasXmlMva;
     const classificacaoSt: IcmsStAuditResultItem['classificacaoSt'] = catalogRule || (hasXmlSt && !knownCestWithInvalidNcm)
       ? 'aplicavel'
+      : catalogEntry
+        ? 'revisar'
       : knownCestWithInvalidNcm
         ? 'nao-aplicavel'
       : hasCest
@@ -438,7 +486,7 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
     else if (!item.cest || item.cest === '-') alertas.push('CEST ausente no XML');
     if (catalogRule) alertas.push('MVA legal identificada por CEST e NCM');
     else if (hasXmlMva) alertas.push('MVA do XML usada como fallback; regra legal não cadastrada');
-    else if (classificacaoSt === 'revisar') alertas.push('CEST/NCM sem regra legal cadastrada; revisar classificação');
+    else if (classificacaoSt === 'revisar') alertas.push(catalogEntry?.observacao || 'CEST/NCM localizado, mas sem MVA única; revisar a regra legal');
     else if (classificacaoSt === 'aplicavel') alertas.push(hasManualMva ? 'MVA informada manualmente' : 'MVA não informada');
     if (mvaXmlDivergente) alertas.push(`MVA do XML (${item.mvaStXml.toFixed(2)}%) diverge da MVA legal (${mvaAplicada.toFixed(2)}%)`);
     if (!item.icmsProprioXml) alertas.push('XML sem destaque do ICMS próprio');

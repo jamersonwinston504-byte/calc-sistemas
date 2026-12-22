@@ -35,7 +35,7 @@ export interface IcmsStExportData {
   notes: AuditNoteExport[];
   items: IcmsStAuditResultItem[];
   totals: { icms: number; fecoep: number; calculated: number; sefaz: number; difference: number; deferred?: number };
-  parameters: { aliquotaInterna: number; aliquotaFecoep: number; reducaoBaseAntecipado?: number; segmentoEmpresa?: string; diferimentoAtivoAtacadista?: boolean };
+  parameters: { aliquotaInterna: number; aliquotaFecoep: number; reducaoBaseAntecipado?: number; segmentoEmpresa?: string; diferimentoAtivoAtacadista?: boolean; usarMva2?: boolean };
 }
 
 const money = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -292,6 +292,7 @@ export async function exportIcmsStAuditPdf(data: IcmsStExportData) {
   doc.setFontSize(6.2);
   const observations = [
     `Parâmetros usados: alíquota interna de ${percent(data.parameters.aliquotaInterna)}, FECOEP de ${percent(data.parameters.aliquotaFecoep)}, redução do Antecipado de ${percent(data.parameters.reducaoBaseAntecipado || 0)} e segmento ${data.parameters.segmentoEmpresa || 'não definido'}.`,
+    `Catálogo legal: 1.236 regras vigentes no PDF do Decreto nº 90.309/2023. MVA 2 ${data.parameters.usarMva2 ? 'habilitada, condicionada ao enquadramento especial da tabela' : 'não aplicada'}.`,
     'A MVA legal por CEST/NCM prevalece sobre a MVA destacada pelo fornecedor no XML. Itens sujeitos à ST não são calculados como Antecipado.',
     'Antecipado: Lei AL nº 6.474/2004, RICMS/AL e Comunicado SURE nº 3/2026. DIFAL: Lei AL nº 5.900/1996, LC nº 190/2022 e Decreto AL nº 46.723/2016.',
     data.parameters.diferimentoAtivoAtacadista ? `Diferimento de ativo habilitado nos termos do Decreto nº 106.261/2026; valor controlado: ${money(data.totals.deferred || 0)}.` : 'O diferimento do Decreto nº 106.261/2026 não foi aplicado.',

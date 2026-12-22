@@ -55,6 +55,7 @@ export default function AuditoriaIcmsStAlagoas() {
   const [reducaoBaseAntecipado, setReducaoBaseAntecipado] = useState(0);
   const [diferimentoAtivoAtacadista, setDiferimentoAtivoAtacadista] = useState(false);
   const [segmentoEmpresa, setSegmentoEmpresa] = useState('');
+  const [usarMva2, setUsarMva2] = useState(true);
   const [modalidadeFiltro, setModalidadeFiltro] = useState<'todos' | 'icms-st' | 'antecipado' | 'difal'>('todos');
   const [mvaOverrides, setMvaOverrides] = useState<Record<string, number>>({});
 
@@ -69,14 +70,9 @@ export default function AuditoriaIcmsStAlagoas() {
     reducaoBaseAntecipado,
     diferimentoAtivoAtacadista,
     segmentoEmpresa,
+    usarMva2,
     mvaOverrides,
-  }), [aliquotaFecoep, aliquotaInterestadual, aliquotaInterna, diferimentoAtivoAtacadista, finalidadeEntrada, items, mvaOriginal, mvaOverrides, reducaoBaseAntecipado, remetenteSimples, segmentoEmpresa]);
-
-  const filteredResults = useMemo(() => results.filter(item => {
-    if (modalidadeFiltro === 'todos') return true;
-    if (modalidadeFiltro === 'difal') return item.modalidade.startsWith('difal-');
-    return item.modalidade === modalidadeFiltro;
-  }), [modalidadeFiltro, results]);
+  }), [aliquotaFecoep, aliquotaInterestadual, aliquotaInterna, diferimentoAtivoAtacadista, finalidadeEntrada, items, mvaOriginal, mvaOverrides, reducaoBaseAntecipado, remetenteSimples, segmentoEmpresa, usarMva2]);
 
   const totals = useMemo(() => results.reduce((acc, item) => ({
     icms: acc.icms + item.icmsModalidadeCalculado,
@@ -136,11 +132,29 @@ export default function AuditoriaIcmsStAlagoas() {
       .sort((a, b) => Number(a.numero) - Number(b.numero));
   }, [results, sefazReport]);
   const matchedNotes = noteConfrontations.filter(note => note.matched).length;
+  const reconciledResults = useMemo(() => {
+    const notes = new Map(noteConfrontations.map(note => [note.numero.replace(/^0+/, '') || '0', note]));
+    return results.map(item => {
+      const note = notes.get(item.numeroNota.replace(/^0+/, '') || '0');
+      if (!note?.matched || note.pending > 0) return item;
+      const difference = note.calculatedIcms + note.calculatedFecoep - note.sefazIcms - note.sefazFecoep;
+      if (Math.abs(difference) > 0.05) return item;
+      return {
+        ...item,
+        recomendacao: 'Cobrança da SEFAZ conferente no total da NF-e. O relatório estadual não distribui o valor por item.',
+      };
+    });
+  }, [noteConfrontations, results]);
+  const filteredResults = useMemo(() => reconciledResults.filter(item => {
+    if (modalidadeFiltro === 'todos') return true;
+    if (modalidadeFiltro === 'difal') return item.modalidade.startsWith('difal-');
+    return item.modalidade === modalidadeFiltro;
+  }), [modalidadeFiltro, reconciledResults]);
 
   const exportData = () => ({
     report: sefazReport,
     notes: noteConfrontations,
-    items: results,
+    items: reconciledResults,
     totals: {
       icms: totals.icms,
       fecoep: totals.fecoep,
@@ -155,6 +169,7 @@ export default function AuditoriaIcmsStAlagoas() {
       reducaoBaseAntecipado,
       segmentoEmpresa: ICMS_ST_BUSINESS_SEGMENTS.find(segment => segment.value === segmentoEmpresa)?.label || '',
       diferimentoAtivoAtacadista,
+      usarMva2,
     },
   });
 
@@ -253,6 +268,7 @@ export default function AuditoriaIcmsStAlagoas() {
           <label className="block"><span className="mb-1.5 block text-[10px] font-bold text-slate-500">Finalidade da entrada</span><select value={finalidadeEntrada} onChange={event => setFinalidadeEntrada(event.target.value as typeof finalidadeEntrada)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-400 focus:bg-white"><option value="auto">Automática / presumir revenda</option><option value="revenda">Revenda</option><option value="uso-consumo">Uso ou consumo</option><option value="ativo-imobilizado">Ativo imobilizado</option><option value="industrializacao">Industrialização</option></select></label>
           <label className="block"><span className="mb-1.5 block text-[10px] font-bold text-slate-500">Segmento da empresa</span><select value={segmentoEmpresa} onChange={event => setSegmentoEmpresa(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-400 focus:bg-white">{ICMS_ST_BUSINESS_SEGMENTS.map(segment => <option key={segment.value || 'none'} value={segment.value}>{segment.label}</option>)}</select><span className="mt-1 block text-[8px] leading-relaxed text-slate-400">CEST fora do segmento será tratado como uso e consumo.</span></label>
           <label className="block"><span className="mb-1.5 block text-[10px] font-bold text-slate-500">Redução do Antecipado (%)</span><input type="number" min="0" max="100" step="0.01" value={reducaoBaseAntecipado} onChange={event => setReducaoBaseAntecipado(numberValue(event.target.value))} placeholder="Ex.: 29,41" className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-800 outline-none focus:border-blue-400 focus:bg-white" /><span className="mt-1 block text-[8px] text-slate-400">Comunicado SURE 3/2026</span></label>
+          <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-3"><input type="checkbox" checked={usarMva2} onChange={event => setUsarMva2(event.target.checked)} className="h-4 w-4 accent-blue-600" /><span><span className="block text-[10px] font-bold text-slate-700">Aplicar MVA 2</span><span className="text-[9px] leading-relaxed text-slate-400">Use somente quando a condição especial da tabela for atendida.</span></span></label>
           <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-3"><input type="checkbox" checked={remetenteSimples} onChange={event => setRemetenteSimples(event.target.checked)} className="h-4 w-4 accent-blue-600" /><span><span className="block text-[10px] font-bold text-slate-700">Remetente do Simples</span><span className="text-[9px] text-slate-400">Não ajusta a MVA original</span></span></label>
         </div>
         {finalidadeEntrada === 'ativo-imobilizado' && <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3"><input type="checkbox" checked={diferimentoAtivoAtacadista} onChange={event => setDiferimentoAtivoAtacadista(event.target.checked)} className="mt-0.5 h-4 w-4 accent-amber-600" /><span><span className="block text-[10px] font-bold text-amber-900">Aplicar diferimento do Decreto nº 106.261/2026</span><span className="mt-1 block text-[9px] leading-relaxed text-amber-700">Marque somente se o estabelecimento atacadista estiver especificamente credenciado no Decreto nº 20.747/2012, cumprir as metas de faturamento e o incremento mínimo de ICMS.</span></span></label>}
@@ -320,7 +336,7 @@ export default function AuditoriaIcmsStAlagoas() {
               <td className="px-4 py-4 font-bold text-blue-700">{currency(item.icmsModalidadeCalculado)}</td>
               <td className="px-4 py-4 font-semibold text-violet-700">{currency(item.fecoepModalidadeCalculado)}</td>
               <td className="max-w-72 px-4 py-4 text-[9px] leading-relaxed text-slate-500">{item.legislacao}</td>
-              <td className="max-w-80 px-4 py-4"><p className={`text-[10px] font-bold leading-relaxed ${item.modalidade === 'revisar' || Math.abs(item.diferencaModalidadeXml) > 0.05 ? 'text-amber-700' : 'text-emerald-700'}`}>{item.recomendacao}</p><p className="mt-2 text-[8px] leading-relaxed text-slate-400">{item.alertas.slice(0, 2).join(' · ')}</p></td>
+              <td className="max-w-80 px-4 py-4"><p className={`text-[10px] font-bold leading-relaxed ${item.recomendacao.startsWith('Cobrança da SEFAZ conferente') ? 'text-emerald-700' : item.modalidade === 'revisar' || Math.abs(item.diferencaModalidadeXml) > 0.05 ? 'text-amber-700' : 'text-emerald-700'}`}>{item.recomendacao}</p><p className="mt-2 text-[8px] leading-relaxed text-slate-400">{item.alertas.slice(0, 2).join(' · ')}</p></td>
             </tr>;
           })}{filteredResults.length === 0 && <tr><td colSpan={9} className="px-5 py-14 text-center text-xs font-semibold text-slate-400">Nenhum item encontrado nesta modalidade.</td></tr>}</tbody></table></div>
         )}
