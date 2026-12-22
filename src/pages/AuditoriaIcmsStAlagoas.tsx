@@ -6,7 +6,7 @@ import {
 import { toast } from 'react-hot-toast';
 import PageHelp from '../components/PageHelp';
 import {
-  calculateIcmsStAudit, parseIcmsStXmlFiles, parseSefazStReport,
+  calculateIcmsStAudit, ICMS_ST_BUSINESS_SEGMENTS, parseIcmsStXmlFiles, parseSefazStReport,
   type IcmsStAuditDocument, type SefazStReport,
 } from '../services/auditoriaIcmsStService';
 import { exportIcmsStAuditExcel, exportIcmsStAuditPdf } from '../services/auditoriaIcmsStExportService';
@@ -52,6 +52,10 @@ export default function AuditoriaIcmsStAlagoas() {
   const [aliquotaFecoep, setAliquotaFecoep] = useState(1);
   const [remetenteSimples, setRemetenteSimples] = useState(false);
   const [finalidadeEntrada, setFinalidadeEntrada] = useState<'auto' | 'revenda' | 'uso-consumo' | 'ativo-imobilizado' | 'industrializacao'>('auto');
+  const [reducaoBaseAntecipado, setReducaoBaseAntecipado] = useState(0);
+  const [diferimentoAtivoAtacadista, setDiferimentoAtivoAtacadista] = useState(false);
+  const [segmentoEmpresa, setSegmentoEmpresa] = useState('');
+  const [modalidadeFiltro, setModalidadeFiltro] = useState<'todos' | 'icms-st' | 'antecipado' | 'difal'>('todos');
   const [mvaOverrides, setMvaOverrides] = useState<Record<string, number>>({});
 
   const items = useMemo(() => documents.flatMap(document => document.itens), [documents]);
@@ -62,8 +66,17 @@ export default function AuditoriaIcmsStAlagoas() {
     aliquotaFecoep,
     remetenteSimples,
     finalidadeEntrada,
+    reducaoBaseAntecipado,
+    diferimentoAtivoAtacadista,
+    segmentoEmpresa,
     mvaOverrides,
-  }), [aliquotaFecoep, aliquotaInterestadual, aliquotaInterna, finalidadeEntrada, items, mvaOriginal, mvaOverrides, remetenteSimples]);
+  }), [aliquotaFecoep, aliquotaInterestadual, aliquotaInterna, diferimentoAtivoAtacadista, finalidadeEntrada, items, mvaOriginal, mvaOverrides, reducaoBaseAntecipado, remetenteSimples, segmentoEmpresa]);
+
+  const filteredResults = useMemo(() => results.filter(item => {
+    if (modalidadeFiltro === 'todos') return true;
+    if (modalidadeFiltro === 'difal') return item.modalidade.startsWith('difal-');
+    return item.modalidade === modalidadeFiltro;
+  }), [modalidadeFiltro, results]);
 
   const totals = useMemo(() => results.reduce((acc, item) => ({
     icms: acc.icms + item.icmsModalidadeCalculado,
@@ -72,8 +85,9 @@ export default function AuditoriaIcmsStAlagoas() {
     st: acc.st + (item.modalidade === 'icms-st' ? item.totalModalidadeCalculado : 0),
     antecipado: acc.antecipado + (item.modalidade === 'antecipado' ? item.totalModalidadeCalculado : 0),
     difal: acc.difal + (item.modalidade.startsWith('difal-') ? item.totalModalidadeCalculado : 0),
+    diferido: acc.diferido + item.valorDiferido,
     pending: acc.pending + (item.modalidade === 'revisar' ? 1 : 0),
-  }), { icms: 0, fecoep: 0, xml: 0, st: 0, antecipado: 0, difal: 0, pending: 0 }), [results]);
+  }), { icms: 0, fecoep: 0, xml: 0, st: 0, antecipado: 0, difal: 0, diferido: 0, pending: 0 }), [results]);
   const calculatedTotal = totals.icms + totals.fecoep;
   const sefazDifference = sefazReport ? calculatedTotal - sefazReport.totalGeral : 0;
   const noteConfrontations = useMemo(() => {
@@ -133,8 +147,15 @@ export default function AuditoriaIcmsStAlagoas() {
       calculated: calculatedTotal,
       sefaz: sefazReport?.totalGeral || 0,
       difference: sefazReport ? sefazDifference : 0,
+      deferred: totals.diferido,
     },
-    parameters: { aliquotaInterna, aliquotaFecoep },
+    parameters: {
+      aliquotaInterna,
+      aliquotaFecoep,
+      reducaoBaseAntecipado,
+      segmentoEmpresa: ICMS_ST_BUSINESS_SEGMENTS.find(segment => segment.value === segmentoEmpresa)?.label || '',
+      diferimentoAtivoAtacadista,
+    },
   });
 
   const exportPdf = async () => {
@@ -210,7 +231,7 @@ export default function AuditoriaIcmsStAlagoas() {
           <Scale size={19} className="mt-0.5 shrink-0 text-blue-600" />
           <div>
             <p className="text-xs font-bold text-blue-900">Enquadramento legal automático</p>
-            <p className="mt-1 text-[11px] leading-relaxed text-blue-800/80">ST: Decreto nº 90.309/2023 e Convênio ICMS 142/2018. Antecipado: Lei nº 6.474/2004 e arts. 591-A a 591-G do RICMS/AL. DIFAL: Lei nº 5.900/1996, LC nº 190/2022, Lei nº 7.734/2015 e Decreto nº 46.723/2016. O FECOEP observa a Lei nº 6.558/2004.</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-blue-800/80">ST: Decreto nº 90.309/2023 e Convênio ICMS 142/2018. Antecipado: Lei nº 6.474/2004, arts. 591-A a 591-G do RICMS/AL e Comunicado SURE nº 3/2026. DIFAL: Lei nº 5.900/1996, LC nº 190/2022, Lei nº 7.734/2015 e Decreto nº 46.723/2016. O diferimento de ativo para atacadista credenciado observa o Decreto nº 106.261/2026.</p>
           </div>
         </div>
       </div>
@@ -222,7 +243,7 @@ export default function AuditoriaIcmsStAlagoas() {
 
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-4 flex items-center gap-2"><FileSearch size={18} className="text-blue-600" /><div><h3 className="text-sm font-bold text-slate-900">3. Parâmetros para itens sem tributação completa no XML</h3><p className="mt-0.5 text-[10px] text-slate-400">A alíquota interestadual e a MVA são identificadas automaticamente quando houver regra cadastrada. Estes valores funcionam como fallback.</p></div></div>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-8">
           {[
             ['MVA original (%)', mvaOriginal, setMvaOriginal],
             ['Alíquota interestadual (%)', aliquotaInterestadual, setAliquotaInterestadual],
@@ -230,15 +251,19 @@ export default function AuditoriaIcmsStAlagoas() {
             ['FECOEP (%)', aliquotaFecoep, setAliquotaFecoep],
           ].map(([label, value, setter]) => <label key={String(label)} className="block"><span className="mb-1.5 block text-[10px] font-bold text-slate-500">{String(label)}</span><input type="number" min="0" step="0.01" value={Number(value)} onChange={event => (setter as (value: number) => void)(numberValue(event.target.value))} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-800 outline-none focus:border-blue-400 focus:bg-white" /></label>)}
           <label className="block"><span className="mb-1.5 block text-[10px] font-bold text-slate-500">Finalidade da entrada</span><select value={finalidadeEntrada} onChange={event => setFinalidadeEntrada(event.target.value as typeof finalidadeEntrada)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-400 focus:bg-white"><option value="auto">Automática / presumir revenda</option><option value="revenda">Revenda</option><option value="uso-consumo">Uso ou consumo</option><option value="ativo-imobilizado">Ativo imobilizado</option><option value="industrializacao">Industrialização</option></select></label>
+          <label className="block"><span className="mb-1.5 block text-[10px] font-bold text-slate-500">Segmento da empresa</span><select value={segmentoEmpresa} onChange={event => setSegmentoEmpresa(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-400 focus:bg-white">{ICMS_ST_BUSINESS_SEGMENTS.map(segment => <option key={segment.value || 'none'} value={segment.value}>{segment.label}</option>)}</select><span className="mt-1 block text-[8px] leading-relaxed text-slate-400">CEST fora do segmento será tratado como uso e consumo.</span></label>
+          <label className="block"><span className="mb-1.5 block text-[10px] font-bold text-slate-500">Redução do Antecipado (%)</span><input type="number" min="0" max="100" step="0.01" value={reducaoBaseAntecipado} onChange={event => setReducaoBaseAntecipado(numberValue(event.target.value))} placeholder="Ex.: 29,41" className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-800 outline-none focus:border-blue-400 focus:bg-white" /><span className="mt-1 block text-[8px] text-slate-400">Comunicado SURE 3/2026</span></label>
           <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-3"><input type="checkbox" checked={remetenteSimples} onChange={event => setRemetenteSimples(event.target.checked)} className="h-4 w-4 accent-blue-600" /><span><span className="block text-[10px] font-bold text-slate-700">Remetente do Simples</span><span className="text-[9px] text-slate-400">Não ajusta a MVA original</span></span></label>
         </div>
+        {finalidadeEntrada === 'ativo-imobilizado' && <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3"><input type="checkbox" checked={diferimentoAtivoAtacadista} onChange={event => setDiferimentoAtivoAtacadista(event.target.checked)} className="mt-0.5 h-4 w-4 accent-amber-600" /><span><span className="block text-[10px] font-bold text-amber-900">Aplicar diferimento do Decreto nº 106.261/2026</span><span className="mt-1 block text-[9px] leading-relaxed text-amber-700">Marque somente se o estabelecimento atacadista estiver especificamente credenciado no Decreto nº 20.747/2012, cumprir as metas de faturamento e o incremento mínimo de ICMS.</span></span></label>}
       </div>
 
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-7">
         {[
           { label: 'ICMS-ST', value: currency(totals.st), color: 'text-blue-700', bg: 'bg-blue-50' },
           { label: 'ICMS Antecipado', value: currency(totals.antecipado), color: 'text-amber-700', bg: 'bg-amber-50' },
           { label: 'DIFAL', value: currency(totals.difal), color: 'text-violet-700', bg: 'bg-violet-50' },
+          { label: 'ICMS diferido', value: currency(totals.diferido), color: 'text-cyan-700', bg: 'bg-cyan-50' },
           { label: 'Total da auditoria', value: currency(calculatedTotal), color: 'text-slate-900', bg: 'bg-slate-100' },
           { label: 'Total relatório SEFAZ', value: sefazReport ? currency(sefazReport.totalGeral) : 'Aguardando PDF', color: 'text-amber-700', bg: 'bg-amber-50' },
           { label: 'Diferença auditoria x SEFAZ', value: sefazReport ? currency(sefazDifference) : '—', color: Math.abs(sefazDifference) <= 0.05 ? 'text-emerald-700' : 'text-rose-700', bg: Math.abs(sefazDifference) <= 0.05 ? 'bg-emerald-50' : 'bg-rose-50' },
@@ -279,11 +304,13 @@ export default function AuditoriaIcmsStAlagoas() {
       )}
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4"><div><h3 className="text-sm font-bold text-slate-900">Memória tributária por item da NF-e</h3><p className="mt-0.5 text-[10px] text-slate-400">Modalidade, base, imposto, legislação e recomendação de correção identificados pelo sistema.</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold text-slate-600">{results.length} itens</span></div>
+        <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 xl:flex-row xl:items-center xl:justify-between"><div><h3 className="text-sm font-bold text-slate-900">Memória tributária por item da NF-e</h3><p className="mt-0.5 text-[10px] text-slate-400">Modalidade, base, imposto, legislação e recomendação de correção identificados pelo sistema.</p></div><div className="flex flex-wrap items-center gap-2">{([
+          ['todos', 'Todos'], ['icms-st', 'ICMS-ST'], ['antecipado', 'Antecipado'], ['difal', 'DIFAL'],
+        ] as const).map(([value, label]) => <button key={value} type="button" onClick={() => setModalidadeFiltro(value)} className={`rounded-lg px-3 py-2 text-[10px] font-bold transition ${modalidadeFiltro === value ? 'bg-blue-600 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:text-blue-700'}`}>{label}</button>)}<span className="ml-1 rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold text-slate-600">{filteredResults.length} de {results.length} itens</span></div></div>
         {results.length === 0 ? (
           <div className="py-20 text-center"><FileText size={30} className="mx-auto text-slate-300" /><p className="mt-3 text-sm font-bold text-slate-600">Carregue os XMLs para iniciar</p><p className="mt-1 text-xs text-slate-400">Nenhum dado é enviado para servidores externos.</p></div>
         ) : (
-          <div className="overflow-x-auto"><table className="min-w-[1450px] w-full text-left"><thead className="bg-slate-50"><tr className="text-[9px] font-bold text-slate-400"><th className="px-4 py-3">NF-e / ITEM</th><th className="px-4 py-3">PRODUTO</th><th className="px-4 py-3">NCM / CEST</th><th className="px-4 py-3">ENQUADRAMENTO</th><th className="px-4 py-3">BASE</th><th className="px-4 py-3">ICMS</th><th className="px-4 py-3">FECOEP</th><th className="px-4 py-3">LEGISLAÇÃO</th><th className="px-4 py-3">RECOMENDAÇÃO</th></tr></thead><tbody className="divide-y divide-slate-100">{results.map(item => {
+          <div className="overflow-x-auto"><table className="min-w-[1450px] w-full text-left"><thead className="bg-slate-50"><tr className="text-[9px] font-bold text-slate-400"><th className="px-4 py-3">NF-e / ITEM</th><th className="px-4 py-3">PRODUTO</th><th className="px-4 py-3">NCM / CEST</th><th className="px-4 py-3">ENQUADRAMENTO</th><th className="px-4 py-3">BASE</th><th className="px-4 py-3">ICMS</th><th className="px-4 py-3">FECOEP</th><th className="px-4 py-3">LEGISLAÇÃO</th><th className="px-4 py-3">RECOMENDAÇÃO</th></tr></thead><tbody className="divide-y divide-slate-100">{filteredResults.map(item => {
             return <tr key={item.id} className="text-xs hover:bg-slate-50/70">
               <td className="px-4 py-4"><p className="font-bold text-slate-800">{item.numeroNota} / {item.numeroItem}</p><p className="mt-1 max-w-28 truncate text-[9px] text-slate-400" title={item.chave}>{item.emitenteUf} → {item.destinatarioUf}</p></td>
               <td className="max-w-60 px-4 py-4"><p className="truncate font-bold text-slate-700" title={item.descricao}>{item.descricao}</p><p className="mt-1 text-[9px] text-slate-400">CFOP {item.cfop} · CST {item.cstCompleto}</p></td>
@@ -295,11 +322,11 @@ export default function AuditoriaIcmsStAlagoas() {
               <td className="max-w-72 px-4 py-4 text-[9px] leading-relaxed text-slate-500">{item.legislacao}</td>
               <td className="max-w-80 px-4 py-4"><p className={`text-[10px] font-bold leading-relaxed ${item.modalidade === 'revisar' || Math.abs(item.diferencaModalidadeXml) > 0.05 ? 'text-amber-700' : 'text-emerald-700'}`}>{item.recomendacao}</p><p className="mt-2 text-[8px] leading-relaxed text-slate-400">{item.alertas.slice(0, 2).join(' · ')}</p></td>
             </tr>;
-          })}</tbody></table></div>
+          })}{filteredResults.length === 0 && <tr><td colSpan={9} className="px-5 py-14 text-center text-xs font-semibold text-slate-400">Nenhum item encontrado nesta modalidade.</td></tr>}</tbody></table></div>
         )}
       </div>
 
-      <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-[10px] leading-relaxed text-amber-800"><Info size={15} className="mt-0.5 shrink-0" /><p><strong>Controle técnico:</strong> o sistema não inventa a finalidade contábil que não existe no XML. Em “Automática”, itens sem ST são presumidos para revenda e calculados como Antecipado; selecione uso/consumo ou ativo imobilizado para aplicar o DIFAL do contribuinte. PMPF, pauta, benefícios, diferimentos e regimes especiais continuam sinalizados para conferência.</p></div>
+      <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-[10px] leading-relaxed text-amber-800"><Info size={15} className="mt-0.5 shrink-0" /><p><strong>Controle técnico:</strong> em “Automática”, itens sem ST são presumidos para revenda e calculados como Antecipado. Quando um segmento é escolhido, o CEST identifica a tabela: mercadorias de outra tabela são tratadas como uso e consumo e seguem para DIFAL. Se o XML não trouxer CEST, o sistema mantém a classificação tributária normal e sinaliza a necessidade de conferência, sem inventar o segmento. PMPF, pauta, benefícios, diferimentos e regimes especiais continuam sinalizados.</p></div>
     </div>
   );
 }

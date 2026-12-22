@@ -34,6 +34,7 @@ export interface IcmsStAuditItem {
   icmsProprioXml: number;
   baseIcmsXml: number;
   aliquotaIcmsXml: number;
+  reducaoBaseXml: number;
   baseStXml: number;
   mvaStXml: number;
   aliquotaStXml: number;
@@ -90,8 +91,32 @@ export interface IcmsStAuditParameters {
   aliquotaFecoep: number;
   remetenteSimples: boolean;
   finalidadeEntrada?: 'auto' | 'revenda' | 'uso-consumo' | 'ativo-imobilizado' | 'industrializacao';
+  reducaoBaseAntecipado?: number;
+  diferimentoAtivoAtacadista?: boolean;
+  segmentoEmpresa?: string;
   mvaOverrides?: Record<string, number>;
 }
+
+export const ICMS_ST_BUSINESS_SEGMENTS = [
+  { value: '', label: 'Não aplicar regra por segmento', cestPrefixes: [] },
+  { value: 'automotivo', label: 'Automotivo, autopeças e motocicletas', cestPrefixes: ['01', '15', '23', '24'] },
+  { value: 'bebidas', label: 'Bebidas', cestPrefixes: ['02', '03'] },
+  { value: 'tabacaria', label: 'Cigarros e produtos de tabacaria', cestPrefixes: ['04'] },
+  { value: 'construcao', label: 'Construção, acabamento e cimento', cestPrefixes: ['05', '10'] },
+  { value: 'combustiveis', label: 'Combustíveis e lubrificantes', cestPrefixes: ['06'] },
+  { value: 'ferramentas-eletricos', label: 'Ferramentas, lâmpadas e materiais elétricos', cestPrefixes: ['08', '09', '12'] },
+  { value: 'limpeza', label: 'Materiais de limpeza', cestPrefixes: ['11'] },
+  { value: 'farmaceutico', label: 'Medicamentos e produtos farmacêuticos', cestPrefixes: ['13'] },
+  { value: 'papelaria', label: 'Papel, plástico e papelaria', cestPrefixes: ['14', '18'] },
+  { value: 'alimentos', label: 'Produtos alimentícios', cestPrefixes: ['16'] },
+  { value: 'higiene-cosmeticos', label: 'Higiene pessoal e cosméticos', cestPrefixes: ['17'] },
+  { value: 'eletroeletronicos', label: 'Eletrônicos e eletrodomésticos', cestPrefixes: ['19'] },
+  { value: 'pet', label: 'Rações para animais', cestPrefixes: ['20'] },
+  { value: 'sorvetes', label: 'Sorvetes e preparados', cestPrefixes: ['21'] },
+  { value: 'tintas', label: 'Tintas e vernizes', cestPrefixes: ['22'] },
+  { value: 'porta-a-porta', label: 'Venda porta a porta', cestPrefixes: ['25'] },
+  { value: 'vidros', label: 'Vidros', cestPrefixes: ['26'] },
+] as const;
 
 export interface IcmsStAuditResultItem extends IcmsStAuditItem {
   baseOperacao: number;
@@ -111,6 +136,9 @@ export interface IcmsStAuditResultItem extends IcmsStAuditItem {
   valorXmlModalidade: number;
   diferencaModalidadeXml: number;
   recomendacao: string;
+  valorDiferido: number;
+  foraSegmentoEmpresa: boolean;
+  segmentoCest: string;
   baseStCalculada: number;
   icmsProprioConsiderado: number;
   icmsStCalculado: number;
@@ -223,6 +251,7 @@ export async function parseIcmsStXmlFiles(files: File[]): Promise<{ documents: I
           icmsProprioXml: number(icms, 'vICMS'),
           baseIcmsXml: number(icms, 'vBC'),
           aliquotaIcmsXml: number(icms, 'pICMS'),
+          reducaoBaseXml: number(icms, 'pRedBC'),
           baseStXml: number(icms, 'vBCST'),
           mvaStXml: number(icms, 'pMVAST'),
           aliquotaStXml: number(icms, 'pICMSST'),
@@ -367,6 +396,9 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
     const catalogRule = getMvaCatalogRule(item);
     const knownCestWithInvalidNcm = isKnownCatalogCest(item.cest) && !catalogRule;
     const hasCest = Boolean(item.cest && item.cest !== '-' && normalizeCest(item.cest) !== '0000000');
+    const segmentoSelecionado = ICMS_ST_BUSINESS_SEGMENTS.find(segment => segment.value === parameters.segmentoEmpresa);
+    const segmentoCest = hasCest ? normalizeCest(item.cest).slice(0, 2) : '';
+    const foraSegmentoEmpresa = Boolean(segmentoSelecionado?.value && segmentoCest && !segmentoSelecionado.cestPrefixes.includes(segmentoCest as never));
     const hasXmlSt = item.baseStXml > 0 || item.icmsStXml > 0 || hasXmlMva;
     const classificacaoSt: IcmsStAuditResultItem['classificacaoSt'] = catalogRule || (hasXmlSt && !knownCestWithInvalidNcm)
       ? 'aplicavel'
@@ -416,14 +448,14 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
     const interstate = Boolean(item.emitenteUf && item.destinatarioUf && item.emitenteUf !== item.destinatarioUf && item.destinatarioUf === 'AL');
     const recipientIsContributor = item.indicadorIeDestinatario === '1' || Boolean(item.destinatarioIe);
     const purpose = parameters.finalidadeEntrada || 'auto';
-    const useOrAsset = purpose === 'uso-consumo' || purpose === 'ativo-imobilizado';
+    const useOrAsset = purpose === 'uso-consumo' || purpose === 'ativo-imobilizado' || foraSegmentoEmpresa;
     const automaticNonContributorDifal = item.consumidorFinal && !recipientIsContributor;
     let modalidade: IcmsStAuditResultItem['modalidade'];
     if (!interstate) modalidade = 'nao-incidente';
-    else if (classificacaoSt === 'aplicavel') modalidade = 'icms-st';
-    else if (classificacaoSt === 'revisar') modalidade = 'revisar';
     else if (automaticNonContributorDifal) modalidade = 'difal-nao-contribuinte';
     else if (useOrAsset) modalidade = 'difal-contribuinte';
+    else if (classificacaoSt === 'aplicavel') modalidade = 'icms-st';
+    else if (classificacaoSt === 'revisar') modalidade = 'revisar';
     else if (purpose === 'industrializacao') modalidade = 'revisar';
     else modalidade = 'antecipado';
 
@@ -436,6 +468,7 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
     let legislacao = '';
     let recomendacao = '';
     let modalidadeLabel = '';
+    let valorDiferido = 0;
 
     if (modalidade === 'icms-st') {
       modalidadeLabel = 'ICMS-ST';
@@ -446,17 +479,30 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
       legislacao = 'Decreto AL nº 90.309/2023; Convênio ICMS nº 142/2018; LC nº 87/1996, arts. 6º a 10.';
     } else if (modalidade === 'antecipado') {
       modalidadeLabel = 'ICMS Antecipado';
-      baseCalculoModalidade = totalInternalRate < 100 ? roundCurrency(baseOperacao / (1 - totalInternalRate / 100)) : 0;
+      const reducaoXmlCompativel = Math.abs(item.reducaoBaseXml - 29.41) <= 0.02 ? item.reducaoBaseXml : 0;
+      const reducao = reducaoXmlCompativel || parameters.reducaoBaseAntecipado || 0;
+      const basePorDentro = totalInternalRate < 100 ? baseOperacao / (1 - totalInternalRate / 100) : 0;
+      baseCalculoModalidade = roundCurrency(basePorDentro * (1 - reducao / 100));
       icmsModalidadeCalculado = roundCurrency(Math.max(0, baseCalculoModalidade * ((parameters.aliquotaInterna - aliquotaInterestadualAplicada) / 100)));
       fecoepModalidadeCalculado = roundCurrency(baseCalculoModalidade * (parameters.aliquotaFecoep / 100));
-      legislacao = 'Lei AL nº 6.474/2004; RICMS/AL, arts. 591-A a 591-G e 591-D; Lei AL nº 6.558/2004.';
+      legislacao = 'Lei AL nº 6.474/2004; RICMS/AL, arts. 591-A a 591-G e 591-D; Comunicado SURE nº 3/2026; Lei AL nº 6.558/2004.';
+      if (reducao) alertas.push(`Redução de base de ${reducao.toFixed(2)}% aplicada ao Antecipado`);
       if (purpose === 'auto') alertas.push('Finalidade presumida como revenda; confirme se a entrada foi para uso/consumo ou ativo imobilizado');
     } else if (modalidade === 'difal-contribuinte') {
       modalidadeLabel = 'DIFAL — contribuinte';
       baseCalculoModalidade = totalInternalRate < 100 ? roundCurrency((baseOperacao - sourceTax) / (1 - totalInternalRate / 100)) : 0;
       icmsModalidadeCalculado = roundCurrency(Math.max(0, baseCalculoModalidade * (parameters.aliquotaInterna / 100) - sourceTax));
       fecoepModalidadeCalculado = roundCurrency(baseCalculoModalidade * (parameters.aliquotaFecoep / 100));
+      valorXmlModalidade = foraSegmentoEmpresa ? item.icmsStXml + item.fcpStXml : 0;
       legislacao = 'Lei AL nº 5.900/1996, arts. 2º, V, e 6º, VI; Decreto AL nº 35.245/1991 (RICMS/AL).';
+      if (foraSegmentoEmpresa) alertas.push(`CEST ${segmentoCest} fora do segmento selecionado; entrada tratada como uso e consumo`);
+      if (purpose === 'ativo-imobilizado' && parameters.diferimentoAtivoAtacadista) {
+        valorDiferido = roundCurrency(icmsModalidadeCalculado + fecoepModalidadeCalculado);
+        icmsModalidadeCalculado = 0;
+        fecoepModalidadeCalculado = 0;
+        legislacao = 'Decreto AL nº 106.261/2026, art. 16-A do Decreto nº 20.747/2012: diferimento para atacadista especificamente credenciado.';
+        alertas.push('Diferimento condicionado a credenciamento específico, faturamento mínimo e incremento de ICMS');
+      }
     } else if (modalidade === 'difal-nao-contribuinte') {
       modalidadeLabel = 'DIFAL — não contribuinte';
       baseCalculoModalidade = item.baseUfDestinoXml || baseOperacao;
@@ -474,7 +520,8 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
 
     const totalModalidadeCalculado = roundCurrency(icmsModalidadeCalculado + fecoepModalidadeCalculado);
     const diferencaModalidadeXml = roundCurrency(totalModalidadeCalculado - valorXmlModalidade);
-    if (modalidade === 'revisar') recomendacao = 'Confirmar o enquadramento tributário antes de solicitar ajuste.';
+    if (valorDiferido > 0) recomendacao = `DIFAL diferido em ${valorDiferido.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}; manter controle até desincorporação ou mudança de destinação do bem.`;
+    else if (modalidade === 'revisar') recomendacao = 'Confirmar o enquadramento tributário antes de solicitar ajuste.';
     else if (modalidade === 'nao-incidente') recomendacao = 'Nenhuma correção estadual interestadual identificada.';
     else if (Math.abs(diferencaModalidadeXml) <= 0.05 && valorXmlModalidade > 0) recomendacao = 'Valor destacado no XML está conferente.';
     else if (valorXmlModalidade <= 0 && totalModalidadeCalculado > 0) recomendacao = `Solicitar inclusão/recolhimento de ${modalidadeLabel}: ${totalModalidadeCalculado.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}.`;
@@ -500,6 +547,9 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
       valorXmlModalidade,
       diferencaModalidadeXml,
       recomendacao,
+      valorDiferido,
+      foraSegmentoEmpresa,
+      segmentoCest,
       baseStCalculada,
       icmsProprioConsiderado,
       icmsStCalculado,

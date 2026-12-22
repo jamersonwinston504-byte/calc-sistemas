@@ -34,8 +34,8 @@ export interface IcmsStExportData {
   report: SefazStReport | null;
   notes: AuditNoteExport[];
   items: IcmsStAuditResultItem[];
-  totals: { icms: number; fecoep: number; calculated: number; sefaz: number; difference: number };
-  parameters: { aliquotaInterna: number; aliquotaFecoep: number };
+  totals: { icms: number; fecoep: number; calculated: number; sefaz: number; difference: number; deferred?: number };
+  parameters: { aliquotaInterna: number; aliquotaFecoep: number; reducaoBaseAntecipado?: number; segmentoEmpresa?: string; diferimentoAtivoAtacadista?: boolean };
 }
 
 const money = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -256,11 +256,11 @@ export async function exportIcmsStAuditPdf(data: IcmsStExportData) {
   autoTable(doc, {
     ...tableBase,
     startY: y,
-    head: [['NF-e/item', 'Produto', 'UF', 'CFOP/CST', 'NCM/CEST', 'Modalidade', 'Base', 'ICMS', 'FECOEP', 'Total', 'Legislação', 'Recomendação']],
+    head: [['NF-e/item', 'Produto', 'UF', 'CFOP/CST', 'NCM/CEST', 'Modalidade', 'Base', 'ICMS', 'FECOEP', 'Diferido', 'Total', 'Legislação', 'Recomendação']],
     body: data.items.map(item => {
-      return [`${item.numeroNota}/${item.numeroItem}`, item.descricao, item.emitenteUf, `${item.cfop}/${item.cstCompleto}`, `${item.ncm}\n${item.cest}`, item.modalidadeLabel, money(item.baseCalculoModalidade), money(item.icmsModalidadeCalculado), money(item.fecoepModalidadeCalculado), money(item.totalModalidadeCalculado), item.legislacao, item.recomendacao];
+      return [`${item.numeroNota}/${item.numeroItem}`, item.descricao, item.emitenteUf, `${item.cfop}/${item.cstCompleto}`, `${item.ncm}\n${item.cest}`, item.modalidadeLabel, money(item.baseCalculoModalidade), money(item.icmsModalidadeCalculado), money(item.fecoepModalidadeCalculado), money(item.valorDiferido), money(item.totalModalidadeCalculado), item.legislacao, item.recomendacao];
     }),
-    columnStyles: { 1: { cellWidth: 36 }, 10: { cellWidth: 52 }, 11: { cellWidth: 55 } },
+    columnStyles: { 1: { cellWidth: 34 }, 11: { cellWidth: 48 }, 12: { cellWidth: 52 } },
   });
 
   y = ((doc as any).lastAutoTable?.finalY || y) + 12;
@@ -276,14 +276,14 @@ export async function exportIcmsStAuditPdf(data: IcmsStExportData) {
     y = ((doc as any).lastAutoTable?.finalY || y) + 12;
   }
 
-  if (y > height - 42) {
+  if (y > height - 50) {
     doc.addPage('a4', 'landscape');
     drawHeader();
     y = 42;
   }
   doc.setFillColor(255, 251, 235);
   doc.setDrawColor(253, 230, 138);
-  doc.roundedRect(14, y, width - 28, 27, 2, 2, 'FD');
+  doc.roundedRect(14, y, width - 28, 34, 2, 2, 'FD');
   doc.setTextColor(180, 83, 9);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.5);
@@ -291,9 +291,10 @@ export async function exportIcmsStAuditPdf(data: IcmsStExportData) {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(6.2);
   const observations = [
-    `Parâmetros usados: alíquota interna de ${percent(data.parameters.aliquotaInterna)} e FECOEP geral de ${percent(data.parameters.aliquotaFecoep)}.`,
+    `Parâmetros usados: alíquota interna de ${percent(data.parameters.aliquotaInterna)}, FECOEP de ${percent(data.parameters.aliquotaFecoep)}, redução do Antecipado de ${percent(data.parameters.reducaoBaseAntecipado || 0)} e segmento ${data.parameters.segmentoEmpresa || 'não definido'}.`,
     'A MVA legal por CEST/NCM prevalece sobre a MVA destacada pelo fornecedor no XML. Itens sujeitos à ST não são calculados como Antecipado.',
-    'Antecipado: Lei AL nº 6.474/2004 e arts. 591-A a 591-G do RICMS/AL. DIFAL: Lei AL nº 5.900/1996, LC nº 190/2022 e Decreto AL nº 46.723/2016.',
+    'Antecipado: Lei AL nº 6.474/2004, RICMS/AL e Comunicado SURE nº 3/2026. DIFAL: Lei AL nº 5.900/1996, LC nº 190/2022 e Decreto AL nº 46.723/2016.',
+    data.parameters.diferimentoAtivoAtacadista ? `Diferimento de ativo habilitado nos termos do Decreto nº 106.261/2026; valor controlado: ${money(data.totals.deferred || 0)}.` : 'O diferimento do Decreto nº 106.261/2026 não foi aplicado.',
     'PMPF, pauta fiscal, redução de base, benefício, diferimento ou regime especial exigem conferência específica.',
   ];
   doc.text(observations, 20, y + 13, { maxWidth: width - 40, lineHeightFactor: 1.35 });
@@ -353,8 +354,11 @@ export async function exportIcmsStAuditExcel(data: IcmsStExportData) {
   ['Total calculado', money(data.totals.calculated)],
   ['Total SEFAZ', money(data.totals.sefaz)],
   ['Diferença calculado - SEFAZ', money(data.totals.difference)],
+  ['ICMS/DIFAL diferido', money(data.totals.deferred || 0)],
   ['Alíquota interna utilizada', percent(data.parameters.aliquotaInterna)],
   ['FECOEP geral utilizado', percent(data.parameters.aliquotaFecoep)],
+  ['Redução do Antecipado', percent(data.parameters.reducaoBaseAntecipado || 0)],
+  ['Segmento da empresa', data.parameters.segmentoEmpresa || 'Não definido'],
   ];
   const noteRows: (string | number)[][] = [[
     'NF-e', 'Chave de acesso', 'Emissão', 'Emitente', 'CNPJ/CPF emitente', 'IE emitente', 'UF', 'Alíquota interestadual', 'Valor total da nota', 'Valor considerado no ST', 'Itens ST', 'Itens fora do ST', 'Itens para revisão', 'SEFAZ ICMS', 'SEFAZ FECOEP', 'Calculado ICMS', 'Calculado FECOEP', 'Diferença', 'Alíquota efetiva calculada', 'Alíquota efetiva SEFAZ', 'Situação',
@@ -368,12 +372,12 @@ export async function exportIcmsStAuditExcel(data: IcmsStExportData) {
     statusNote(note),
   ])];
   const itemRows: (string | number)[][] = [[
-    'NF-e', 'Chave de acesso', 'Item', 'Código', 'Produto', 'Emitente', 'CNPJ/CPF emitente', 'UF', 'NCM', 'CEST', 'CFOP', 'CST', 'Origem da mercadoria', 'Valor', 'Frete', 'Seguro', 'Desconto', 'Outras despesas', 'IPI', 'Alíquota interestadual', 'Modalidade', 'Base calculada', 'ICMS calculado', 'FECOEP calculado', 'Total calculado', 'Valor XML', 'Diferença', 'Legislação', 'Recomendação', 'MVA legal aplicada', 'MVA XML', 'Origem/regra da MVA', 'Alertas',
+    'NF-e', 'Chave de acesso', 'Item', 'Código', 'Produto', 'Emitente', 'CNPJ/CPF emitente', 'UF', 'NCM', 'CEST', 'CFOP', 'CST', 'Origem da mercadoria', 'Valor', 'Frete', 'Seguro', 'Desconto', 'Outras despesas', 'IPI', 'Alíquota interestadual', 'Modalidade', 'Fora do segmento', 'Base calculada', 'ICMS calculado', 'FECOEP calculado', 'Valor diferido', 'Total calculado', 'Valor XML', 'Diferença', 'Legislação', 'Recomendação', 'MVA legal aplicada', 'MVA XML', 'Origem/regra da MVA', 'Alertas',
   ], ...data.items.map(item => [
     item.numeroNota, item.chave, item.numeroItem, item.codigo, item.descricao, item.emitente, item.emitenteDocumento, item.emitenteUf,
     item.ncm, item.cest, item.cfop, item.cstCompleto, item.origemMercadoria, item.valorProduto, item.frete, item.seguro, item.desconto, item.outrasDespesas, item.ipi,
-    item.aliquotaInterestadualAplicada, item.modalidadeLabel, item.baseCalculoModalidade, item.icmsModalidadeCalculado, item.fecoepModalidadeCalculado,
-    item.totalModalidadeCalculado, item.valorXmlModalidade, item.diferencaModalidadeXml, item.legislacao, item.recomendacao,
+    item.aliquotaInterestadualAplicada, item.modalidadeLabel, item.foraSegmentoEmpresa ? 'Sim' : 'Não', item.baseCalculoModalidade, item.icmsModalidadeCalculado, item.fecoepModalidadeCalculado,
+    item.valorDiferido, item.totalModalidadeCalculado, item.valorXmlModalidade, item.diferencaModalidadeXml, item.legislacao, item.recomendacao,
     item.mvaAplicada, item.mvaStXml, item.regraMva,
     item.alertas.join(' | '),
   ])];
@@ -385,7 +389,7 @@ export async function exportIcmsStAuditExcel(data: IcmsStExportData) {
   zip.folder('xl')?.file('styles.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="R$ #,##0.00"/><numFmt numFmtId="165" formatCode="0.00"/></numFmts><fonts count="2"><font><sz val="10"/><name val="Aptos"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="10"/><name val="Aptos"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF2563EB"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFill="1" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`);
   zip.folder('xl')?.folder('worksheets')?.file('sheet1.xml', worksheetXml(summaryRows, [34, 55], []));
   zip.folder('xl')?.folder('worksheets')?.file('sheet2.xml', worksheetXml(noteRows, [14, 48, 13, 36, 20, 15, 8, 15, 16, 18, 10, 12, 14, 15, 15, 16, 16, 15, 16, 16, 24], [8, 9, 13, 14, 15, 16, 17]));
-  zip.folder('xl')?.folder('worksheets')?.file('sheet3.xml', worksheetXml(itemRows, [14, 48, 8, 14, 40, 36, 20, 8, 14, 14, 10, 10, 12, 14, 12, 12, 12, 14, 12, 16, 14, 12, 36, 16, 18, 16, 16, 16, 14, 14, 24, 65], [13, 14, 15, 16, 17, 18, 23, 24, 25, 26, 27, 28]));
+  zip.folder('xl')?.folder('worksheets')?.file('sheet3.xml', worksheetXml(itemRows, [14, 48, 8, 14, 40, 36, 20, 8, 14, 14, 10, 10, 12, 14, 12, 12, 12, 14, 12, 16, 14, 14, 12, 16, 16, 16, 18, 16, 16, 55, 65, 14, 14, 24, 65], [13, 14, 15, 16, 17, 18, 22, 23, 24, 25, 26, 27, 28, 31, 32]));
 
   const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const url = URL.createObjectURL(blob);
