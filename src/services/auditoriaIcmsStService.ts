@@ -8,8 +8,11 @@ export interface IcmsStAuditItem {
   dataEmissao: string;
   emitente: string;
   emitenteDocumento: string;
+  emitenteIe: string;
   emitenteUf: string;
   destinatario: string;
+  destinatarioDocumento: string;
+  destinatarioIe: string;
   destinatarioUf: string;
   numeroItem: string;
   codigo: string;
@@ -145,7 +148,10 @@ export async function parseIcmsStXmlFiles(files: File[]): Promise<{ documents: I
       const dataEmissao = (text(ide, 'dhEmi') || text(ide, 'dEmi')).slice(0, 10);
       const emitente = text(emit, 'xNome') || text(emit, 'xFant') || 'Emitente não informado';
       const emitenteDocumento = text(emit, 'CNPJ') || text(emit, 'CPF');
+      const emitenteIe = text(emit, 'IE');
       const destinatario = text(dest, 'xNome') || 'Destinatário não informado';
+      const destinatarioDocumento = text(dest, 'CNPJ') || text(dest, 'CPF');
+      const destinatarioIe = text(dest, 'IE');
       const emitenteUf = text(firstByLocalName(emit, 'enderEmit'), 'UF');
       const destinatarioUf = text(firstByLocalName(dest, 'enderDest'), 'UF');
 
@@ -165,8 +171,11 @@ export async function parseIcmsStXmlFiles(files: File[]): Promise<{ documents: I
           dataEmissao,
           emitente,
           emitenteDocumento,
+          emitenteIe,
           emitenteUf,
           destinatario,
+          destinatarioDocumento,
+          destinatarioIe,
           destinatarioUf,
           numeroItem,
           codigo: text(prod, 'cProd') || '-',
@@ -282,6 +291,11 @@ const getMvaCatalogRule = (item: IcmsStAuditItem): MvaCatalogRule | null => {
   return null;
 };
 
+const isKnownCatalogCest = (value: string) => {
+  const cest = normalizeCest(value);
+  return cest === '1100700' || cest === '0801900' || cest.startsWith('01');
+};
+
 const roundCurrency = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
 const getInterstateRate = (item: IcmsStAuditItem, fallback: number): number => {
@@ -301,10 +315,13 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
     const override = parameters.mvaOverrides?.[item.id];
     const hasXmlMva = item.mvaStXml > 0;
     const catalogRule = getMvaCatalogRule(item);
+    const knownCestWithInvalidNcm = isKnownCatalogCest(item.cest) && !catalogRule;
     const hasCest = Boolean(item.cest && item.cest !== '-' && normalizeCest(item.cest) !== '0000000');
     const hasXmlSt = item.baseStXml > 0 || item.icmsStXml > 0 || hasXmlMva;
-    const classificacaoSt: IcmsStAuditResultItem['classificacaoSt'] = catalogRule || hasXmlSt
+    const classificacaoSt: IcmsStAuditResultItem['classificacaoSt'] = catalogRule || (hasXmlSt && !knownCestWithInvalidNcm)
       ? 'aplicavel'
+      : knownCestWithInvalidNcm
+        ? 'nao-aplicavel'
       : hasCest
         ? 'revisar'
         : 'nao-aplicavel';
@@ -334,7 +351,8 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
     const fecoepCalculado = baseStCalculada > 0 ? roundCurrency(baseStCalculada * (aliquotaFecoep / 100)) : 0;
     const calculavel = classificacaoSt === 'aplicavel' && mvaAplicada > 0 && aliquotaInterna > 0;
     const alertas: string[] = [];
-    if (classificacaoSt === 'nao-aplicavel') alertas.push('Sem CEST ou destaque de ST no XML; item fora do cálculo de ST');
+    if (knownCestWithInvalidNcm) alertas.push('CEST informado no XML é incompatível com o NCM; item fora do cálculo de ST');
+    else if (classificacaoSt === 'nao-aplicavel') alertas.push('Sem CEST ou destaque de ST no XML; item fora do cálculo de ST');
     else if (!item.cest || item.cest === '-') alertas.push('CEST ausente no XML');
     if (catalogRule) alertas.push('MVA legal identificada por CEST e NCM');
     else if (hasXmlMva) alertas.push('MVA do XML usada como fallback; regra legal não cadastrada');

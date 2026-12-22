@@ -73,20 +73,29 @@ export default function AuditoriaIcmsStAlagoas() {
   const sefazDifference = sefazReport ? calculatedTotal - sefazReport.totalGeral : 0;
   const noteConfrontations = useMemo(() => {
     const notes = new Map<string, {
-      numero: string; emissao: string; emitente: string; uf: string; base: number;
+      numero: string; chave: string; emissao: string; emitente: string; emitenteDocumento: string; emitenteIe: string; uf: string;
+      destinatario: string; destinatarioDocumento: string; destinatarioIe: string;
+      base: number; baseTotal: number; baseSt: number; aliquotaInterestadual: number;
       calculatedIcms: number; calculatedFecoep: number; sefazIcms: number; sefazFecoep: number;
-      matched: boolean; items: number; pending: number;
+      matched: boolean; items: number; stItems: number; outsideItems: number; pending: number;
     }>();
     const normalizeNote = (value: string) => value.replace(/^0+/, '') || '0';
 
     results.forEach(item => {
       const key = normalizeNote(item.numeroNota);
       const note = notes.get(key) || {
-        numero: item.numeroNota, emissao: item.dataEmissao, emitente: item.emitente, uf: item.emitenteUf,
-        base: 0, calculatedIcms: 0, calculatedFecoep: 0, sefazIcms: 0, sefazFecoep: 0,
-        matched: false, items: 0, pending: 0,
+        numero: item.numeroNota, chave: item.chave, emissao: item.dataEmissao, emitente: item.emitente,
+        emitenteDocumento: item.emitenteDocumento, emitenteIe: item.emitenteIe, uf: item.emitenteUf,
+        destinatario: item.destinatario, destinatarioDocumento: item.destinatarioDocumento, destinatarioIe: item.destinatarioIe,
+        base: 0, baseTotal: 0, baseSt: 0, aliquotaInterestadual: item.aliquotaInterestadualAplicada,
+        calculatedIcms: 0, calculatedFecoep: 0, sefazIcms: 0, sefazFecoep: 0,
+        matched: false, items: 0, stItems: 0, outsideItems: 0, pending: 0,
       };
-      note.base += item.baseOperacao;
+      note.baseTotal += item.baseOperacao;
+      if (item.classificacaoSt === 'aplicavel') {
+        note.baseSt += item.baseOperacao;
+        note.stItems += 1;
+      } else if (item.classificacaoSt === 'nao-aplicavel') note.outsideItems += 1;
       note.calculatedIcms += item.icmsStCalculado;
       note.calculatedFecoep += item.fecoepCalculado;
       note.items += 1;
@@ -103,7 +112,9 @@ export default function AuditoriaIcmsStAlagoas() {
       else note.sefazIcms += charge.valor;
     });
 
-    return [...notes.values()].sort((a, b) => Number(a.numero) - Number(b.numero));
+    return [...notes.values()]
+      .map(note => ({ ...note, base: note.baseSt || note.baseTotal }))
+      .sort((a, b) => Number(a.numero) - Number(b.numero));
   }, [results, sefazReport]);
   const matchedNotes = noteConfrontations.filter(note => note.matched).length;
 
@@ -118,11 +129,12 @@ export default function AuditoriaIcmsStAlagoas() {
       sefaz: sefazReport?.totalGeral || 0,
       difference: sefazReport ? sefazDifference : 0,
     },
+    parameters: { aliquotaInterna, aliquotaFecoep },
   });
 
-  const exportPdf = () => {
+  const exportPdf = async () => {
     if (!results.length) return toast.error('Carregue os XMLs antes de exportar o relatório.');
-    exportIcmsStAuditPdf(exportData());
+    await exportIcmsStAuditPdf(exportData());
     toast.success('Relatório PDF gerado.');
   };
 
@@ -245,7 +257,7 @@ export default function AuditoriaIcmsStAlagoas() {
           </div>
           <div className="overflow-x-auto">
             <table className="min-w-[1120px] w-full text-left">
-              <thead className="bg-slate-50"><tr className="text-[9px] font-bold text-slate-400"><th className="px-4 py-3">NF-e</th><th className="px-4 py-3">EMITENTE</th><th className="px-4 py-3">VALOR DOS ITENS</th><th className="px-4 py-3">SEFAZ ICMS / FECOEP</th><th className="px-4 py-3">CALCULADO ICMS / FECOEP</th><th className="px-4 py-3">DIFERENÇA</th><th className="px-4 py-3">SITUAÇÃO</th></tr></thead>
+              <thead className="bg-slate-50"><tr className="text-[9px] font-bold text-slate-400"><th className="px-4 py-3">NF-e</th><th className="px-4 py-3">EMITENTE</th><th className="px-4 py-3">VALOR CONSIDERADO NO ST</th><th className="px-4 py-3">SEFAZ ICMS / FECOEP</th><th className="px-4 py-3">CALCULADO ICMS / FECOEP</th><th className="px-4 py-3">DIFERENÇA</th><th className="px-4 py-3">SITUAÇÃO</th></tr></thead>
               <tbody className="divide-y divide-slate-100">{noteConfrontations.map(note => {
                 const sefazTotal = note.sefazIcms + note.sefazFecoep;
                 const calculated = note.calculatedIcms + note.calculatedFecoep;
