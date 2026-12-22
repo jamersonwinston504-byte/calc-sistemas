@@ -93,10 +93,9 @@ export async function exportIcmsStAuditPdf(data: IcmsStExportData) {
   const { officeData, officeLogo, address } = getOfficeProfile();
   const logo = await resolveImageDataUrl(officeLogo);
   const officeName = officeData.companyName || 'CALC SISTEMAS';
-  const reference = `ICMSST-${dateStamp().slice(0, 7)}-001`;
+  const reference = `AUDENT-${dateStamp().slice(0, 7)}-001`;
   const generatedAt = new Date().toLocaleString('pt-BR');
-  const stItems = data.items.filter(item => item.classificacaoSt === 'aplicavel');
-  const otherItems = data.items.filter(item => item.classificacaoSt !== 'aplicavel');
+  const otherItems = data.items.filter(item => item.modalidade !== 'icms-st');
   const divergentNotes = data.notes.filter(note => statusNote(note) !== 'Conferente');
 
   const drawHeader = () => {
@@ -123,7 +122,7 @@ export async function exportIcmsStAuditPdf(data: IcmsStExportData) {
     doc.setTextColor(15, 23, 42);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
-    doc.text('Auditoria de ICMS-ST - Alagoas', width - 14, 14, { align: 'right' });
+    doc.text('Auditoria Tributária de Entradas - Alagoas', width - 14, 14, { align: 'right' });
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(148, 163, 184);
     doc.setFontSize(6.3);
@@ -201,7 +200,7 @@ export async function exportIcmsStAuditPdf(data: IcmsStExportData) {
   doc.line(14, 60, width - 14, 60);
 
   const cards: Array<{ label: string; value: string; bg: [number, number, number]; border: [number, number, number]; color: [number, number, number] }> = [
-    { label: 'ICMS-ST recalculado', value: money(data.totals.icms), bg: [248, 250, 252], border: [226, 232, 240], color: [30, 41, 59] },
+    { label: 'ICMS recalculado', value: money(data.totals.icms), bg: [248, 250, 252], border: [226, 232, 240], color: [30, 41, 59] },
     { label: 'FECOEP recalculado', value: money(data.totals.fecoep), bg: [245, 243, 255], border: [221, 214, 254], color: [109, 40, 217] },
     { label: 'Total calculado pelos XMLs', value: money(data.totals.calculated), bg: [239, 246, 255], border: [191, 219, 254], color: [37, 99, 235] },
     { label: 'Total cobrado pela SEFAZ', value: money(data.totals.sefaz), bg: [255, 251, 235], border: [253, 230, 138], color: [180, 83, 9] },
@@ -226,7 +225,7 @@ export async function exportIcmsStAuditPdf(data: IcmsStExportData) {
   autoTable(doc, {
     ...tableBase,
     startY,
-    head: [['NF-e / chave', 'Emissão', 'Emitente / CNPJ', 'UF', 'Alíq.', 'Valor ST', 'SEFAZ ICMS', 'SEFAZ FECOEP', 'Calc. ICMS', 'Calc. FECOEP', 'Dif.', 'Efet. calc.', 'Efet. SEFAZ', 'Situação']],
+    head: [['NF-e / chave', 'Emissão', 'Emitente / CNPJ', 'UF', 'Alíq.', 'Base auditada', 'SEFAZ ICMS', 'SEFAZ FECOEP', 'Calc. ICMS', 'Calc. FECOEP', 'Dif.', 'Efet. calc.', 'Efet. SEFAZ', 'Situação']],
     body: data.notes.map(note => {
       const difference = note.calculatedIcms + note.calculatedFecoep - note.sefazIcms - note.sefazFecoep;
       const calcEffective = note.base ? (note.calculatedIcms + note.calculatedFecoep) / note.base * 100 : 0;
@@ -242,7 +241,7 @@ export async function exportIcmsStAuditPdf(data: IcmsStExportData) {
     autoTable(doc, {
       ...tableBase,
       startY: y,
-      head: [['NF-e', 'Cobrado SEFAZ', 'Calculado', 'Diferença', 'Itens ST', 'Fora do ST', 'Pendentes', 'Motivo']],
+      head: [['NF-e', 'Cobrado SEFAZ', 'Calculado', 'Diferença', 'Itens ST', 'Outras modalidades', 'Pendentes', 'Motivo']],
       body: divergentNotes.map(note => {
         const sefaz = note.sefazIcms + note.sefazFecoep;
         const calculated = note.calculatedIcms + note.calculatedFecoep;
@@ -253,26 +252,25 @@ export async function exportIcmsStAuditPdf(data: IcmsStExportData) {
     y = ((doc as any).lastAutoTable?.finalY || y) + 12;
   }
 
-  y = sectionTitle('MEMÓRIA DOS ITENS SUJEITOS AO ICMS-ST', 'MVA legal por CEST/NCM e alíquota interestadual; o valor informado no XML é exibido somente para confronto.', y);
+  y = sectionTitle('MEMÓRIA TRIBUTÁRIA POR ITEM', 'Classificação automática entre ICMS-ST, Antecipado e DIFAL, com base, legislação e recomendação.', y);
   autoTable(doc, {
     ...tableBase,
     startY: y,
-    head: [['NF-e/item', 'Produto', 'UF', 'CFOP', 'CST', 'Int.', 'NCM', 'CEST', 'Valor', 'MVA legal', 'MVA XML', 'Base ST', 'ICMS-ST', 'FECOEP', 'Efet.', 'Situação']],
-    body: stItems.map(item => {
-      const effective = item.baseOperacao ? (item.icmsStCalculado + item.fecoepCalculado) / item.baseOperacao * 100 : 0;
-      return [`${item.numeroNota}/${item.numeroItem}`, item.descricao, item.emitenteUf, item.cfop, item.cstCompleto, percent(item.aliquotaInterestadualAplicada), item.ncm, item.cest, money(item.baseOperacao), percent(item.mvaAplicada), item.mvaStXml ? percent(item.mvaStXml) : '-', money(item.baseStCalculada), money(item.icmsStCalculado), money(item.fecoepCalculado), percent(effective), item.mvaXmlDivergente ? 'MVA XML divergente' : item.regraMva];
+    head: [['NF-e/item', 'Produto', 'UF', 'CFOP/CST', 'NCM/CEST', 'Modalidade', 'Base', 'ICMS', 'FECOEP', 'Total', 'Legislação', 'Recomendação']],
+    body: data.items.map(item => {
+      return [`${item.numeroNota}/${item.numeroItem}`, item.descricao, item.emitenteUf, `${item.cfop}/${item.cstCompleto}`, `${item.ncm}\n${item.cest}`, item.modalidadeLabel, money(item.baseCalculoModalidade), money(item.icmsModalidadeCalculado), money(item.fecoepModalidadeCalculado), money(item.totalModalidadeCalculado), item.legislacao, item.recomendacao];
     }),
-    columnStyles: { 1: { cellWidth: 38 }, 15: { cellWidth: 36 } },
+    columnStyles: { 1: { cellWidth: 36 }, 10: { cellWidth: 52 }, 11: { cellWidth: 55 } },
   });
 
   y = ((doc as any).lastAutoTable?.finalY || y) + 12;
-  if (otherItems.length) {
-    y = sectionTitle('ITENS FORA DO ICMS-ST OU PARA REVISÃO', 'Itens excluídos do cálculo e inconsistências de CEST/NCM identificadas automaticamente.', y);
+  if (otherItems.some(item => item.modalidade === 'revisar' || item.modalidade === 'nao-incidente')) {
+    y = sectionTitle('PENDÊNCIAS DE ENQUADRAMENTO', 'Itens que dependem de finalidade, benefício, regime especial ou correção cadastral.', y);
     autoTable(doc, {
       ...tableBase,
       startY: y,
       head: [['NF-e/item', 'Produto', 'NCM', 'CEST XML', 'CFOP/CST', 'Valor', 'Classificação', 'Motivo']],
-      body: otherItems.map(item => [`${item.numeroNota}/${item.numeroItem}`, item.descricao, item.ncm, item.cest, `${item.cfop}/${item.cstCompleto}`, money(item.baseOperacao), item.classificacaoSt === 'nao-aplicavel' ? 'Fora do ICMS-ST' : 'Revisar classificação', item.alertas[0] || '-']),
+      body: otherItems.filter(item => item.modalidade === 'revisar' || item.modalidade === 'nao-incidente').map(item => [`${item.numeroNota}/${item.numeroItem}`, item.descricao, item.ncm, item.cest, `${item.cfop}/${item.cstCompleto}`, money(item.baseOperacao), item.modalidadeLabel, item.recomendacao]),
       columnStyles: { 1: { cellWidth: 55 }, 7: { cellWidth: 78 } },
     });
     y = ((doc as any).lastAutoTable?.finalY || y) + 12;
@@ -294,9 +292,9 @@ export async function exportIcmsStAuditPdf(data: IcmsStExportData) {
   doc.setFontSize(6.2);
   const observations = [
     `Parâmetros usados: alíquota interna de ${percent(data.parameters.aliquotaInterna)} e FECOEP geral de ${percent(data.parameters.aliquotaFecoep)}.`,
-    'A MVA legal por CEST/NCM prevalece sobre a MVA destacada pelo fornecedor no XML. Divergências são sinalizadas.',
-    'Itens sujeitos a PMPF, pauta fiscal, preço sugerido, redução de base ou benefício fiscal exigem conferência específica.',
-    'Base normativa inicial: Decreto Estadual AL nº 90.309/2023, arts. 12 e 13 e anexos aplicáveis.',
+    'A MVA legal por CEST/NCM prevalece sobre a MVA destacada pelo fornecedor no XML. Itens sujeitos à ST não são calculados como Antecipado.',
+    'Antecipado: Lei AL nº 6.474/2004 e arts. 591-A a 591-G do RICMS/AL. DIFAL: Lei AL nº 5.900/1996, LC nº 190/2022 e Decreto AL nº 46.723/2016.',
+    'PMPF, pauta fiscal, redução de base, benefício, diferimento ou regime especial exigem conferência específica.',
   ];
   doc.text(observations, 20, y + 13, { maxWidth: width - 40, lineHeightFactor: 1.35 });
 
@@ -314,8 +312,8 @@ export async function exportIcmsStAuditPdf(data: IcmsStExportData) {
     doc.text(`Ref: ${reference}`, width - 45, height - 4.5, { align: 'right' });
     doc.text(`Página ${String(page).padStart(2, '0')} de ${String(pages).padStart(2, '0')}`, width - 14, height - 4.5, { align: 'right' });
   }
-  doc.setProperties({ title: 'Auditoria de ICMS-ST - Alagoas', subject: reference, author: officeName, creator: 'Sistema Calc' });
-  doc.save(`Auditoria_ICMS-ST_AL_${dateStamp()}.pdf`);
+  doc.setProperties({ title: 'Auditoria Tributária de Entradas - Alagoas', subject: reference, author: officeName, creator: 'Sistema Calc' });
+  doc.save(`Auditoria_Tributaria_Entradas_AL_${dateStamp()}.pdf`);
 }
 
 const xmlEscape = (value: unknown) => String(value ?? '').replace(/[<>&"']/g, character => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[character] || character));
@@ -346,10 +344,11 @@ export async function exportIcmsStAuditExcel(data: IcmsStExportData) {
   ['Arquivo SEFAZ', data.report?.arquivo || 'Não carregado'],
   ['Notas analisadas', String(data.notes.length)],
   ['Itens analisados', String(data.items.length)],
-  ['Itens sujeitos ao ICMS-ST', String(data.items.filter(item => item.classificacaoSt === 'aplicavel').length)],
-  ['Itens fora do ICMS-ST', String(data.items.filter(item => item.classificacaoSt === 'nao-aplicavel').length)],
-  ['Itens para revisão', String(data.items.filter(item => item.classificacaoSt === 'revisar').length)],
-  ['ICMS-ST recalculado', money(data.totals.icms)],
+  ['Itens de ICMS-ST', String(data.items.filter(item => item.modalidade === 'icms-st').length)],
+  ['Itens de ICMS Antecipado', String(data.items.filter(item => item.modalidade === 'antecipado').length)],
+  ['Itens de DIFAL', String(data.items.filter(item => item.modalidade.startsWith('difal-')).length)],
+  ['Itens para revisão', String(data.items.filter(item => item.modalidade === 'revisar').length)],
+  ['ICMS recalculado', money(data.totals.icms)],
   ['FECOEP recalculado', money(data.totals.fecoep)],
   ['Total calculado', money(data.totals.calculated)],
   ['Total SEFAZ', money(data.totals.sefaz)],
@@ -369,14 +368,13 @@ export async function exportIcmsStAuditExcel(data: IcmsStExportData) {
     statusNote(note),
   ])];
   const itemRows: (string | number)[][] = [[
-    'NF-e', 'Chave de acesso', 'Item', 'Código', 'Produto', 'Emitente', 'CNPJ/CPF emitente', 'UF', 'NCM', 'CEST', 'CFOP', 'CST', 'Origem da mercadoria', 'Valor', 'Frete', 'Seguro', 'Desconto', 'Outras despesas', 'IPI', 'Alíquota interestadual', 'MVA legal aplicada', 'MVA XML', 'Origem/regra da MVA', 'Base ST calculada', 'ICMS próprio considerado', 'ICMS-ST calculado', 'ICMS-ST XML', 'FECOEP calculado', 'FECOEP XML', 'Alíquota efetiva', 'Classificação', 'Alertas',
+    'NF-e', 'Chave de acesso', 'Item', 'Código', 'Produto', 'Emitente', 'CNPJ/CPF emitente', 'UF', 'NCM', 'CEST', 'CFOP', 'CST', 'Origem da mercadoria', 'Valor', 'Frete', 'Seguro', 'Desconto', 'Outras despesas', 'IPI', 'Alíquota interestadual', 'Modalidade', 'Base calculada', 'ICMS calculado', 'FECOEP calculado', 'Total calculado', 'Valor XML', 'Diferença', 'Legislação', 'Recomendação', 'MVA legal aplicada', 'MVA XML', 'Origem/regra da MVA', 'Alertas',
   ], ...data.items.map(item => [
     item.numeroNota, item.chave, item.numeroItem, item.codigo, item.descricao, item.emitente, item.emitenteDocumento, item.emitenteUf,
     item.ncm, item.cest, item.cfop, item.cstCompleto, item.origemMercadoria, item.valorProduto, item.frete, item.seguro, item.desconto, item.outrasDespesas, item.ipi,
-    item.aliquotaInterestadualAplicada, item.mvaAplicada, item.mvaStXml, item.regraMva,
-    item.baseStCalculada, item.icmsProprioConsiderado, item.icmsStCalculado, item.icmsStXml, item.fecoepCalculado, item.fcpStXml,
-    item.baseOperacao ? (item.icmsStCalculado + item.fecoepCalculado) / item.baseOperacao * 100 : 0,
-    item.classificacaoSt === 'aplicavel' ? (item.mvaXmlDivergente ? 'MVA do XML divergente' : 'ICMS-ST') : item.classificacaoSt === 'nao-aplicavel' ? 'Fora do ICMS-ST' : 'Revisar classificação',
+    item.aliquotaInterestadualAplicada, item.modalidadeLabel, item.baseCalculoModalidade, item.icmsModalidadeCalculado, item.fecoepModalidadeCalculado,
+    item.totalModalidadeCalculado, item.valorXmlModalidade, item.diferencaModalidadeXml, item.legislacao, item.recomendacao,
+    item.mvaAplicada, item.mvaStXml, item.regraMva,
     item.alertas.join(' | '),
   ])];
 
@@ -393,7 +391,7 @@ export async function exportIcmsStAuditExcel(data: IcmsStExportData) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `Auditoria_ICMS-ST_AL_${dateStamp()}.xlsx`;
+  link.download = `Auditoria_Tributaria_Entradas_AL_${dateStamp()}.xlsx`;
   link.click();
   URL.revokeObjectURL(url);
 }

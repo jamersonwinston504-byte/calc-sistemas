@@ -14,6 +14,8 @@ export interface IcmsStAuditItem {
   destinatarioDocumento: string;
   destinatarioIe: string;
   destinatarioUf: string;
+  consumidorFinal: boolean;
+  indicadorIeDestinatario: string;
   numeroItem: string;
   codigo: string;
   descricao: string;
@@ -30,12 +32,19 @@ export interface IcmsStAuditItem {
   outrasDespesas: number;
   ipi: number;
   icmsProprioXml: number;
+  baseIcmsXml: number;
+  aliquotaIcmsXml: number;
   baseStXml: number;
   mvaStXml: number;
   aliquotaStXml: number;
   icmsStXml: number;
   aliquotaFcpStXml: number;
   fcpStXml: number;
+  baseUfDestinoXml: number;
+  aliquotaInternaDestinoXml: number;
+  aliquotaInterestadualXml: number;
+  difalDestinoXml: number;
+  fcpDestinoXml: number;
 }
 
 export interface IcmsStAuditDocument {
@@ -67,6 +76,9 @@ export interface SefazStCharge {
   vencimento: string;
   emitenteDocumento: string;
   tipo: 'icms-st' | 'fecoep';
+  modalidade: 'icms-st' | 'antecipado' | 'difal' | 'nao-identificada';
+  componente: 'icms' | 'fecoep';
+  descricao: string;
   valor: number;
   situacao: string;
 }
@@ -77,6 +89,7 @@ export interface IcmsStAuditParameters {
   aliquotaInterna: number;
   aliquotaFecoep: number;
   remetenteSimples: boolean;
+  finalidadeEntrada?: 'auto' | 'revenda' | 'uso-consumo' | 'ativo-imobilizado' | 'industrializacao';
   mvaOverrides?: Record<string, number>;
 }
 
@@ -88,6 +101,16 @@ export interface IcmsStAuditResultItem extends IcmsStAuditItem {
   aliquotaInterestadualAplicada: number;
   mvaXmlDivergente: boolean;
   classificacaoSt: 'aplicavel' | 'nao-aplicavel' | 'revisar';
+  modalidade: 'icms-st' | 'antecipado' | 'difal-contribuinte' | 'difal-nao-contribuinte' | 'nao-incidente' | 'revisar';
+  modalidadeLabel: string;
+  legislacao: string;
+  baseCalculoModalidade: number;
+  icmsModalidadeCalculado: number;
+  fecoepModalidadeCalculado: number;
+  totalModalidadeCalculado: number;
+  valorXmlModalidade: number;
+  diferencaModalidadeXml: number;
+  recomendacao: string;
   baseStCalculada: number;
   icmsProprioConsiderado: number;
   icmsStCalculado: number;
@@ -154,12 +177,15 @@ export async function parseIcmsStXmlFiles(files: File[]): Promise<{ documents: I
       const destinatarioIe = text(dest, 'IE');
       const emitenteUf = text(firstByLocalName(emit, 'enderEmit'), 'UF');
       const destinatarioUf = text(firstByLocalName(dest, 'enderDest'), 'UF');
+      const consumidorFinal = text(ide, 'indFinal') === '1';
+      const indicadorIeDestinatario = text(dest, 'indIEDest');
 
       const itens = allByLocalName(infNFe, 'det').map((det, index): IcmsStAuditItem => {
         const prod = firstByLocalName(det, 'prod');
         const imposto = firstByLocalName(det, 'imposto');
         const icms = firstByLocalName(imposto, 'ICMS');
         const ipi = firstByLocalName(imposto, 'IPI');
+        const icmsUfDest = firstByLocalName(imposto, 'ICMSUFDest');
         const numeroItem = det.getAttribute('nItem') || String(index + 1);
         const origemMercadoria = text(icms, 'orig');
         const cst = text(icms, 'CST') || text(icms, 'CSOSN') || '-';
@@ -177,6 +203,8 @@ export async function parseIcmsStXmlFiles(files: File[]): Promise<{ documents: I
           destinatarioDocumento,
           destinatarioIe,
           destinatarioUf,
+          consumidorFinal,
+          indicadorIeDestinatario,
           numeroItem,
           codigo: text(prod, 'cProd') || '-',
           descricao: text(prod, 'xProd') || '-',
@@ -193,12 +221,19 @@ export async function parseIcmsStXmlFiles(files: File[]): Promise<{ documents: I
           outrasDespesas: number(prod, 'vOutro'),
           ipi: number(ipi, 'vIPI'),
           icmsProprioXml: number(icms, 'vICMS'),
+          baseIcmsXml: number(icms, 'vBC'),
+          aliquotaIcmsXml: number(icms, 'pICMS'),
           baseStXml: number(icms, 'vBCST'),
           mvaStXml: number(icms, 'pMVAST'),
           aliquotaStXml: number(icms, 'pICMSST'),
           icmsStXml: number(icms, 'vICMSST'),
           aliquotaFcpStXml: number(icms, 'pFCPST'),
           fcpStXml: number(icms, 'vFCPST'),
+          baseUfDestinoXml: number(icmsUfDest, 'vBCUFDest'),
+          aliquotaInternaDestinoXml: number(icmsUfDest, 'pICMSUFDest'),
+          aliquotaInterestadualXml: number(icmsUfDest, 'pICMSInter'),
+          difalDestinoXml: number(icmsUfDest, 'vICMSUFDest'),
+          fcpDestinoXml: number(icmsUfDest, 'vFCPUFDest'),
         };
       });
 
@@ -232,16 +267,31 @@ export async function parseSefazStReport(file: File): Promise<SefazStReport> {
       pages.push(content.items.map(item => ('str' in item ? item.str : '')).join(' '));
     }
     const extracted = pages.join('\n');
-    const chargePattern = /(\d+)\s+(\d{2}\/\d{2}\/\d{4})\s+\$\s*([\d.,]+)\s+(Em\s+Aberto|Liquidado)\s*(ICMS\s+SUBSTITUI(?:Ç|C)(?:Ã|A)O\s+TRIBUT(?:Á|A)RIA\s*-\s*POR\s+OPERA(?:Ç|C)(?:Ã|A)O|FECOEP\s*-\s*ICMS\s+ST\s*-\s*OPERA(?:Ç|C)(?:Ã|A)O\s+INTERESTADUAL)\s*(\d{2}\/\d{2}\/\d{4})\s+([\d./-]+)/giu;
-    const cobrancas: SefazStCharge[] = [...extracted.matchAll(chargePattern)].map(match => ({
-      numeroNota: match[1],
-      emissao: match[2],
-      valor: parseCurrency(match[3]),
-      situacao: match[4].replace(/\s+/g, ' '),
-      tipo: /FECOEP/i.test(match[5]) ? 'fecoep' : 'icms-st',
-      vencimento: match[6],
-      emitenteDocumento: match[7],
-    }));
+    const chargePattern = /(\d+)\s+(\d{2}\/\d{2}\/\d{4})\s+\$\s*([\d.,]+)\s+(Em\s+Aberto|Liquidado)\s+(.{3,160}?)\s+(\d{2}\/\d{2}\/\d{4})\s+([\d./-]+)/giu;
+    const cobrancas: SefazStCharge[] = [...extracted.matchAll(chargePattern)].flatMap(match => {
+      const descricao = match[5].replace(/\s+/g, ' ').trim();
+      if (!/(ICMS|FECOEP)/i.test(descricao)) return [];
+      const modalidade: SefazStCharge['modalidade'] = /DIFAL|DIFERENCIAL/i.test(descricao)
+        ? 'difal'
+        : /ANTECIP/i.test(descricao)
+          ? 'antecipado'
+          : /SUBSTITUI|ICMS\s*ST/i.test(descricao)
+            ? 'icms-st'
+            : 'nao-identificada';
+      const componente: SefazStCharge['componente'] = /FECOEP|FCP/i.test(descricao) ? 'fecoep' : 'icms';
+      return [{
+        numeroNota: match[1],
+        emissao: match[2],
+        valor: parseCurrency(match[3]),
+        situacao: match[4].replace(/\s+/g, ' '),
+        tipo: componente === 'fecoep' ? 'fecoep' as const : 'icms-st' as const,
+        modalidade,
+        componente,
+        descricao,
+        vencimento: match[6],
+        emitenteDocumento: match[7],
+      }];
+    });
     const currencies = [...extracted.matchAll(/\$\s*[\d.,]+/g)].map(match => parseCurrency(match[0]));
     if (currencies.length < 3) throw new Error('Não foi possível identificar os totais de ICMS-ST e FECOEP no relatório.');
 
@@ -363,6 +413,74 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
     if (!item.aliquotaStXml) alertas.push('Alíquota interna informada nos parâmetros');
     if (!item.icmsStXml) alertas.push('XML sem ICMS-ST destacado');
 
+    const interstate = Boolean(item.emitenteUf && item.destinatarioUf && item.emitenteUf !== item.destinatarioUf && item.destinatarioUf === 'AL');
+    const recipientIsContributor = item.indicadorIeDestinatario === '1' || Boolean(item.destinatarioIe);
+    const purpose = parameters.finalidadeEntrada || 'auto';
+    const useOrAsset = purpose === 'uso-consumo' || purpose === 'ativo-imobilizado';
+    const automaticNonContributorDifal = item.consumidorFinal && !recipientIsContributor;
+    let modalidade: IcmsStAuditResultItem['modalidade'];
+    if (!interstate) modalidade = 'nao-incidente';
+    else if (classificacaoSt === 'aplicavel') modalidade = 'icms-st';
+    else if (classificacaoSt === 'revisar') modalidade = 'revisar';
+    else if (automaticNonContributorDifal) modalidade = 'difal-nao-contribuinte';
+    else if (useOrAsset) modalidade = 'difal-contribuinte';
+    else if (purpose === 'industrializacao') modalidade = 'revisar';
+    else modalidade = 'antecipado';
+
+    const totalInternalRate = parameters.aliquotaInterna + parameters.aliquotaFecoep;
+    const sourceTax = item.icmsProprioXml || roundCurrency(baseOperacao * (aliquotaInterestadualAplicada / 100));
+    let baseCalculoModalidade = 0;
+    let icmsModalidadeCalculado = 0;
+    let fecoepModalidadeCalculado = 0;
+    let valorXmlModalidade = 0;
+    let legislacao = '';
+    let recomendacao = '';
+    let modalidadeLabel = '';
+
+    if (modalidade === 'icms-st') {
+      modalidadeLabel = 'ICMS-ST';
+      baseCalculoModalidade = baseStCalculada;
+      icmsModalidadeCalculado = icmsStCalculado;
+      fecoepModalidadeCalculado = fecoepCalculado;
+      valorXmlModalidade = item.icmsStXml + item.fcpStXml;
+      legislacao = 'Decreto AL nº 90.309/2023; Convênio ICMS nº 142/2018; LC nº 87/1996, arts. 6º a 10.';
+    } else if (modalidade === 'antecipado') {
+      modalidadeLabel = 'ICMS Antecipado';
+      baseCalculoModalidade = totalInternalRate < 100 ? roundCurrency(baseOperacao / (1 - totalInternalRate / 100)) : 0;
+      icmsModalidadeCalculado = roundCurrency(Math.max(0, baseCalculoModalidade * ((parameters.aliquotaInterna - aliquotaInterestadualAplicada) / 100)));
+      fecoepModalidadeCalculado = roundCurrency(baseCalculoModalidade * (parameters.aliquotaFecoep / 100));
+      legislacao = 'Lei AL nº 6.474/2004; RICMS/AL, arts. 591-A a 591-G e 591-D; Lei AL nº 6.558/2004.';
+      if (purpose === 'auto') alertas.push('Finalidade presumida como revenda; confirme se a entrada foi para uso/consumo ou ativo imobilizado');
+    } else if (modalidade === 'difal-contribuinte') {
+      modalidadeLabel = 'DIFAL — contribuinte';
+      baseCalculoModalidade = totalInternalRate < 100 ? roundCurrency((baseOperacao - sourceTax) / (1 - totalInternalRate / 100)) : 0;
+      icmsModalidadeCalculado = roundCurrency(Math.max(0, baseCalculoModalidade * (parameters.aliquotaInterna / 100) - sourceTax));
+      fecoepModalidadeCalculado = roundCurrency(baseCalculoModalidade * (parameters.aliquotaFecoep / 100));
+      legislacao = 'Lei AL nº 5.900/1996, arts. 2º, V, e 6º, VI; Decreto AL nº 35.245/1991 (RICMS/AL).';
+    } else if (modalidade === 'difal-nao-contribuinte') {
+      modalidadeLabel = 'DIFAL — não contribuinte';
+      baseCalculoModalidade = item.baseUfDestinoXml || baseOperacao;
+      icmsModalidadeCalculado = roundCurrency(Math.max(0, baseCalculoModalidade * ((parameters.aliquotaInterna - aliquotaInterestadualAplicada) / 100)));
+      fecoepModalidadeCalculado = roundCurrency(baseCalculoModalidade * (parameters.aliquotaFecoep / 100));
+      valorXmlModalidade = item.difalDestinoXml + item.fcpDestinoXml;
+      legislacao = 'LC nº 190/2022; Lei AL nº 7.734/2015; Decreto AL nº 46.723/2016; Convênio ICMS nº 236/2021.';
+    } else if (modalidade === 'revisar') {
+      modalidadeLabel = 'Revisar enquadramento';
+      legislacao = 'Validar NCM/CEST, finalidade da entrada, benefício fiscal e regras específicas antes do cálculo.';
+    } else {
+      modalidadeLabel = 'Fora do escopo interestadual';
+      legislacao = 'Operação não identificada como entrada interestadual destinada a Alagoas.';
+    }
+
+    const totalModalidadeCalculado = roundCurrency(icmsModalidadeCalculado + fecoepModalidadeCalculado);
+    const diferencaModalidadeXml = roundCurrency(totalModalidadeCalculado - valorXmlModalidade);
+    if (modalidade === 'revisar') recomendacao = 'Confirmar o enquadramento tributário antes de solicitar ajuste.';
+    else if (modalidade === 'nao-incidente') recomendacao = 'Nenhuma correção estadual interestadual identificada.';
+    else if (Math.abs(diferencaModalidadeXml) <= 0.05 && valorXmlModalidade > 0) recomendacao = 'Valor destacado no XML está conferente.';
+    else if (valorXmlModalidade <= 0 && totalModalidadeCalculado > 0) recomendacao = `Solicitar inclusão/recolhimento de ${modalidadeLabel}: ${totalModalidadeCalculado.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}.`;
+    else if (diferencaModalidadeXml < -0.05) recomendacao = `Possível recolhimento a maior de ${Math.abs(diferencaModalidadeXml).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}; solicitar retificação/restituição após conferência.`;
+    else recomendacao = `Possível diferença a recolher de ${diferencaModalidadeXml.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}; solicitar correção após conferência.`;
+
     return {
       ...item,
       baseOperacao,
@@ -372,6 +490,16 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
       aliquotaInterestadualAplicada,
       mvaXmlDivergente,
       classificacaoSt,
+      modalidade,
+      modalidadeLabel,
+      legislacao,
+      baseCalculoModalidade,
+      icmsModalidadeCalculado,
+      fecoepModalidadeCalculado,
+      totalModalidadeCalculado,
+      valorXmlModalidade,
+      diferencaModalidadeXml,
+      recomendacao,
       baseStCalculada,
       icmsProprioConsiderado,
       icmsStCalculado,

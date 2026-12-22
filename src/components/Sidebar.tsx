@@ -92,7 +92,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       label: 'Auditoria',
       icon: ScanSearch,
       children: [
-        { id: 'auditoria-icms-st-al', label: 'ICMS-ST Alagoas', icon: Receipt },
+        { id: 'auditoria-icms-st-al', label: 'Entradas - Alagoas', icon: Receipt },
       ],
     },
     { id: 'solicitacoes-documentos', label: 'Solicitações', icon: FileUp },
