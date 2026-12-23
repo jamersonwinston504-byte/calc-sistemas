@@ -258,7 +258,8 @@ export async function exportIcmsStAuditPdf(data: IcmsStExportData) {
     startY: y,
     head: [['NF-e/item', 'Produto', 'UF', 'CFOP/CST', 'NCM/CEST', 'Modalidade', 'Base', 'ICMS', 'FECOEP', 'Diferido', 'Total', 'Legislação', 'Recomendação']],
     body: data.items.map(item => {
-      return [`${item.numeroNota}/${item.numeroItem}`, item.descricao, item.emitenteUf, `${item.cfop}/${item.cstCompleto}`, `${item.ncm}\n${item.cest}`, item.modalidadeLabel, money(item.baseCalculoModalidade), money(item.icmsModalidadeCalculado), money(item.fecoepModalidadeCalculado), money(item.valorDiferido), money(item.totalModalidadeCalculado), item.legislacao, item.recomendacao];
+      const cest = item.cestDivergente ? `XML ${item.cest}\nLegal ${item.cestLegal}` : item.cest;
+      return [`${item.numeroNota}/${item.numeroItem}`, item.descricao, item.emitenteUf, `${item.cfop}/${item.cstCompleto}`, `${item.ncm}\n${cest}`, item.modalidadeLabel, money(item.baseCalculoModalidade), money(item.icmsModalidadeCalculado), money(item.fecoepModalidadeCalculado), money(item.valorDiferido), money(item.totalModalidadeCalculado), item.legislacao, item.recomendacao];
     }),
     columnStyles: { 1: { cellWidth: 34 }, 11: { cellWidth: 48 }, 12: { cellWidth: 52 } },
   });
@@ -270,7 +271,7 @@ export async function exportIcmsStAuditPdf(data: IcmsStExportData) {
       ...tableBase,
       startY: y,
       head: [['NF-e/item', 'Produto', 'NCM', 'CEST XML', 'CFOP/CST', 'Valor', 'Classificação', 'Motivo']],
-      body: otherItems.filter(item => item.modalidade === 'revisar' || item.modalidade === 'nao-incidente').map(item => [`${item.numeroNota}/${item.numeroItem}`, item.descricao, item.ncm, item.cest, `${item.cfop}/${item.cstCompleto}`, money(item.baseOperacao), item.modalidadeLabel, item.recomendacao]),
+      body: otherItems.filter(item => item.modalidade === 'revisar' || item.modalidade === 'nao-incidente').map(item => [`${item.numeroNota}/${item.numeroItem}`, item.descricao, item.ncm, item.cestDivergente ? `${item.cest} (legal: ${item.cestLegal})` : item.cest, `${item.cfop}/${item.cstCompleto}`, money(item.baseOperacao), item.modalidadeLabel, item.recomendacao]),
       columnStyles: { 1: { cellWidth: 55 }, 7: { cellWidth: 78 } },
     });
     y = ((doc as any).lastAutoTable?.finalY || y) + 12;
@@ -376,7 +377,7 @@ export async function exportIcmsStAuditExcel(data: IcmsStExportData) {
     'NF-e', 'Chave de acesso', 'Item', 'Código', 'Produto', 'Emitente', 'CNPJ/CPF emitente', 'UF', 'NCM', 'CEST', 'CFOP', 'CST', 'Origem da mercadoria', 'Valor', 'Frete', 'Seguro', 'Desconto', 'Outras despesas', 'IPI', 'Alíquota interestadual', 'Modalidade', 'Fora do segmento', 'Base calculada', 'ICMS calculado', 'FECOEP calculado', 'Valor diferido', 'Total calculado', 'Valor XML', 'Diferença', 'Legislação', 'Recomendação', 'MVA legal aplicada', 'MVA XML', 'Origem/regra da MVA', 'Alertas',
   ], ...data.items.map(item => [
     item.numeroNota, item.chave, item.numeroItem, item.codigo, item.descricao, item.emitente, item.emitenteDocumento, item.emitenteUf,
-    item.ncm, item.cest, item.cfop, item.cstCompleto, item.origemMercadoria, item.valorProduto, item.frete, item.seguro, item.desconto, item.outrasDespesas, item.ipi,
+    item.ncm, item.cestDivergente ? `${item.cest} (legal: ${item.cestLegal})` : item.cest, item.cfop, item.cstCompleto, item.origemMercadoria, item.valorProduto, item.frete, item.seguro, item.desconto, item.outrasDespesas, item.ipi,
     item.aliquotaInterestadualAplicada, item.modalidadeLabel, item.foraSegmentoEmpresa ? 'Sim' : 'Não', item.baseCalculoModalidade, item.icmsModalidadeCalculado, item.fecoepModalidadeCalculado,
     item.valorDiferido, item.totalModalidadeCalculado, item.valorXmlModalidade, item.diferencaModalidadeXml, item.legislacao, item.recomendacao,
     item.mvaAplicada, item.mvaStXml, item.regraMva,

@@ -101,6 +101,7 @@ export interface IcmsStAuditParameters {
 
 export const ICMS_ST_BUSINESS_SEGMENTS = [
   { value: '', label: 'Não aplicar regra por segmento', cestPrefixes: [] },
+  { value: 'outros', label: 'Outros / sem revenda de mercadorias sujeitas à ST', cestPrefixes: [] },
   { value: 'automotivo', label: 'Automotivo, autopeças e motocicletas', cestPrefixes: ['01', '15', '23', '24'] },
   { value: 'bebidas', label: 'Bebidas', cestPrefixes: ['02', '03'] },
   { value: 'tabacaria', label: 'Cigarros e produtos de tabacaria', cestPrefixes: ['04'] },
@@ -125,6 +126,8 @@ export interface IcmsStAuditResultItem extends IcmsStAuditItem {
   mvaAplicada: number;
   origemMva: 'xml' | 'catalogo' | 'manual' | 'ausente';
   regraMva: string;
+  cestLegal: string;
+  cestDivergente: boolean;
   aliquotaInterestadualAplicada: number;
   mvaXmlDivergente: boolean;
   classificacaoSt: 'aplicavel' | 'nao-aplicavel' | 'revisar';
@@ -298,6 +301,17 @@ export async function parseSefazStReport(file: File): Promise<SefazStReport> {
       pages.push(content.items.map(item => ('str' in item ? item.str : '')).join(' '));
     }
     const extracted = pages.join('\n');
+    const isCalcAuditReport = /Auditoria\s+Tribut[aá]ria\s+de\s+Entradas/i.test(extracted)
+      && /Sistema\s+Calc/i.test(extracted);
+    if (isCalcAuditReport) {
+      throw new Error(`${file.name}: este arquivo foi gerado pelo Sistema Calc. Carregue somente o relatório oficial de cobranças da SEFAZ/AL.`);
+    }
+    const isOfficialSefazReport = /Governo\s+do\s+Estado\s+de\s+Alagoas/i.test(extracted)
+      && /Secretaria\s+de\s+Estado\s+da\s+Fazenda\s+de\s+Alagoas/i.test(extracted)
+      && /Relat[oó]rio\s+de\s+Cobran[cç]as\s+de\s+Documentos\s+Fiscais\s+Eletr[oô]nicos/i.test(extracted);
+    if (!isOfficialSefazReport) {
+      throw new Error(`${file.name}: o arquivo não foi reconhecido como relatório oficial de cobranças da SEFAZ/AL.`);
+    }
     const chargePattern = /(\d+)\s+(\d{2}\/\d{2}\/\d{4})\s+\$\s*([\d.,]+)\s+(Em\s+Aberto|Liquidado)\s+(.{3,160}?)\s+(\d{2}\/\d{2}\/\d{4})\s+([\d./-]+)/giu;
     const cobrancas: SefazStCharge[] = [...extracted.matchAll(chargePattern)].flatMap(match => {
       const descricao = match[5].replace(/\s+/g, ' ').trim();
@@ -326,9 +340,11 @@ export async function parseSefazStReport(file: File): Promise<SefazStReport> {
     const currencies = [...extracted.matchAll(/\$\s*[\d.,]+/g)].map(match => parseCurrency(match[0]));
     if (currencies.length < 3) throw new Error('Não foi possível identificar os totais de ICMS-ST e FECOEP no relatório.');
 
-    const totalGeral = currencies.at(-1) || 0;
-    const totalFecoep = currencies.at(-2) || 0;
-    const totalIcms = currencies.at(-3) || 0;
+    const chargedIcms = cobrancas.filter(charge => charge.componente === 'icms').reduce((total, charge) => total + charge.valor, 0);
+    const chargedFecoep = cobrancas.filter(charge => charge.componente === 'fecoep').reduce((total, charge) => total + charge.valor, 0);
+    const totalIcms = cobrancas.length ? chargedIcms : currencies.at(-3) || 0;
+    const totalFecoep = cobrancas.length ? chargedFecoep : currencies.at(-2) || 0;
+    const totalGeral = cobrancas.length ? chargedIcms + chargedFecoep : currencies.at(-1) || 0;
     const responsibleMatch = extracted.match(/Respons[aá]vel\s+Tribut[aá]rio:\s*([\d./-]+)\s*-\s*(.+?)(?=Compet[eê]ncia:)/i);
     const competenceMatch = extracted.match(/Compet[eê]ncia:\s*([\d/]+\s*-\s*[\d/]+)/i);
     const countMatch = extracted.match(/TOTAL\s+DE\s+OBRIGA(?:Ç|C)(?:Õ|O)ES:\s*(\d+)/i);
@@ -405,10 +421,20 @@ const getMvaCatalogEntry = (item: IcmsStAuditItem): MvaCatalogEntry | null => {
   return candidates.sort((a, b) => normalizeNcm(b.ncm).length - normalizeNcm(a.ncm).length)[0] || null;
 };
 
+const getUniqueMvaCatalogEntryByNcm = (item: IcmsStAuditItem): MvaCatalogEntry | null => {
+  let candidates = activeMvaCatalog.filter(rule => rule.ncm && ncmMatches(item.ncm, rule.ncm));
+  const maxSpecificity = Math.max(0, ...candidates.map(rule => normalizeNcm(rule.ncm).length));
+  candidates = candidates.filter(rule => normalizeNcm(rule.ncm).length === maxSpecificity);
+  if (new Set(candidates.map(rule => `${normalizeCest(rule.cest)}|${rule.segmento}`)).size !== 1) return null;
+  return candidates.sort((a, b) => normalizeNcm(b.ncm).length - normalizeNcm(a.ncm).length)[0] || null;
+};
+
 const isKnownCatalogCest = (value: string) => {
   const cest = normalizeCest(value);
   return activeMvaCatalog.some(rule => rule.cest && normalizeCest(rule.cest) === cest);
 };
+
+const hasCatalogNcmCandidate = (value: string) => activeMvaCatalog.some(rule => rule.ncm && ncmMatches(value, rule.ncm));
 
 const roundCurrency = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
@@ -428,7 +454,11 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
   return items.map(item => {
     const override = parameters.mvaOverrides?.[item.id];
     const hasXmlMva = item.mvaStXml > 0;
-    const catalogEntry = getMvaCatalogEntry(item);
+    const xmlCatalogEntry = getMvaCatalogEntry(item);
+    const ncmCatalogEntry = getUniqueMvaCatalogEntryByNcm(item);
+    const hasCest = Boolean(item.cest && item.cest !== '-' && normalizeCest(item.cest) !== '0000000');
+    const correctedCatalogEntry = hasCest && !xmlCatalogEntry ? ncmCatalogEntry : null;
+    const catalogEntry = xmlCatalogEntry || correctedCatalogEntry || (!hasCest ? ncmCatalogEntry : null);
     const useMva2 = Boolean(parameters.usarMva2 && catalogEntry?.mva2 != null);
     const catalogOriginal = useMva2 ? catalogEntry?.mva2 : catalogEntry?.mva;
     const catalogAdjusted = useMva2
@@ -440,19 +470,29 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
       adjusted: useCatalogAdjusted ? Object.fromEntries(Object.entries(catalogAdjusted).filter((entry): entry is [string, number] => entry[1] != null).map(([rate, value]) => [Number(rate), value])) : {},
       description: `${catalogEntry.segmento} · CEST ${catalogEntry.cest || 'sem CEST'} · Anexo ${catalogEntry.anexo}${catalogEntry.pagina ? ` · pág. ${catalogEntry.pagina}` : ''}${useMva2 && catalogEntry.condicaoMva2 ? ` · MVA 2: ${catalogEntry.condicaoMva2}` : ''}`,
     } : null;
-    const knownCestWithInvalidNcm = isKnownCatalogCest(item.cest) && !catalogEntry;
-    const hasCest = Boolean(item.cest && item.cest !== '-' && normalizeCest(item.cest) !== '0000000');
+    const hasNcmCatalogCandidate = hasCatalogNcmCandidate(item.ncm);
+    const knownCestWithInvalidNcm = hasCest && isKnownCatalogCest(item.cest) && !xmlCatalogEntry;
+    const invalidCestWithoutNcmRule = knownCestWithInvalidNcm && !hasNcmCatalogCandidate;
+    const cestLegal = catalogEntry?.cest || (invalidCestWithoutNcmRule ? '-' : hasCest ? item.cest : '-');
+    const cestDivergente = Boolean(hasCest && catalogEntry?.cest && normalizeCest(item.cest) !== normalizeCest(catalogEntry.cest));
+    const knownNcmWithoutCest = !hasCest && hasCatalogNcmCandidate(item.ncm);
+    const taxCodeIndicatesSt = ['10', '30', '60', '70', '201', '202', '203', '500'].includes(item.cst)
+      || ['5405', '6404', '6405'].includes(item.cfop);
     const segmentoSelecionado = ICMS_ST_BUSINESS_SEGMENTS.find(segment => segment.value === parameters.segmentoEmpresa);
-    const segmentoCest = hasCest ? normalizeCest(item.cest).slice(0, 2) : '';
+    const segmentoCest = normalizeCest(hasCest ? item.cest : catalogEntry?.cest || '').slice(0, 2).replace(/^00$/, '');
     const foraSegmentoEmpresa = Boolean(segmentoSelecionado?.value && segmentoCest && !segmentoSelecionado.cestPrefixes.includes(segmentoCest as never));
     const hasXmlSt = item.baseStXml > 0 || item.icmsStXml > 0 || hasXmlMva;
-    const classificacaoSt: IcmsStAuditResultItem['classificacaoSt'] = catalogRule || (hasXmlSt && !knownCestWithInvalidNcm)
+    const classificacaoSt: IcmsStAuditResultItem['classificacaoSt'] = cestDivergente
       ? 'aplicavel'
-      : catalogEntry
-        ? 'revisar'
+      : invalidCestWithoutNcmRule
+      ? 'nao-aplicavel'
       : knownCestWithInvalidNcm
-        ? 'nao-aplicavel'
-      : hasCest
+      ? 'revisar'
+      : hasXmlSt
+        ? 'aplicavel'
+      : hasCest && catalogRule
+        ? 'aplicavel'
+      : hasCest || taxCodeIndicatesSt
         ? 'revisar'
         : 'nao-aplicavel';
     const aliquotaInterestadualAplicada = getInterstateRate(item, parameters.aliquotaInterestadual);
@@ -481,7 +521,11 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
     const fecoepCalculado = baseStCalculada > 0 ? roundCurrency(baseStCalculada * (aliquotaFecoep / 100)) : 0;
     const calculavel = classificacaoSt === 'aplicavel' && mvaAplicada > 0 && aliquotaInterna > 0;
     const alertas: string[] = [];
-    if (knownCestWithInvalidNcm) alertas.push('CEST informado no XML é incompatível com o NCM; item fora do cálculo de ST');
+    if (cestDivergente) alertas.push(`CEST do XML ${item.cest} incompatível; o enquadramento pelo NCM indica ${cestLegal}`);
+    else if (invalidCestWithoutNcmRule) alertas.push(`CEST ${item.cest} incompatível com o NCM ${item.ncm}; como o NCM não possui regra legal de ST no catálogo, o CEST foi ignorado`);
+    else if (knownCestWithInvalidNcm) alertas.push('CEST informado no XML é incompatível com o NCM e não foi possível identificar uma regra legal única');
+    else if (knownNcmWithoutCest) alertas.push('NCM consta no catálogo de ST, mas sem CEST ou indicação de ST no XML a entrada segue a regra normal da finalidade selecionada');
+    else if (taxCodeIndicatesSt && !hasCest) alertas.push('CST/CSOSN ou CFOP indica operação com ST, mas o XML não informa CEST; revisar o documento fiscal');
     else if (classificacaoSt === 'nao-aplicavel') alertas.push('Sem CEST ou destaque de ST no XML; item fora do cálculo de ST');
     else if (!item.cest || item.cest === '-') alertas.push('CEST ausente no XML');
     if (catalogRule) alertas.push('MVA legal identificada por CEST e NCM');
@@ -496,11 +540,13 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
     const interstate = Boolean(item.emitenteUf && item.destinatarioUf && item.emitenteUf !== item.destinatarioUf && item.destinatarioUf === 'AL');
     const recipientIsContributor = item.indicadorIeDestinatario === '1' || Boolean(item.destinatarioIe);
     const purpose = parameters.finalidadeEntrada || 'auto';
-    const useOrAsset = purpose === 'uso-consumo' || purpose === 'ativo-imobilizado' || foraSegmentoEmpresa;
+    const automaticContributorDifal = purpose === 'auto' && item.consumidorFinal && recipientIsContributor;
+    const useOrAsset = purpose === 'uso-consumo' || purpose === 'ativo-imobilizado' || foraSegmentoEmpresa || automaticContributorDifal;
     const automaticNonContributorDifal = item.consumidorFinal && !recipientIsContributor;
     let modalidade: IcmsStAuditResultItem['modalidade'];
     if (!interstate) modalidade = 'nao-incidente';
     else if (automaticNonContributorDifal) modalidade = 'difal-nao-contribuinte';
+    else if (knownCestWithInvalidNcm && !invalidCestWithoutNcmRule && !cestDivergente) modalidade = 'revisar';
     else if (useOrAsset) modalidade = 'difal-contribuinte';
     else if (classificacaoSt === 'aplicavel') modalidade = 'icms-st';
     else if (classificacaoSt === 'revisar') modalidade = 'revisar';
@@ -543,6 +589,7 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
       fecoepModalidadeCalculado = roundCurrency(baseCalculoModalidade * (parameters.aliquotaFecoep / 100));
       valorXmlModalidade = foraSegmentoEmpresa ? item.icmsStXml + item.fcpStXml : 0;
       legislacao = 'Lei AL nº 5.900/1996, arts. 2º, V, e 6º, VI; Decreto AL nº 35.245/1991 (RICMS/AL).';
+      if (automaticContributorDifal) alertas.push('NF-e marcada pelo emitente como operação com consumidor final contribuinte; entrada tratada automaticamente como uso/consumo para o cálculo do DIFAL');
       if (foraSegmentoEmpresa) alertas.push(`CEST ${segmentoCest} fora do segmento selecionado; entrada tratada como uso e consumo`);
       if (purpose === 'ativo-imobilizado' && parameters.diferimentoAtivoAtacadista) {
         valorDiferido = roundCurrency(icmsModalidadeCalculado + fecoepModalidadeCalculado);
@@ -582,6 +629,8 @@ export function calculateIcmsStAudit(items: IcmsStAuditItem[], parameters: IcmsS
       mvaAplicada,
       origemMva,
       regraMva,
+      cestLegal,
+      cestDivergente,
       aliquotaInterestadualAplicada,
       mvaXmlDivergente,
       classificacaoSt,

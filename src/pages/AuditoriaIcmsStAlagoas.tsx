@@ -13,6 +13,38 @@ import { exportIcmsStAuditExcel, exportIcmsStAuditPdf } from '../services/audito
 
 const currency = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const numberValue = (value: string) => Number.parseFloat(value.replace(',', '.')) || 0;
+type ConfrontationModality = 'icms-st' | 'antecipado' | 'difal' | 'nao-identificada';
+type ModalityAmounts = Record<ConfrontationModality, { icms: number; fecoep: number }>;
+
+const emptyModalityAmounts = (): ModalityAmounts => ({
+  'icms-st': { icms: 0, fecoep: 0 },
+  antecipado: { icms: 0, fecoep: 0 },
+  difal: { icms: 0, fecoep: 0 },
+  'nao-identificada': { icms: 0, fecoep: 0 },
+});
+
+const resultModality = (modalidade: string): ConfrontationModality => {
+  if (modalidade === 'icms-st' || modalidade === 'antecipado') return modalidade;
+  if (modalidade.startsWith('difal-')) return 'difal';
+  return 'nao-identificada';
+};
+
+const mergeSefazReports = (reports: SefazStReport[]): SefazStReport | null => {
+  if (!reports.length) return null;
+  const first = reports[0];
+  return {
+    arquivo: reports.map(report => report.arquivo).join(' + '),
+    responsavel: reports.find(report => report.responsavel && report.responsavel !== 'Não identificado')?.responsavel || first.responsavel,
+    documento: reports.find(report => report.documento)?.documento || first.documento,
+    competencia: [...new Set(reports.map(report => report.competencia).filter(value => value && value !== 'Não identificada'))].join(' + ') || 'Não identificada',
+    totalIcms: reports.reduce((total, report) => total + report.totalIcms, 0),
+    totalFecoep: reports.reduce((total, report) => total + report.totalFecoep, 0),
+    totalGeral: reports.reduce((total, report) => total + report.totalGeral, 0),
+    totalCobrancas: reports.reduce((total, report) => total + (report.totalCobrancas || report.cobrancas.length), 0),
+    cobrancas: reports.flatMap(report => report.cobrancas),
+    textoExtraido: reports.map(report => report.textoExtraido).join('\n\n'),
+  };
+};
 
 function UploadCard({
   title, description, accept, multiple, fileLabel, loading, onFiles,
@@ -43,7 +75,7 @@ function UploadCard({
 
 export default function AuditoriaIcmsStAlagoas() {
   const [documents, setDocuments] = useState<IcmsStAuditDocument[]>([]);
-  const [sefazReport, setSefazReport] = useState<SefazStReport | null>(null);
+  const [sefazReports, setSefazReports] = useState<SefazStReport[]>([]);
   const [loadingXml, setLoadingXml] = useState(false);
   const [loadingReport, setLoadingReport] = useState(false);
   const [mvaOriginal, setMvaOriginal] = useState(0);
@@ -60,6 +92,7 @@ export default function AuditoriaIcmsStAlagoas() {
   const [mvaOverrides, setMvaOverrides] = useState<Record<string, number>>({});
 
   const items = useMemo(() => documents.flatMap(document => document.itens), [documents]);
+  const sefazReport = useMemo(() => mergeSefazReports(sefazReports), [sefazReports]);
   const results = useMemo(() => calculateIcmsStAudit(items, {
     mvaOriginal,
     aliquotaInterestadual,
@@ -93,6 +126,8 @@ export default function AuditoriaIcmsStAlagoas() {
       base: number; baseTotal: number; baseSt: number; aliquotaInterestadual: number;
       calculatedIcms: number; calculatedFecoep: number; sefazIcms: number; sefazFecoep: number;
       matched: boolean; items: number; stItems: number; outsideItems: number; pending: number;
+      calculatedByModality: ModalityAmounts; sefazByModality: ModalityAmounts;
+      matchedModalities: Set<ConfrontationModality>; pendingByModality: Record<ConfrontationModality, number>;
     }>();
     const normalizeNote = (value: string) => value.replace(/^0+/, '') || '0';
 
@@ -105,6 +140,9 @@ export default function AuditoriaIcmsStAlagoas() {
         base: 0, baseTotal: 0, baseSt: 0, aliquotaInterestadual: item.aliquotaInterestadualAplicada,
         calculatedIcms: 0, calculatedFecoep: 0, sefazIcms: 0, sefazFecoep: 0,
         matched: false, items: 0, stItems: 0, outsideItems: 0, pending: 0,
+        calculatedByModality: emptyModalityAmounts(), sefazByModality: emptyModalityAmounts(),
+        matchedModalities: new Set<ConfrontationModality>(),
+        pendingByModality: { 'icms-st': 0, antecipado: 0, difal: 0, 'nao-identificada': 0 },
       };
       note.baseTotal += item.baseOperacao;
       if (item.modalidade === 'icms-st') {
@@ -113,18 +151,45 @@ export default function AuditoriaIcmsStAlagoas() {
       } else if (item.modalidade !== 'revisar') note.outsideItems += 1;
       note.calculatedIcms += item.icmsModalidadeCalculado;
       note.calculatedFecoep += item.fecoepModalidadeCalculado;
+      const modality = resultModality(item.modalidade);
+      note.calculatedByModality[modality].icms += item.icmsModalidadeCalculado;
+      note.calculatedByModality[modality].fecoep += item.fecoepModalidadeCalculado;
       note.items += 1;
       note.pending += item.modalidade === 'revisar' ? 1 : 0;
+      note.pendingByModality[modality] += item.modalidade === 'revisar' ? 1 : 0;
       notes.set(key, note);
     });
 
+    const chargesByNote = new Map<string, NonNullable<SefazStReport['cobrancas']>>();
     sefazReport?.cobrancas.forEach(charge => {
       const key = normalizeNote(charge.numeroNota);
+      chargesByNote.set(key, [...(chargesByNote.get(key) || []), charge]);
+    });
+
+    chargesByNote.forEach((charges, key) => {
       const note = notes.get(key);
       if (!note) return;
-      note.matched = true;
-      if (charge.componente === 'fecoep') note.sefazFecoep += charge.valor;
-      else note.sefazIcms += charge.valor;
+      const reportedModalities = [...new Set(charges.map(charge => charge.modalidade).filter(modality => modality !== 'nao-identificada'))];
+      const calculatedModalities = (['icms-st', 'antecipado', 'difal'] as ConfrontationModality[])
+        .filter(modality => note.calculatedByModality[modality].icms + note.calculatedByModality[modality].fecoep > 0);
+      charges.forEach(charge => {
+        const inferredModality: ConfrontationModality = charge.modalidade !== 'nao-identificada'
+          ? charge.modalidade
+          : reportedModalities.length === 1
+            ? reportedModalities[0]
+            : calculatedModalities.length === 1
+              ? calculatedModalities[0]
+              : 'nao-identificada';
+        note.matched = true;
+        note.matchedModalities.add(inferredModality);
+        if (charge.componente === 'fecoep') {
+          note.sefazFecoep += charge.valor;
+          note.sefazByModality[inferredModality].fecoep += charge.valor;
+        } else {
+          note.sefazIcms += charge.valor;
+          note.sefazByModality[inferredModality].icms += charge.valor;
+        }
+      });
     });
 
     return [...notes.values()]
@@ -136,12 +201,23 @@ export default function AuditoriaIcmsStAlagoas() {
     const notes = new Map(noteConfrontations.map(note => [note.numero.replace(/^0+/, '') || '0', note]));
     return results.map(item => {
       const note = notes.get(item.numeroNota.replace(/^0+/, '') || '0');
-      if (!note?.matched || note.pending > 0) return item;
-      const difference = note.calculatedIcms + note.calculatedFecoep - note.sefazIcms - note.sefazFecoep;
+      if (!note?.matched) return item;
+      const noteDifference = note.calculatedIcms + note.calculatedFecoep - note.sefazIcms - note.sefazFecoep;
+      if (note.pending === 0 && Math.abs(noteDifference) <= 0.05) {
+        return {
+          ...item,
+          recomendacao: 'Cobrança total da SEFAZ conferente com o cálculo da NF-e. Os relatórios estaduais podem distribuir os valores em modalidades diferentes.',
+        };
+      }
+      const modality = resultModality(item.modalidade);
+      if (modality === 'nao-identificada' || note.pendingByModality[modality] > 0 || !note.matchedModalities.has(modality)) return item;
+      const calculated = note.calculatedByModality[modality];
+      const reported = note.sefazByModality[modality];
+      const difference = calculated.icms + calculated.fecoep - reported.icms - reported.fecoep;
       if (Math.abs(difference) > 0.05) return item;
       return {
         ...item,
-        recomendacao: 'Cobrança da SEFAZ conferente no total da NF-e. O relatório estadual não distribui o valor por item.',
+        recomendacao: `${item.modalidadeLabel} conferente no total da NF-e segundo a cobrança da SEFAZ. O relatório estadual não distribui o valor por item.`,
       };
     });
   }, [noteConfrontations, results]);
@@ -185,6 +261,24 @@ export default function AuditoriaIcmsStAlagoas() {
     toast.success('Planilha Excel gerada.');
   };
 
+  const clearAudit = () => {
+    setDocuments([]);
+    setSefazReports([]);
+    setMvaOriginal(0);
+    setAliquotaInterestadual(12);
+    setAliquotaInterna(20.5);
+    setAliquotaFecoep(1);
+    setRemetenteSimples(false);
+    setFinalidadeEntrada('auto');
+    setReducaoBaseAntecipado(0);
+    setDiferimentoAtivoAtacadista(false);
+    setSegmentoEmpresa('');
+    setUsarMva2(true);
+    setModalidadeFiltro('todos');
+    setMvaOverrides({});
+    toast.success('Auditoria limpa. Você já pode iniciar um novo cálculo.');
+  };
+
   const loadXml = async (files: File[]) => {
     setLoadingXml(true);
     try {
@@ -202,14 +296,24 @@ export default function AuditoriaIcmsStAlagoas() {
   };
 
   const loadReport = async (files: File[]) => {
-    const file = files[0];
-    if (!file) return;
+    const pdfs = files.filter(file => /\.pdf$/i.test(file.name));
+    if (!pdfs.length) return;
     setLoadingReport(true);
     try {
-      setSefazReport(await parseSefazStReport(file));
-      toast.success('Relatório da SEFAZ interpretado.');
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Não foi possível interpretar o relatório.');
+      const settled = await Promise.allSettled(pdfs.map(file => parseSefazStReport(file)));
+      const parsed = settled.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
+      const errors = settled.flatMap(result => result.status === 'rejected'
+        ? [result.reason instanceof Error ? result.reason.message : 'Não foi possível interpretar o relatório.']
+        : []);
+      if (parsed.length) {
+        setSefazReports(current => {
+          const map = new Map(current.map(report => [report.arquivo, report]));
+          parsed.forEach(report => map.set(report.arquivo, report));
+          return [...map.values()];
+        });
+        toast.success(`${parsed.length} relatório(s) da SEFAZ interpretado(s).`);
+      }
+      errors.forEach(error => toast.error(error));
     } finally {
       setLoadingReport(false);
     }
@@ -226,7 +330,8 @@ export default function AuditoriaIcmsStAlagoas() {
               description="Classifica e recalcula automaticamente ICMS-ST, ICMS Antecipado, DIFAL e FECOEP a partir dos XMLs, confrontando os valores com a cobrança da SEFAZ/AL."
               items={[
                 'O processamento ocorre somente no navegador.',
-                'A ST é priorizada por CEST/NCM; itens fora da ST seguem para Antecipado ou DIFAL conforme destinatário e finalidade.',
+                'O NCM e a descrição identificam a regra legal; o CEST do XML é conferido e divergências são exibidas.',
+                'Relatórios de Antecipado, ST e DIFAL podem ser carregados juntos para conciliação da mesma NF-e.',
                 'Quando o XML não permite conhecer a finalidade contábil da compra, o sistema sinaliza a confirmação necessária.',
                 'A legislação aplicável e a recomendação de correção acompanham cada item.',
               ]}
@@ -235,6 +340,7 @@ export default function AuditoriaIcmsStAlagoas() {
           <p className="mt-1 text-sm font-medium text-slate-500">Conferência técnica entre NF-e, cálculo legal e cobrança estadual.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start">
+          <button type="button" onClick={clearAudit} disabled={loadingXml || loadingReport} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-bold text-slate-700 shadow-sm transition hover:border-rose-300 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-40"><XCircle size={14} /> Limpar auditoria</button>
           <button type="button" onClick={exportPdf} disabled={!results.length} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-bold text-slate-700 shadow-sm transition hover:border-blue-300 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40"><Download size={14} /> Exportar PDF</button>
           <button type="button" onClick={exportExcel} disabled={!results.length} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-bold text-slate-700 shadow-sm transition hover:border-emerald-300 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"><FileSpreadsheet size={14} /> Exportar Excel</button>
           <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[10px] font-bold text-emerald-700"><ShieldCheck size={14} /> Processamento local e privado</div>
@@ -253,7 +359,7 @@ export default function AuditoriaIcmsStAlagoas() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <UploadCard title="1. Carregar XMLs de NF-e" description="Selecione um ou mais XMLs de entrada para Alagoas." accept=".xml,text/xml,application/xml" multiple fileLabel={documents.length ? `${documents.length} nota(s) e ${items.length} item(ns) carregado(s)` : undefined} loading={loadingXml} onFiles={loadXml} />
-        <UploadCard title="2. Carregar relatório da SEFAZ" description="Use o PDF Relatório de Cobranças de Documentos Fiscais Eletrônicos." accept=".pdf,application/pdf" fileLabel={sefazReport ? `${sefazReport.arquivo} - total ${currency(sefazReport.totalGeral)}` : undefined} loading={loadingReport} onFiles={loadReport} />
+        <UploadCard title="2. Carregar relatórios da SEFAZ" description="Selecione juntos os PDFs de Antecipado, ST e DIFAL da mesma competência." accept=".pdf,application/pdf" multiple fileLabel={sefazReport ? `${sefazReports.length} relatório(s) - total ${currency(sefazReport.totalGeral)}` : undefined} loading={loadingReport} onFiles={loadReport} />
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -266,7 +372,7 @@ export default function AuditoriaIcmsStAlagoas() {
             ['FECOEP (%)', aliquotaFecoep, setAliquotaFecoep],
           ].map(([label, value, setter]) => <label key={String(label)} className="block"><span className="mb-1.5 block text-[10px] font-bold text-slate-500">{String(label)}</span><input type="number" min="0" step="0.01" value={Number(value)} onChange={event => (setter as (value: number) => void)(numberValue(event.target.value))} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-800 outline-none focus:border-blue-400 focus:bg-white" /></label>)}
           <label className="block"><span className="mb-1.5 block text-[10px] font-bold text-slate-500">Finalidade da entrada</span><select value={finalidadeEntrada} onChange={event => setFinalidadeEntrada(event.target.value as typeof finalidadeEntrada)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-400 focus:bg-white"><option value="auto">Automática / presumir revenda</option><option value="revenda">Revenda</option><option value="uso-consumo">Uso ou consumo</option><option value="ativo-imobilizado">Ativo imobilizado</option><option value="industrializacao">Industrialização</option></select></label>
-          <label className="block"><span className="mb-1.5 block text-[10px] font-bold text-slate-500">Segmento da empresa</span><select value={segmentoEmpresa} onChange={event => setSegmentoEmpresa(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-400 focus:bg-white">{ICMS_ST_BUSINESS_SEGMENTS.map(segment => <option key={segment.value || 'none'} value={segment.value}>{segment.label}</option>)}</select><span className="mt-1 block text-[8px] leading-relaxed text-slate-400">CEST fora do segmento será tratado como uso e consumo.</span></label>
+          <label className="block"><span className="mb-1.5 block text-[10px] font-bold text-slate-500">Segmento da empresa</span><select value={segmentoEmpresa} onChange={event => setSegmentoEmpresa(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-400 focus:bg-white">{ICMS_ST_BUSINESS_SEGMENTS.map(segment => <option key={segment.value || 'none'} value={segment.value}>{segment.label}</option>)}</select><span className="mt-1 block text-[8px] leading-relaxed text-slate-400">Sem segmento, a entrada é presumida como revenda. Com segmento selecionado, item identificado fora dele será tratado como uso e consumo.</span></label>
           <label className="block"><span className="mb-1.5 block text-[10px] font-bold text-slate-500">Redução do Antecipado (%)</span><input type="number" min="0" max="100" step="0.01" value={reducaoBaseAntecipado} onChange={event => setReducaoBaseAntecipado(numberValue(event.target.value))} placeholder="Ex.: 29,41" className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-800 outline-none focus:border-blue-400 focus:bg-white" /><span className="mt-1 block text-[8px] text-slate-400">Comunicado SURE 3/2026</span></label>
           <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-3"><input type="checkbox" checked={usarMva2} onChange={event => setUsarMva2(event.target.checked)} className="h-4 w-4 accent-blue-600" /><span><span className="block text-[10px] font-bold text-slate-700">Aplicar MVA 2</span><span className="text-[9px] leading-relaxed text-slate-400">Use somente quando a condição especial da tabela for atendida.</span></span></label>
           <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-3"><input type="checkbox" checked={remetenteSimples} onChange={event => setRemetenteSimples(event.target.checked)} className="h-4 w-4 accent-blue-600" /><span><span className="block text-[10px] font-bold text-slate-700">Remetente do Simples</span><span className="text-[9px] text-slate-400">Não ajusta a MVA original</span></span></label>
@@ -292,7 +398,7 @@ export default function AuditoriaIcmsStAlagoas() {
             <div><p className="text-[9px] font-bold text-slate-400">RESPONSÁVEL TRIBUTÁRIO</p><p className="mt-1 font-bold text-slate-700">{sefazReport.responsavel}</p></div>
             <div><p className="text-[9px] font-bold text-slate-400">DOCUMENTO</p><p className="mt-1 font-bold text-slate-700">{sefazReport.documento || 'Não identificado'}</p></div>
             <div><p className="text-[9px] font-bold text-slate-400">COMPETÊNCIA</p><p className="mt-1 font-bold text-slate-700">{sefazReport.competencia}</p></div>
-            <div><p className="text-[9px] font-bold text-slate-400">ICMS-ST SEFAZ</p><p className="mt-1 font-bold text-slate-700">{currency(sefazReport.totalIcms)}</p></div>
+            <div><p className="text-[9px] font-bold text-slate-400">ICMS SEFAZ</p><p className="mt-1 font-bold text-slate-700">{currency(sefazReport.totalIcms)}</p></div>
             <div><p className="text-[9px] font-bold text-slate-400">FECOEP SEFAZ</p><p className="mt-1 font-bold text-slate-700">{currency(sefazReport.totalFecoep)}</p></div>
           </div>
         </div>
@@ -330,13 +436,13 @@ export default function AuditoriaIcmsStAlagoas() {
             return <tr key={item.id} className="text-xs hover:bg-slate-50/70">
               <td className="px-4 py-4"><p className="font-bold text-slate-800">{item.numeroNota} / {item.numeroItem}</p><p className="mt-1 max-w-28 truncate text-[9px] text-slate-400" title={item.chave}>{item.emitenteUf} → {item.destinatarioUf}</p></td>
               <td className="max-w-60 px-4 py-4"><p className="truncate font-bold text-slate-700" title={item.descricao}>{item.descricao}</p><p className="mt-1 text-[9px] text-slate-400">CFOP {item.cfop} · CST {item.cstCompleto}</p></td>
-              <td className="px-4 py-4"><p className="font-bold text-slate-700">{item.ncm}</p><p className="mt-1 text-[9px] text-slate-400">CEST {item.cest}</p></td>
+              <td className="px-4 py-4"><p className="font-bold text-slate-700">{item.ncm}</p><p className={`mt-1 text-[9px] ${item.cestDivergente ? 'font-bold text-amber-700' : 'text-slate-400'}`}>CEST XML {item.cest}</p>{item.cestDivergente && <p className="mt-0.5 text-[9px] font-bold text-blue-700">CEST legal {item.cestLegal}</p>}</td>
               <td className="px-4 py-4"><span className={`inline-flex rounded-full px-2 py-1 text-[9px] font-bold ${item.modalidade === 'revisar' ? 'bg-amber-50 text-amber-700' : item.modalidade === 'icms-st' ? 'bg-blue-50 text-blue-700' : item.modalidade.startsWith('difal-') ? 'bg-violet-50 text-violet-700' : 'bg-emerald-50 text-emerald-700'}`}>{item.modalidadeLabel}</span>{item.modalidade === 'icms-st' && <p className="mt-1 text-[8px] text-slate-400">MVA {item.mvaAplicada.toFixed(2)}%</p>}</td>
               <td className="px-4 py-4 font-semibold text-slate-700">{item.baseCalculoModalidade ? currency(item.baseCalculoModalidade) : '—'}</td>
               <td className="px-4 py-4 font-bold text-blue-700">{currency(item.icmsModalidadeCalculado)}</td>
               <td className="px-4 py-4 font-semibold text-violet-700">{currency(item.fecoepModalidadeCalculado)}</td>
               <td className="max-w-72 px-4 py-4 text-[9px] leading-relaxed text-slate-500">{item.legislacao}</td>
-              <td className="max-w-80 px-4 py-4"><p className={`text-[10px] font-bold leading-relaxed ${item.recomendacao.startsWith('Cobrança da SEFAZ conferente') ? 'text-emerald-700' : item.modalidade === 'revisar' || Math.abs(item.diferencaModalidadeXml) > 0.05 ? 'text-amber-700' : 'text-emerald-700'}`}>{item.recomendacao}</p><p className="mt-2 text-[8px] leading-relaxed text-slate-400">{item.alertas.slice(0, 2).join(' · ')}</p></td>
+              <td className="max-w-80 px-4 py-4"><p className={`text-[10px] font-bold leading-relaxed ${item.recomendacao.includes('conferente no total da NF-e') || item.recomendacao.startsWith('Cobrança da SEFAZ conferente') ? 'text-emerald-700' : item.modalidade === 'revisar' || Math.abs(item.diferencaModalidadeXml) > 0.05 ? 'text-amber-700' : 'text-emerald-700'}`}>{item.recomendacao}</p><p className="mt-2 text-[8px] leading-relaxed text-slate-400">{item.alertas.slice(0, 2).join(' · ')}</p></td>
             </tr>;
           })}{filteredResults.length === 0 && <tr><td colSpan={9} className="px-5 py-14 text-center text-xs font-semibold text-slate-400">Nenhum item encontrado nesta modalidade.</td></tr>}</tbody></table></div>
         )}
