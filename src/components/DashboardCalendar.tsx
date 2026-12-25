@@ -12,6 +12,13 @@ import {
 } from 'lucide-react';
 import { Obrigacao, Cliente } from '../types';
 import StandardMonthCalendar from './StandardMonthCalendar';
+import {
+  ModoFiltroPeriodoObrigacao,
+  lerModoFiltroPeriodoObrigacao,
+  salvarModoFiltroPeriodoObrigacao,
+  obrigacaoPertenceAoMes,
+  obrigacaoPertenceAoAno,
+} from '../utils/obrigacaoPeriodo';
 
 interface DashboardCalendarProps {
   obrigacoes: Obrigacao[];
@@ -23,9 +30,28 @@ export function DashboardCalendar({ obrigacoes, clientes, onObrigacaoClick }: Da
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [filterStatus, setFilterStatus] = useState<'todos' | 'pendentes' | 'concluidos' | 'atrasados'>('todos');
-  const [viewPeriod, setViewPeriod] = useState<'dia' | 'semana' | 'mes' | 'ano' | 'periodo'>('dia');
+  const [modoPeriodo, setModoPeriodo] = useState<ModoFiltroPeriodoObrigacao>(() => lerModoFiltroPeriodoObrigacao());
+  const [viewPeriod, setViewPeriod] = useState<'dia' | 'semana' | 'mes' | 'ano' | 'periodo'>(() =>
+    lerModoFiltroPeriodoObrigacao() === 'competencia' ? 'mes' : 'dia',
+  );
   const [rangeStart, setRangeStart] = useState<Date | null>(null);
   const [rangeEnd, setRangeEnd] = useState<Date | null>(null);
+
+  const alterarModoPeriodo = (novoModo: ModoFiltroPeriodoObrigacao) => {
+    setModoPeriodo(novoModo);
+    salvarModoFiltroPeriodoObrigacao(novoModo);
+    if (novoModo === 'competencia' && viewPeriod !== 'mes' && viewPeriod !== 'ano') {
+      setViewPeriod('mes');
+    }
+  };
+
+  const alterarViewPeriod = (novoPeriodo: 'dia' | 'semana' | 'mes' | 'ano' | 'periodo') => {
+    setViewPeriod(novoPeriodo);
+    if ((novoPeriodo === 'dia' || novoPeriodo === 'semana' || novoPeriodo === 'periodo') && modoPeriodo === 'competencia') {
+      setModoPeriodo('vencimento');
+      salvarModoFiltroPeriodoObrigacao('vencimento');
+    }
+  };
 
   // Agrupar obrigações por data para os indicadores
   const obrigacoesByDate = useMemo(() => {
@@ -85,25 +111,12 @@ export function DashboardCalendar({ obrigacoes, clientes, onObrigacaoClick }: Da
         return d >= formatDate(start) && d <= formatDate(end);
       });
     } else if (viewPeriod === 'mes') {
-      // Filtrar por mês da data selecionada ou currentDate do mês visível
       const year = currentDate.getFullYear();
-      const month = currentDate.getMonth();
-      const firstDay = formatDate(new Date(year, month, 1));
-      const lastDay = formatDate(new Date(year, month + 1, 0));
-      
-      baseObrigacoes = obrigacoes.filter(t => {
-        if (!t.dataVencimento) return false;
-        return t.dataVencimento >= firstDay && t.dataVencimento <= lastDay;
-      });
+      const monthIso = `${year}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
+      baseObrigacoes = obrigacoes.filter(t => obrigacaoPertenceAoMes(t, monthIso, modoPeriodo));
     } else if (viewPeriod === 'ano') {
       const year = currentDate.getFullYear();
-      const firstDay = formatDate(new Date(year, 0, 1));
-      const lastDay = formatDate(new Date(year, 11, 31));
-
-      baseObrigacoes = obrigacoes.filter(t => {
-        if (!t.dataVencimento) return false;
-        return t.dataVencimento >= firstDay && t.dataVencimento <= lastDay;
-      });
+      baseObrigacoes = obrigacoes.filter(t => obrigacaoPertenceAoAno(t, year, modoPeriodo));
     } else if (viewPeriod === 'periodo' && rangeStart) {
       const startObj = rangeEnd ? (rangeStart < rangeEnd ? rangeStart : rangeEnd) : rangeStart;
       const endObj = rangeEnd ? (rangeStart > rangeEnd ? rangeStart : rangeEnd) : rangeStart;
@@ -123,7 +136,7 @@ export function DashboardCalendar({ obrigacoes, clientes, onObrigacaoClick }: Da
       if (filterStatus === 'pendentes') return t.status !== 'concluido';
       return true;
     });
-  }, [obrigacoes, selectedDateKey, filterStatus, viewPeriod, selectedDate, currentDate, rangeStart, rangeEnd]);
+  }, [obrigacoes, selectedDateKey, filterStatus, viewPeriod, modoPeriodo, selectedDate, currentDate, rangeStart, rangeEnd]);
 
   const getDayStatus = (date: Date) => {
     const key = formatDate(date);
@@ -190,83 +203,108 @@ export function DashboardCalendar({ obrigacoes, clientes, onObrigacaoClick }: Da
 
       {/* Painel Lateral (2/3) */}
       <div className="lg:col-span-8 flex flex-col gap-4 h-[500px] lg:h-auto min-w-0">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 min-w-0">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 min-w-0">
-            <div>
-              <h4 className="font-bold text-slate-800 flex items-center gap-2">
-                Obrigações {
-                  viewPeriod === 'dia' ? 'do Dia' :
-                  viewPeriod === 'semana' ? 'da Semana' :
-                  viewPeriod === 'mes' ? 'do Mês' :
-                  viewPeriod === 'ano' ? 'do Ano' :
-                  'do Período'
-                }
-                <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] text-slate-500">
-                  {filteredObrigacoesForView.length}
-                </span>
-              </h4>
-              <p className="text-[10px] text-slate-500 mt-0.5">
-                {viewPeriod === 'dia' 
-                  ? selectedDate.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })
-                  : viewPeriod === 'semana'
-                  ? 'Filtro por período semanal'
-                  : viewPeriod === 'mes'
-                  ? `Mês de ${currentDate.toLocaleString('pt-BR', { month: 'long', year: 'numeric' })}`
-                  : viewPeriod === 'ano'
-                  ? `Ano de ${currentDate.getFullYear()}`
-                  : rangeStart && rangeEnd 
-                  ? `De ${rangeStart.toLocaleDateString('pt-BR')} até ${rangeEnd.toLocaleDateString('pt-BR')}`
-                  : 'Selecione o período no calendário'
-                }
-              </p>
-            </div>
+        <div className="flex flex-col gap-3 min-w-0">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 min-w-0">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 min-w-0">
+              <div>
+                <h4 className="font-bold text-slate-800 flex items-center gap-2">
+                  Obrigações {
+                    viewPeriod === 'dia' ? 'do Dia' :
+                    viewPeriod === 'semana' ? 'da Semana' :
+                    viewPeriod === 'mes' ? (modoPeriodo === 'competencia' ? 'da Competência' : 'do Mês') :
+                    viewPeriod === 'ano' ? 'do Ano' :
+                    'do Período'
+                  }
+                  <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] text-slate-500">
+                    {filteredObrigacoesForView.length}
+                  </span>
+                </h4>
+                <p className="text-[10px] text-slate-500 mt-0.5">
+                  {viewPeriod === 'dia'
+                    ? selectedDate.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })
+                    : viewPeriod === 'semana'
+                    ? 'Filtro por período semanal (por vencimento)'
+                    : viewPeriod === 'mes'
+                    ? (modoPeriodo === 'competencia'
+                      ? `Competência de ${currentDate.toLocaleString('pt-BR', { month: 'long', year: 'numeric' })}`
+                      : `Vencimentos em ${currentDate.toLocaleString('pt-BR', { month: 'long', year: 'numeric' })}`)
+                    : viewPeriod === 'ano'
+                    ? (modoPeriodo === 'competencia'
+                      ? `Competências do ano de ${currentDate.getFullYear()}`
+                      : `Vencimentos no ano de ${currentDate.getFullYear()}`)
+                    : rangeStart && rangeEnd
+                    ? `De ${rangeStart.toLocaleDateString('pt-BR')} até ${rangeEnd.toLocaleDateString('pt-BR')}`
+                    : 'Selecione o período no calendário'
+                  }
+                </p>
+              </div>
 
-            <div className="w-full sm:w-auto overflow-x-auto">
-              <div className="inline-flex min-w-max items-center bg-slate-100 p-1 rounded-xl">
-              <button
-                onClick={() => setViewPeriod('dia')}
-                className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase transition-all ${viewPeriod === 'dia' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
-              >
-                Dia
-              </button>
-              <button
-                onClick={() => setViewPeriod('semana')}
-                className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase transition-all ${viewPeriod === 'semana' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
-              >
-                Semana
-              </button>
-              <button
-                onClick={() => setViewPeriod('mes')}
-                className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase transition-all ${viewPeriod === 'mes' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
-              >
-                Mês
-              </button>
-              <button
-                onClick={() => setViewPeriod('ano')}
-                className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase transition-all ${viewPeriod === 'ano' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
-              >
-                Ano
-              </button>
-              <button
-                onClick={() => setViewPeriod('periodo')}
-                className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase transition-all ${viewPeriod === 'periodo' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
-              >
-                Período
-              </button>
+              <div className="w-full sm:w-auto overflow-x-auto">
+                <div className="inline-flex min-w-max items-center bg-slate-100 p-1 rounded-xl">
+                  <button
+                    onClick={() => alterarViewPeriod('dia')}
+                    className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase transition-all ${viewPeriod === 'dia' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
+                  >
+                    Dia
+                  </button>
+                  <button
+                    onClick={() => alterarViewPeriod('semana')}
+                    className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase transition-all ${viewPeriod === 'semana' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
+                  >
+                    Semana
+                  </button>
+                  <button
+                    onClick={() => alterarViewPeriod('mes')}
+                    className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase transition-all ${viewPeriod === 'mes' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
+                  >
+                    Mês
+                  </button>
+                  <button
+                    onClick={() => alterarViewPeriod('ano')}
+                    className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase transition-all ${viewPeriod === 'ano' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
+                  >
+                    Ano
+                  </button>
+                  <button
+                    onClick={() => alterarViewPeriod('periodo')}
+                    className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase transition-all ${viewPeriod === 'periodo' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
+                  >
+                    Período
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
 
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value as any)}
-            className="w-full sm:w-auto text-xs font-medium bg-white border border-slate-200 rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
-          >
-            <option value="todos">Todas Obrigações</option>
-            <option value="pendentes">Pendentes</option>
-            <option value="atrasados">Em Atraso</option>
-            <option value="concluidos">Concluídas</option>
-          </select>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/70">
+                <button
+                  type="button"
+                  onClick={() => alterarModoPeriodo('vencimento')}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${modoPeriodo === 'vencimento' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
+                >
+                  Por vencimento
+                </button>
+                <button
+                  type="button"
+                  onClick={() => alterarModoPeriodo('competencia')}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${modoPeriodo === 'competencia' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
+                >
+                  Por competência
+                </button>
+              </div>
+
+              <select
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value as any)}
+                className="w-full sm:w-auto text-xs font-medium bg-white border border-slate-200 rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+              >
+                <option value="todos">Todas Obrigações</option>
+                <option value="pendentes">Pendentes</option>
+                <option value="atrasados">Em Atraso</option>
+                <option value="concluidos">Concluídas</option>
+              </select>
+            </div>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto pr-1 space-y-3 custom-scrollbar">
