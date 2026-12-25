@@ -34,6 +34,7 @@ import { cleanupRecurringDuplicateObrigacoes } from '../services/ObrigacaoAutoma
 import ImportarCadastroObrigacoesModal from '../components/ImportarCadastroObrigacoesModal';
 import PageHelp from '../components/PageHelp';
 import StandardMonthCalendar from '../components/StandardMonthCalendar';
+import RoboObrigacoesView from '../components/RoboObrigacoesView';
 import {
   ModoFiltroPeriodoObrigacao,
   lerModoFiltroPeriodoObrigacao,
@@ -160,7 +161,7 @@ const OBRIGACOES_PADRAO = [
 ];
 
 // ── Constantes ───────────────────────────────────────────────
-type ViewMode = 'fluxo' | 'configuracoes' | 'matriz';
+type ViewMode = 'fluxo' | 'configuracoes' | 'matriz' | 'robo';
 
 export function useDepartamentosData() {
   const { currentUser, userData } = useAuth();
@@ -857,7 +858,7 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
   const [vinculos, setVinculos] = useState<VinculoObrigacao[]>([]);
   const [view, setView] = useState<ViewMode>(() => {
     const v = localStorage.getItem('obrigacoes_view');
-    if (v === 'matriz' || v === 'fluxo' || v === 'configuracoes') return v as ViewMode;
+    if (v === 'matriz' || v === 'fluxo' || v === 'configuracoes' || v === 'robo') return v as ViewMode;
     return 'fluxo';
   });
   const [showMobileFilters, setShowMobileFilters] = useState(false);
@@ -1370,6 +1371,10 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
         ? `Cruze clientes e obrigações da competência ${formatCompetenciaMesAno(competenciaPainel)} para enxergar volume, atraso e distribuição da operação.`
         : `Cruze clientes e obrigações com vencimento em ${formatCompetenciaMesAno(competenciaPainel)} para enxergar volume, atraso e distribuição da operação.`,
     },
+    robo: {
+      title: 'Robô de Guias e Recibos',
+      description: 'Arraste vários arquivos de uma vez para leitura automática, validação rápida e envio em lote para as obrigações e Portal do Cliente.',
+    },
     configuracoes: {
       title: 'Configurações de Obrigações',
       description: 'Organize modelos, vínculos e regras de geração em um só lugar.',
@@ -1393,10 +1398,14 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
                     ? 'Controle aqui as obrigações contábeis, fiscais e trabalhistas geradas para cada cliente e competência.'
                     : view === 'matriz'
                       ? 'Use esta visão para comparar clientes e obrigações, identificando rapidamente volume, pendências e atrasos.'
-                      : 'Defina os modelos, vínculos e regras que determinam quais obrigações serão geradas para cada cliente.'}
+                      : view === 'robo'
+                        ? 'Envie várias guias, recibos, declarações e certidões em lote. O sistema extrai os dados automaticamente, deixa pendente o que precisar de ajuste e protocola tudo em 1 clique.'
+                        : 'Defina os modelos, vínculos e regras que determinam quais obrigações serão geradas para cada cliente.'}
                   items={view === 'fluxo'
                     ? ['Acompanhe vencimento, responsável e situação.', 'Registre andamento, conclusão, protocolo e documentos.', 'Obrigações recorrentes são geradas pelos vínculos configurados.']
-                    : []}
+                    : view === 'robo'
+                      ? ['Arraste vários PDFs de uma vez (DAS, DARF, FGTS, DCTFWeb, PGDAS, Certidões, Folha e Recibos).', 'Revise empresa, obrigação, valor e escolha se envia ao Portal do Cliente ou salva só no sistema.', 'Valide e protocole tudo em lote com 1 clique.']
+                      : []}
                 />
               </div>
               <p className="mt-1 max-w-2xl text-sm font-medium text-slate-500">{viewMeta[view].description}</p>
@@ -1410,6 +1419,7 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
                   {([
                     { id: 'fluxo', label: 'Painel', Icon: List, locked: false },
                     { id: 'matriz', label: 'Matriz', Icon: Layers, locked: matrizBloqueada },
+                    { id: 'robo', label: 'Robô de Guias', Icon: Zap, locked: false },
                     { id: 'configuracoes', label: 'Configurações', Icon: Settings, locked: false },
                   ] as const).map(({ id, label, Icon, locked }) => (
                     <button
@@ -1819,6 +1829,14 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
                   modoPeriodo={modoPeriodo}
                   onModoPeriodoChange={handleModoPeriodoChange}
                   onMesChange={setCompetenciaPainel}
+                />
+              ) : view === 'robo' ? (
+                <RoboObrigacoesView
+                  obrigacoes={obrigacoes}
+                  clientes={clientes}
+                  funcionarios={funcionarios}
+                  currentUser={currentUser}
+                  userData={userData}
                 />
               ) : (
                 <ConfiguracoesView
