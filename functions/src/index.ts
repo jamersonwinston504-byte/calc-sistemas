@@ -11,10 +11,12 @@ import {
   gerarSolicitacoesRecorrentesAgendado as gerarSolicitacoesRecorrentesAgendadoHandler,
 } from './solicitacoesRecorrentes';
 import { dotMcpBridge as dotMcpBridgeHandler, dotMcpUpload as dotMcpUploadHandler, dotMcpCleanupExpiredUploads as dotMcpCleanupExpiredUploadsHandler } from './dotMcp';
+import { calcMcp as calcMcpHandler } from './calcMcp';
 import { consultarDadosEmpresaPortal as consultarDadosEmpresaPortalHandler } from './dadosEmpresa';
 export const dotMcpBridge = dotMcpBridgeHandler;
 export const dotMcpUpload = dotMcpUploadHandler;
 export const dotMcpCleanupExpiredUploads = dotMcpCleanupExpiredUploadsHandler;
+export const calcMcp = calcMcpHandler;
 export const gerarObrigacoes = g1;
 export const gerarObrigacoesAgendado = g2;
 export const gerarSolicitacoesRecorrentes = gerarSolicitacoesRecorrentesHandler;
