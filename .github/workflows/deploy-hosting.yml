@@ -33,25 +33,31 @@ jobs:
 
       - name: Preparar credencial do Firebase
         env:
+          FIREBASE_CLI_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
           FIREBASE_SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CALC_CA4F8 }}
         run: |
-          if [ -z "$FIREBASE_SA_JSON" ]; then
-            echo "::error::Secret FIREBASE_SERVICE_ACCOUNT_CALC_CA4F8 não configurado em Settings > Secrets and variables > Actions."
+          if [ -n "$FIREBASE_CLI_TOKEN" ]; then
+            echo "Usando FIREBASE_TOKEN para autenticação no Firebase CLI."
+          elif [ -n "$FIREBASE_SA_JSON" ]; then
+            SA_PATH="${RUNNER_TEMP}/firebase-sa.json"
+            printf '%s' "$FIREBASE_SA_JSON" > "$SA_PATH"
+            chmod 600 "$SA_PATH"
+            echo "GOOGLE_APPLICATION_CREDENTIALS=$SA_PATH" >> "$GITHUB_ENV"
+            echo "Usando conta de serviço para autenticação no Firebase CLI."
+          else
+            echo "::error::Configure o secret FIREBASE_TOKEN (via firebase login:ci) ou FIREBASE_SERVICE_ACCOUNT_CALC_CA4F8 em Settings > Secrets and variables > Actions."
             exit 1
           fi
-          SA_PATH="${RUNNER_TEMP}/firebase-sa.json"
-          printf '%s' "$FIREBASE_SA_JSON" > "$SA_PATH"
-          chmod 600 "$SA_PATH"
-          echo "GOOGLE_APPLICATION_CREDENTIALS=$SA_PATH" >> "$GITHUB_ENV"
 
       - name: Instalar dependências
         run: npm ci
 
       - name: Gerar .env a partir do app Web do Firebase (calc-ca4f8)
         env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
           MONITOR_FISCAL_URL: ${{ vars.VITE_MONITOR_FISCAL_API_URL }}
         run: |
-          npx --yes firebase-tools apps:sdkconfig WEB 1:915696640798:web:85d866bfaaf2f8a0f2df0f --json --project calc-ca4f8 | node -e "
+          npx --yes firebase-tools@15 apps:sdkconfig WEB 1:915696640798:web:85d866bfaaf2f8a0f2df0f --json --project calc-ca4f8 | node -e "
             const fs = require('fs');
             const d = JSON.parse(fs.readFileSync(0, 'utf8'));
             const c = (d.result && d.result.sdkConfig) || d.sdkConfig || d;
@@ -81,7 +87,9 @@ jobs:
           npm run build
 
       - name: Publicar no Firebase Hosting (calc-ca4f8)
-        run: npx --yes firebase-tools deploy --only hosting:calc-ca4f8 --project calc-ca4f8 --non-interactive
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+        run: npx --yes firebase-tools@15 deploy --only hosting:calc-ca4f8 --project calc-ca4f8 --non-interactive
 
       - name: Limpar arquivos temporários
         if: always()
