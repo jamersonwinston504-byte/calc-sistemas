@@ -23,5 +23,11 @@
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "types": ["vite/client"]
-  }
+  },
+  "exclude": [
+    "functions",
+    "portal-cliente",
+    "dist",
+    "node_modules"
+  ]
 }
