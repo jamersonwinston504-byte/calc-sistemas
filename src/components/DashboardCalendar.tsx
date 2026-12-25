@@ -204,105 +204,108 @@ export function DashboardCalendar({ obrigacoes, clientes, onObrigacaoClick }: Da
       {/* Painel Lateral (2/3) */}
       <div className="lg:col-span-8 flex flex-col gap-4 h-[500px] lg:h-auto min-w-0">
         <div className="flex flex-col gap-3 min-w-0">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 min-w-0">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 min-w-0">
-              <div>
-                <h4 className="font-bold text-slate-800 flex items-center gap-2">
-                  Obrigações {
-                    viewPeriod === 'dia' ? 'do Dia' :
-                    viewPeriod === 'semana' ? 'da Semana' :
-                    viewPeriod === 'mes' ? (modoPeriodo === 'competencia' ? 'da Competência' : 'do Mês') :
-                    viewPeriod === 'ano' ? 'do Ano' :
-                    'do Período'
-                  }
-                  <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] text-slate-500">
-                    {filteredObrigacoesForView.length}
-                  </span>
-                </h4>
-                <p className="text-[10px] text-slate-500 mt-0.5">
-                  {viewPeriod === 'dia'
-                    ? selectedDate.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })
-                    : viewPeriod === 'semana'
-                    ? 'Filtro por período semanal (por vencimento)'
-                    : viewPeriod === 'mes'
-                    ? (modoPeriodo === 'competencia'
-                      ? `Competência de ${currentDate.toLocaleString('pt-BR', { month: 'long', year: 'numeric' })}`
-                      : `Vencimentos em ${currentDate.toLocaleString('pt-BR', { month: 'long', year: 'numeric' })}`)
-                    : viewPeriod === 'ano'
-                    ? (modoPeriodo === 'competencia'
-                      ? `Competências do ano de ${currentDate.getFullYear()}`
-                      : `Vencimentos no ano de ${currentDate.getFullYear()}`)
-                    : rangeStart && rangeEnd
-                    ? `De ${rangeStart.toLocaleDateString('pt-BR')} até ${rangeEnd.toLocaleDateString('pt-BR')}`
-                    : 'Selecione o período no calendário'
-                  }
-                </p>
-              </div>
-
-              <div className="w-full sm:w-auto overflow-x-auto">
-                <div className="inline-flex min-w-max items-center bg-slate-100 p-1 rounded-xl">
-                  <button
-                    onClick={() => alterarViewPeriod('dia')}
-                    className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase transition-all ${viewPeriod === 'dia' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
-                  >
-                    Dia
-                  </button>
-                  <button
-                    onClick={() => alterarViewPeriod('semana')}
-                    className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase transition-all ${viewPeriod === 'semana' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
-                  >
-                    Semana
-                  </button>
-                  <button
-                    onClick={() => alterarViewPeriod('mes')}
-                    className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase transition-all ${viewPeriod === 'mes' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
-                  >
-                    Mês
-                  </button>
-                  <button
-                    onClick={() => alterarViewPeriod('ano')}
-                    className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase transition-all ${viewPeriod === 'ano' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
-                  >
-                    Ano
-                  </button>
-                  <button
-                    onClick={() => alterarViewPeriod('periodo')}
-                    className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase transition-all ${viewPeriod === 'periodo' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
-                  >
-                    Período
-                  </button>
-                </div>
-              </div>
+          {/* Linha 1: Título + Seletor de Status */}
+          <div className="flex flex-wrap items-start sm:items-center justify-between gap-2 min-w-0">
+            <div className="min-w-0">
+              <h4 className="font-bold text-slate-800 flex items-center gap-2 whitespace-nowrap">
+                Obrigações {
+                  viewPeriod === 'dia' ? 'do Dia' :
+                  viewPeriod === 'semana' ? 'da Semana' :
+                  viewPeriod === 'mes' ? (modoPeriodo === 'competencia' ? 'da Competência' : 'do Mês') :
+                  viewPeriod === 'ano' ? 'do Ano' :
+                  'do Período'
+                }
+                <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] text-slate-500">
+                  {filteredObrigacoesForView.length}
+                </span>
+              </h4>
+              <p className="text-[10px] text-slate-500 mt-0.5">
+                {viewPeriod === 'dia'
+                  ? selectedDate.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })
+                  : viewPeriod === 'semana'
+                  ? 'Filtro por período semanal (por vencimento)'
+                  : viewPeriod === 'mes'
+                  ? (modoPeriodo === 'competencia'
+                    ? `Competência de ${currentDate.toLocaleString('pt-BR', { month: 'long', year: 'numeric' })}`
+                    : `Vencimentos em ${currentDate.toLocaleString('pt-BR', { month: 'long', year: 'numeric' })}`)
+                  : viewPeriod === 'ano'
+                  ? (modoPeriodo === 'competencia'
+                    ? `Competências do ano de ${currentDate.getFullYear()}`
+                    : `Vencimentos no ano de ${currentDate.getFullYear()}`)
+                  : rangeStart && rangeEnd
+                  ? `De ${rangeStart.toLocaleDateString('pt-BR')} até ${rangeEnd.toLocaleDateString('pt-BR')}`
+                  : 'Selecione o período no calendário'
+                }
+              </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/70">
-                <button
-                  type="button"
-                  onClick={() => alterarModoPeriodo('vencimento')}
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${modoPeriodo === 'vencimento' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
-                >
-                  Por vencimento
-                </button>
-                <button
-                  type="button"
-                  onClick={() => alterarModoPeriodo('competencia')}
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${modoPeriodo === 'competencia' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
-                >
-                  Por competência
-                </button>
-              </div>
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value as any)}
+              className="w-full sm:w-auto shrink-0 text-xs font-medium bg-white border border-slate-200 rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+            >
+              <option value="todos">Todas Obrigações</option>
+              <option value="pendentes">Pendentes</option>
+              <option value="atrasados">Em Atraso</option>
+              <option value="concluidos">Concluídas</option>
+            </select>
+          </div>
 
-              <select
-                value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value as any)}
-                className="w-full sm:w-auto text-xs font-medium bg-white border border-slate-200 rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+          {/* Linha 2: Período + Modo (Por vencimento / Por competência) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+            <div className="inline-flex flex-wrap items-center bg-slate-100 p-1 rounded-xl">
+              <button
+                type="button"
+                onClick={() => alterarViewPeriod('dia')}
+                className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase whitespace-nowrap transition-all ${viewPeriod === 'dia' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
               >
-                <option value="todos">Todas Obrigações</option>
-                <option value="pendentes">Pendentes</option>
-                <option value="atrasados">Em Atraso</option>
-                <option value="concluidos">Concluídas</option>
-              </select>
+                Dia
+              </button>
+              <button
+                type="button"
+                onClick={() => alterarViewPeriod('semana')}
+                className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase whitespace-nowrap transition-all ${viewPeriod === 'semana' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
+              >
+                Semana
+              </button>
+              <button
+                type="button"
+                onClick={() => alterarViewPeriod('mes')}
+                className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase whitespace-nowrap transition-all ${viewPeriod === 'mes' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
+              >
+                Mês
+              </button>
+              <button
+                type="button"
+                onClick={() => alterarViewPeriod('ano')}
+                className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase whitespace-nowrap transition-all ${viewPeriod === 'ano' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
+              >
+                Ano
+              </button>
+              <button
+                type="button"
+                onClick={() => alterarViewPeriod('periodo')}
+                className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase whitespace-nowrap transition-all ${viewPeriod === 'periodo' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
+              >
+                Período
+              </button>
+            </div>
+
+            <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/70">
+              <button
+                type="button"
+                onClick={() => alterarModoPeriodo('vencimento')}
+                className={`px-3 py-1.5 rounded-lg text-[10px] font-bold whitespace-nowrap transition-all ${modoPeriodo === 'vencimento' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
+              >
+                Por vencimento
+              </button>
+              <button
+                type="button"
+                onClick={() => alterarModoPeriodo('competencia')}
+                className={`px-3 py-1.5 rounded-lg text-[10px] font-bold whitespace-nowrap transition-all ${modoPeriodo === 'competencia' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
+              >
+                Por competência
+              </button>
             </div>
           </div>
         </div>
