@@ -34,6 +34,12 @@ import { cleanupRecurringDuplicateObrigacoes } from '../services/ObrigacaoAutoma
 import ImportarCadastroObrigacoesModal from '../components/ImportarCadastroObrigacoesModal';
 import PageHelp from '../components/PageHelp';
 import StandardMonthCalendar from '../components/StandardMonthCalendar';
+import {
+  ModoFiltroPeriodoObrigacao,
+  lerModoFiltroPeriodoObrigacao,
+  salvarModoFiltroPeriodoObrigacao,
+  obrigacaoPertenceAoMes,
+} from '../utils/obrigacaoPeriodo';
 
 function removeUndefinedFields<T extends Record<string, any>>(obj: T): Partial<T> {
   return Object.fromEntries(
@@ -377,11 +383,26 @@ function MiniCalendarioFiltro({
 }
 
 // ── Matriz de Pendências (Mapa de Guerra) ──────────────────────
-function MatrizView({ obrigacoes, clientes, onSelectObrigacao, userData, modelos, funcionarios, filtroRapido, competenciaAtiva }: {
+function MatrizView({
+  obrigacoes,
+  clientes,
+  onSelectObrigacao,
+  userData,
+  modelos,
+  funcionarios,
+  filtroRapido,
+  competenciaAtiva,
+  modoPeriodo,
+  onModoPeriodoChange,
+  onMesChange,
+}: {
   obrigacoes: Obrigacao[]; clientes: Cliente[]; onSelectObrigacao: (t: Obrigacao) => void;
   onAtivarCliente: (c: Cliente) => void; userData?: any; modelos: ModeloObrigacaoType[]; funcionarios: Funcionario[];
   filtroRapido?: string | null;
   competenciaAtiva?: string;
+  modoPeriodo: ModoFiltroPeriodoObrigacao;
+  onModoPeriodoChange?: (modo: ModoFiltroPeriodoObrigacao) => void;
+  onMesChange?: (mes: string) => void;
 }) {
   const departamentos = useDepartamentosData();
   const [mesMatriz, setMesMatriz] = useState(() => competenciaAtiva || new Date().toISOString().substring(0, 7));
@@ -396,14 +417,12 @@ function MatrizView({ obrigacoes, clientes, onSelectObrigacao, userData, modelos
   }, [competenciaAtiva, mesMatriz]);
 
   const obrigacoesMes = useMemo(() => {
-    // Na visualização de Matriz, sempre filtramos pelo mês selecionado no topo da matriz
-    // para garantir que os itens se encaixem nas colunas de dias do mês.
-    let ts = obrigacoes.filter(t => (t.dataVencimento || '').startsWith(mesMatriz));
+    let ts = obrigacoes.filter(t => obrigacaoPertenceAoMes(t, mesMatriz, modoPeriodo));
 
     if (filtroDept) ts = ts.filter(t => (t.departamentoPrincipal || '').toLowerCase().trim() === filtroDept.toLowerCase().trim());
     if (filtroResp) ts = ts.filter(t => t.responsavelId === filtroResp);
     return ts;
-  }, [obrigacoes, mesMatriz, filtroDept, filtroResp]);
+  }, [obrigacoes, mesMatriz, modoPeriodo, filtroDept, filtroResp]);
 
   const colunas = useMemo(() =>
     Array.from(new Set(obrigacoesMes.map(t => t.apelido || t.titulo.substring(0, 3).toUpperCase()))).sort(),
@@ -464,10 +483,37 @@ function MatrizView({ obrigacoes, clientes, onSelectObrigacao, userData, modelos
           </select>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
+          {onModoPeriodoChange && (
+            <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
+              <button
+                type="button"
+                onClick={() => onModoPeriodoChange('vencimento')}
+                className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${modoPeriodo === 'vencimento' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+              >
+                Por vencimento
+              </button>
+              <button
+                type="button"
+                onClick={() => onModoPeriodoChange('competencia')}
+                className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${modoPeriodo === 'competencia' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+              >
+                Por competência
+              </button>
+            </div>
+          )}
+
           <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-100">
-            <span className="text-[10px] font-bold text-slate-400 ">Período:</span>
-            <input type="month" value={mesMatriz} onChange={e => setMesMatriz(e.target.value)} className="bg-transparent border-none p-0 text-xs font-bold text-slate-700 outline-none cursor-pointer" />
+            <span className="text-[10px] font-bold text-slate-400 ">{modoPeriodo === 'competencia' ? 'Competência:' : 'Vencimento:'}</span>
+            <input
+              type="month"
+              value={mesMatriz}
+              onChange={e => {
+                setMesMatriz(e.target.value);
+                onMesChange?.(e.target.value);
+              }}
+              className="bg-transparent border-none p-0 text-xs font-bold text-slate-700 outline-none cursor-pointer"
+            />
           </div>
         </div>
       </div>
@@ -476,7 +522,11 @@ function MatrizView({ obrigacoes, clientes, onSelectObrigacao, userData, modelos
         <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm xl:col-span-2">
           <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Leitura da Matriz</p>
           <p className="mt-1 text-sm font-bold text-slate-900">{mesMatriz}</p>
-          <p className="mt-1 text-[11px] text-slate-500">A matriz cruza apenas obrigações já geradas no mês de vencimento selecionado.</p>
+          <p className="mt-1 text-[11px] text-slate-500">
+            {modoPeriodo === 'competencia'
+              ? 'A matriz cruza todas as obrigações da competência selecionada, mesmo com vencimento em outro mês.'
+              : 'A matriz cruza apenas obrigações já geradas no mês de vencimento selecionado.'}
+          </p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
           <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Obrigações</p>
@@ -838,6 +888,16 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
   const [selectedObrigacaoForDetail, setSelectedObrigacaoForDetail] = useState<Obrigacao | null>(null);
   const [filtroRapido, setFiltroRapido] = useState<string | null>(null);
   const [competenciaPainel, setCompetenciaPainel] = useState<string>(() => new Date().toISOString().slice(0, 7));
+  const [modoPeriodo, setModoPeriodo] = useState<ModoFiltroPeriodoObrigacao>(() => lerModoFiltroPeriodoObrigacao());
+
+  const handleModoPeriodoChange = useCallback((novoModo: ModoFiltroPeriodoObrigacao) => {
+    setModoPeriodo(novoModo);
+    salvarModoFiltroPeriodoObrigacao(novoModo);
+    if (novoModo === 'competencia') {
+      setDataFiltroInicio(null);
+      setDataFiltroFim(null);
+    }
+  }, []);
 
   const handleFinalizarObrigacao = async (data: {
     linkDocumento?: string;
@@ -1062,6 +1122,7 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
 
   const abrirPainelNaCompetencia = useCallback((competencia: string) => {
     setCompetenciaPainel(competencia);
+    setModoPeriodo('competencia');
     setFiltroRapido(null);
     setDataFiltroInicio(null);
     setDataFiltroFim(null);
@@ -1097,12 +1158,11 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
         || (filtroStatusPainel === 'pendentes' ? t.status !== 'concluido' : t.status === filtroStatusPainel);
       const matchForaMeta = !filtroForaMeta || isForaMeta(t);
       const matchComprovante = !filtroComprovante || obrigacaoTemAnexo(t);
-      const vencimentoMes = (t.dataVencimento || '').slice(0, 7);
-      const matchCompetencia = !competenciaPainel || vencimentoMes === competenciaPainel;
+      const matchCompetencia = !competenciaPainel || obrigacaoPertenceAoMes(t, competenciaPainel, modoPeriodo);
 
       return matchRole && matchBusca && matchCliente && matchDepartamento && matchPrio && matchTag && matchStatus && matchForaMeta && matchComprovante && matchCompetencia;
     });
-  }, [obrigacoes, userData, currentUser, clientes, busca, filtroCliente, filtroDepartamento, filtroPrioridade, filtroTag, filtroStatusPainel, filtroForaMeta, filtroComprovante, competenciaPainel]);
+  }, [obrigacoes, userData, currentUser, clientes, busca, filtroCliente, filtroDepartamento, filtroPrioridade, filtroTag, filtroStatusPainel, filtroForaMeta, filtroComprovante, competenciaPainel, modoPeriodo]);
 
   const obrigacoesFiltradas = useMemo(() => {
     return obrigacoesBaseDashboard.filter(t => {
@@ -1300,11 +1360,15 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
   const viewMeta: Record<ViewMode, { title: string; description: string }> = {
     fluxo: {
       title: 'Obrigações',
-      description: `A agenda lateral define o mês de vencimento. O painel mostra as obrigações geradas pelos vínculos em ${competenciaPainel || 'selecionado'}.`,
+      description: modoPeriodo === 'competencia'
+        ? `Exibindo todas as obrigações da competência ${formatCompetenciaMesAno(competenciaPainel)} (independentemente do mês de vencimento).`
+        : `A agenda lateral define o mês de vencimento. O painel mostra as obrigações com vencimento em ${formatCompetenciaMesAno(competenciaPainel)}.`,
     },
     matriz: {
       title: 'Matriz de Obrigações',
-      description: `Cruze clientes e obrigações com vencimento em ${competenciaPainel || 'selecionado'} para enxergar volume, atraso e distribuição da operação.`,
+      description: modoPeriodo === 'competencia'
+        ? `Cruze clientes e obrigações da competência ${formatCompetenciaMesAno(competenciaPainel)} para enxergar volume, atraso e distribuição da operação.`
+        : `Cruze clientes e obrigações com vencimento em ${formatCompetenciaMesAno(competenciaPainel)} para enxergar volume, atraso e distribuição da operação.`,
     },
     configuracoes: {
       title: 'Configurações de Obrigações',
@@ -1437,12 +1501,35 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
           <div className="hidden lg:flex w-80 flex-col gap-6 shrink-0">
             {/* Bloco Agenda / Mini Calendário */}
             <div className="bg-white border border-slate-200 rounded-lg p-5 shadow-sm">
-              <div className="flex items-center justify-between mb-4 px-1">
-                <div className="flex items-center gap-2">
-                  <h4 className="text-xs font-bold text-slate-800 ">Agenda</h4>
-                  <span className="text-[10px] font-medium text-slate-400">Por vencimento</span>
-                </div>
+              <div className="flex items-center justify-between mb-3 px-1">
+                <h4 className="text-xs font-bold text-slate-800">Agenda</h4>
+                <span className="text-[10px] font-semibold text-blue-600">
+                  {modoPeriodo === 'competencia' ? 'Por competência' : 'Por vencimento'}
+                </span>
               </div>
+
+              <div className="flex bg-slate-100 p-1 rounded-lg mb-3 border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => handleModoPeriodoChange('vencimento')}
+                  className={`flex-1 py-1.5 rounded-md text-[11px] font-bold transition-all ${modoPeriodo === 'vencimento' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                >
+                  Por vencimento
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleModoPeriodoChange('competencia')}
+                  className={`flex-1 py-1.5 rounded-md text-[11px] font-bold transition-all ${modoPeriodo === 'competencia' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                >
+                  Por competência
+                </button>
+              </div>
+
+              {modoPeriodo === 'competencia' && (
+                <p className="text-[10px] text-slate-500 bg-blue-50/70 border border-blue-100 rounded-lg px-2.5 py-2 mb-3 leading-relaxed">
+                  Mostrando todas as obrigações da competência <strong className="text-slate-700">{formatCompetenciaMesAno(competenciaPainel)}</strong>, mesmo quando o vencimento cai em outro mês.
+                </p>
+              )}
 
               <div className="bg-slate-50 rounded-lg p-2 border border-slate-100">
                 <MiniCalendarioFiltro
@@ -1545,6 +1632,38 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
                     <button onClick={() => setShowMobileFilters(false)} className="p-2 rounded-lg bg-slate-100 text-slate-500"><X size={20} /></button>
                   </div>
                   <div className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-slate-50 rounded-lg border border-slate-200/80">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-400 mb-2 ml-1">Visualizar mês por</label>
+                        <div className="flex bg-white p-1 rounded-lg border border-slate-200">
+                          <button
+                            type="button"
+                            onClick={() => handleModoPeriodoChange('vencimento')}
+                            className={`flex-1 py-1.5 rounded-md text-xs font-bold transition-all ${modoPeriodo === 'vencimento' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                          >
+                            Vencimento
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleModoPeriodoChange('competencia')}
+                            className={`flex-1 py-1.5 rounded-md text-xs font-bold transition-all ${modoPeriodo === 'competencia' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                          >
+                            Competência
+                          </button>
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-400 mb-2 ml-1">
+                          {modoPeriodo === 'competencia' ? 'Mês da competência' : 'Mês do vencimento'}
+                        </label>
+                        <input
+                          type="month"
+                          value={competenciaPainel}
+                          onChange={e => setCompetenciaPainel(e.target.value)}
+                          className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 outline-none focus:border-blue-500 bg-white"
+                        />
+                      </div>
+                    </div>
                     <div>
                       <label className="block text-[10px] font-bold text-slate-400 mb-2 ml-1">Cliente</label>
                       <select value={filtroCliente} onChange={e => setFiltroCliente(e.target.value)}
@@ -1697,6 +1816,9 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
                   funcionarios={funcionarios}
                   filtroRapido={filtroRapido}
                   competenciaAtiva={competenciaPainel}
+                  modoPeriodo={modoPeriodo}
+                  onModoPeriodoChange={handleModoPeriodoChange}
+                  onMesChange={setCompetenciaPainel}
                 />
               ) : (
                 <ConfiguracoesView
