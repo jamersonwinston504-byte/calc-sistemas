@@ -1,0 +1,88 @@
+name: Deploy Automático — Calc Sistemas (Hosting)
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'functions/**'
+      - 'portal-cliente/**'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-hosting-calc-ca4f8
+  cancel-in-progress: false
+
+jobs:
+  build_and_deploy:
+    name: Build e Deploy (app.calcsistemas.com.br)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Preparar credencial do Firebase
+        env:
+          FIREBASE_SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CALC_CA4F8 }}
+        run: |
+          if [ -z "$FIREBASE_SA_JSON" ]; then
+            echo "::error::Secret FIREBASE_SERVICE_ACCOUNT_CALC_CA4F8 não configurado em Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          SA_PATH="${RUNNER_TEMP}/firebase-sa.json"
+          printf '%s' "$FIREBASE_SA_JSON" > "$SA_PATH"
+          chmod 600 "$SA_PATH"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$SA_PATH" >> "$GITHUB_ENV"
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Gerar .env a partir do app Web do Firebase (calc-ca4f8)
+        env:
+          MONITOR_FISCAL_URL: ${{ vars.VITE_MONITOR_FISCAL_API_URL }}
+        run: |
+          npx --yes firebase-tools apps:sdkconfig WEB 1:915696640798:web:85d866bfaaf2f8a0f2df0f --json --project calc-ca4f8 | node -e "
+            const fs = require('fs');
+            const d = JSON.parse(fs.readFileSync(0, 'utf8'));
+            const c = (d.result && d.result.sdkConfig) || d.sdkConfig || d;
+            if (!c.apiKey || !c.projectId || !c.appId) {
+              console.error('Configuração Web do Firebase incompleta.');
+              process.exit(1);
+            }
+            const lines = [
+              'VITE_FIREBASE_API_KEY=' + c.apiKey,
+              'VITE_FIREBASE_AUTH_DOMAIN=' + (c.authDomain || ''),
+              'VITE_FIREBASE_PROJECT_ID=' + c.projectId,
+              'VITE_FIREBASE_STORAGE_BUCKET=' + (c.storageBucket || ''),
+              'VITE_FIREBASE_MESSAGING_SENDER_ID=' + (c.messagingSenderId || ''),
+              'VITE_FIREBASE_APP_ID=' + c.appId,
+              'VITE_FIREBASE_MEASUREMENT_ID=' + (c.measurementId || ''),
+            ];
+            if (process.env.MONITOR_FISCAL_URL) {
+              lines.push('VITE_MONITOR_FISCAL_API_URL=' + process.env.MONITOR_FISCAL_URL);
+            }
+            fs.writeFileSync('.env', lines.join('\n') + '\n');
+            console.log('Arquivo .env gerado com sucesso para o build.');
+          "
+
+      - name: Validar TypeScript e gerar build de produção
+        run: |
+          npm run lint
+          npm run build
+
+      - name: Publicar no Firebase Hosting (calc-ca4f8)
+        run: npx --yes firebase-tools deploy --only hosting:calc-ca4f8 --project calc-ca4f8 --non-interactive
+
+      - name: Limpar arquivos temporários
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/firebase-sa.json" .env
