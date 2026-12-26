@@ -38,7 +38,6 @@ import GuiasManuais from './pages/GuiasManuais';
 import MonitorFiscal from './pages/MonitorFiscal';
 import SolicitacoesDocumentos from './pages/SolicitacoesDocumentos';
 import TarefasEscritorio from './pages/TarefasEscritorio';
-import CentralTrabalho from './pages/CentralTrabalho';
 import AuditoriaIcmsStAlagoas from './pages/AuditoriaIcmsStAlagoas';
 
 // Components
@@ -374,6 +373,7 @@ export default function App() {
         );
 
       case 'dashboard':
+      case 'central-trabalho':
         return (
           <Dashboard
             onNavigate={handleNavigate}
@@ -385,6 +385,7 @@ export default function App() {
             statistics={history}
             obrigacoes={obrigacoes}
             loading={loading}
+            initialTab={currentPage === 'central-trabalho' ? 'central_trabalho' : 'visao_geral'}
           />
         );
 
@@ -393,9 +394,6 @@ export default function App() {
 
       case 'auditoria-icms-st-al':
         return <AuditoriaIcmsStAlagoas />;
-
-      case 'central-trabalho':
-        return <CentralTrabalho onNavigate={handleNavigate} />;
 
       case 'reports':
         return (
