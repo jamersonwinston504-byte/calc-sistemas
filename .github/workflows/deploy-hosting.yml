@@ -11,6 +11,10 @@ on:
       - 'portal-cliente/**'
   workflow_dispatch:
 
+permissions:
+  contents: read
+  id-token: write
+
 concurrency:
   group: deploy-hosting-calc-ca4f8
   cancel-in-progress: false
@@ -31,35 +35,34 @@ jobs:
           node-version: '22'
           cache: 'npm'
 
-      - name: Preparar credencial do Firebase
-        env:
-          FIREBASE_CLI_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
-          FIREBASE_SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CALC_CA4F8 }}
-        run: |
-          if [ -n "$FIREBASE_CLI_TOKEN" ]; then
-            echo "Usando FIREBASE_TOKEN para autenticação no Firebase CLI."
-          elif [ -n "$FIREBASE_SA_JSON" ]; then
-            SA_PATH="${RUNNER_TEMP}/firebase-sa.json"
-            printf '%s' "$FIREBASE_SA_JSON" > "$SA_PATH"
-            chmod 600 "$SA_PATH"
-            echo "GOOGLE_APPLICATION_CREDENTIALS=$SA_PATH" >> "$GITHUB_ENV"
-            echo "Usando conta de serviço para autenticação no Firebase CLI."
-          else
-            echo "::error::Configure o secret FIREBASE_TOKEN (via firebase login:ci) ou FIREBASE_SERVICE_ACCOUNT_CALC_CA4F8 em Settings > Secrets and variables > Actions."
-            exit 1
-          fi
+      - name: Autenticar no Google Cloud via Workload Identity Federation (OIDC)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER || 'projects/915696640798/locations/global/workloadIdentityPools/github-pool/providers/github-provider' }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT || 'github-hosting-deploy@calc-ca4f8.iam.gserviceaccount.com' }}
+          create_credentials_file: true
 
       - name: Instalar dependências
         run: npm ci
 
       - name: Gerar .env a partir do app Web do Firebase (calc-ca4f8)
         env:
-          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
           MONITOR_FISCAL_URL: ${{ vars.VITE_MONITOR_FISCAL_API_URL }}
         run: |
           npx --yes firebase-tools@15 apps:sdkconfig WEB 1:915696640798:web:85d866bfaaf2f8a0f2df0f --json --project calc-ca4f8 | node -e "
             const fs = require('fs');
-            const d = JSON.parse(fs.readFileSync(0, 'utf8'));
+            const raw = fs.readFileSync(0, 'utf8');
+            let d;
+            try {
+              d = JSON.parse(raw);
+            } catch (err) {
+              console.error('Resposta inválida do Firebase CLI:', raw.slice(0, 400));
+              process.exit(1);
+            }
+            if (d.status === 'error' || d.error) {
+              console.error('Erro do Firebase CLI:', d.error || d.status);
+              process.exit(1);
+            }
             const c = (d.result && d.result.sdkConfig) || d.sdkConfig || d;
             if (!c.apiKey || !c.projectId || !c.appId) {
               console.error('Configuração Web do Firebase incompleta.');
@@ -87,10 +90,8 @@ jobs:
           npm run build
 
       - name: Publicar no Firebase Hosting (calc-ca4f8)
-        env:
-          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
         run: npx --yes firebase-tools@15 deploy --only hosting:calc-ca4f8 --project calc-ca4f8 --non-interactive
 
       - name: Limpar arquivos temporários
         if: always()
-        run: rm -f "${RUNNER_TEMP}/firebase-sa.json" .env
+        run: rm -f .env
