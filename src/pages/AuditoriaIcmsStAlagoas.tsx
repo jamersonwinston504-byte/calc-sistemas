@@ -362,100 +362,180 @@ export default function AuditoriaIcmsStAlagoas() {
         <UploadCard title="2. Carregar relatórios da SEFAZ" description="Selecione juntos os PDFs de Antecipado, ST e DIFAL da mesma competência." accept=".pdf,application/pdf" multiple fileLabel={sefazReport ? `${sefazReports.length} relatório(s) - total ${currency(sefazReport.totalGeral)}` : undefined} loading={loadingReport} onFiles={loadReport} />
       </div>
 
-      <div className="m3-card p-5">
-        <div className="mb-4 flex items-center gap-2"><FileSearch size={17} className="text-[var(--m3-primary)]" /><div><h3 className="text-[14px] font-semibold text-[var(--m3-on-surface)]">3. Parâmetros para itens sem tributação completa no XML</h3><p className="mt-0.5 text-xs text-slate-500">A alíquota interestadual e a MVA são identificadas automaticamente quando houver regra cadastrada. Estes valores funcionam como fallback.</p></div></div>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-8">
+      <div className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl p-5 md:p-6">
+        <div className="mb-4 flex items-center gap-2"><FileSearch size={17} className="text-[var(--m3-primary)] shrink-0" /><div><h3 className="text-[14px] font-semibold text-[var(--m3-on-surface)]">3. Parâmetros para itens sem tributação completa no XML</h3><p className="mt-0.5 text-xs text-[var(--m3-on-surface-variant)]">A alíquota interestadual e a MVA são identificadas automaticamente quando houver regra cadastrada. Estes valores funcionam como fallback.</p></div></div>
+
+        {/* Grid simétrico 2x4 para campos numéricos e selects */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
             ['MVA original (%)', mvaOriginal, setMvaOriginal],
             ['Alíquota interestadual (%)', aliquotaInterestadual, setAliquotaInterestadual],
             ['Alíquota interna AL (%)', aliquotaInterna, setAliquotaInterna],
             ['FECOEP (%)', aliquotaFecoep, setAliquotaFecoep],
-          ].map(([label, value, setter]) => <label key={String(label)} className="block"><span className="mb-1.5 block text-xs font-medium text-slate-600">{String(label)}</span><input type="number" min="0" step="0.01" value={Number(value)} onChange={event => (setter as (value: number) => void)(numberValue(event.target.value))} className="form-input tabular-nums font-semibold" /></label>)}
-          <label className="block"><span className="mb-1.5 block text-xs font-medium text-slate-600">Finalidade da entrada</span><select value={finalidadeEntrada} onChange={event => setFinalidadeEntrada(event.target.value as typeof finalidadeEntrada)} className="form-input text-xs font-medium"><option value="auto">Automática / presumir revenda</option><option value="revenda">Revenda</option><option value="uso-consumo">Uso ou consumo</option><option value="ativo-imobilizado">Ativo imobilizado</option><option value="industrializacao">Industrialização</option></select></label>
-          <label className="block"><span className="mb-1.5 block text-xs font-medium text-slate-600">Segmento da empresa</span><select value={segmentoEmpresa} onChange={event => setSegmentoEmpresa(event.target.value)} className="form-input text-xs font-medium">{ICMS_ST_BUSINESS_SEGMENTS.map(segment => <option key={segment.value || 'none'} value={segment.value}>{segment.label}</option>)}</select><span className="mt-1 block text-[11px] leading-relaxed text-slate-400">Sem segmento, presume revenda.</span></label>
-          <label className="block"><span className="mb-1.5 block text-xs font-medium text-slate-600">Redução do Antecipado (%)</span><input type="number" min="0" max="100" step="0.01" value={reducaoBaseAntecipado} onChange={event => setReducaoBaseAntecipado(numberValue(event.target.value))} placeholder="Ex.: 29,41" className="form-input tabular-nums font-semibold" /><span className="mt-1 block text-[11px] text-slate-400">Comunicado SURE 3/2026</span></label>
-          <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-low)] px-3 py-2.5"><input type="checkbox" checked={usarMva2} onChange={event => setUsarMva2(event.target.checked)} className="h-4 w-4 accent-[var(--m3-primary)]" /><span><span className="block text-xs font-semibold text-[var(--m3-on-surface)]">Aplicar MVA 2</span><span className="text-[11px] text-slate-500">Condição especial</span></span></label>
-          <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-low)] px-3 py-2.5"><input type="checkbox" checked={remetenteSimples} onChange={event => setRemetenteSimples(event.target.checked)} className="h-4 w-4 accent-[var(--m3-primary)]" /><span><span className="block text-xs font-semibold text-[var(--m3-on-surface)]">Remetente Simples</span><span className="text-[11px] text-slate-500">Mantém MVA original</span></span></label>
+          ].map(([label, value, setter]) => (
+            <label key={String(label)} className="block">
+              <span className="mb-1.5 block text-xs font-medium text-[var(--m3-on-surface-variant)]">{String(label)}</span>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={Number(value)}
+                onChange={event => (setter as (value: number) => void)(numberValue(event.target.value))}
+                className="form-input tabular-nums font-semibold"
+              />
+            </label>
+          ))}
+
+          <label className="block col-span-2 md:col-span-1">
+            <span className="mb-1.5 block text-xs font-medium text-[var(--m3-on-surface-variant)]">Finalidade da entrada</span>
+            <select
+              value={finalidadeEntrada}
+              onChange={event => setFinalidadeEntrada(event.target.value as typeof finalidadeEntrada)}
+              className="form-input text-xs font-medium"
+            >
+              <option value="auto">Automática / presumir revenda</option>
+              <option value="revenda">Revenda</option>
+              <option value="uso-consumo">Uso ou consumo</option>
+              <option value="ativo-imobilizado">Ativo imobilizado</option>
+              <option value="industrializacao">Industrialização</option>
+            </select>
+          </label>
+
+          <label className="block col-span-2 md:col-span-2">
+            <span className="mb-1.5 block text-xs font-medium text-[var(--m3-on-surface-variant)]">Segmento da empresa</span>
+            <select
+              value={segmentoEmpresa}
+              onChange={event => setSegmentoEmpresa(event.target.value)}
+              className="form-input text-xs font-medium"
+            >
+              {ICMS_ST_BUSINESS_SEGMENTS.map(segment => (
+                <option key={segment.value || 'none'} value={segment.value}>{segment.label}</option>
+              ))}
+            </select>
+            <span className="mt-1 block text-[11px] leading-relaxed text-slate-400">Sem segmento, presume revenda.</span>
+          </label>
+
+          <label className="block col-span-2 md:col-span-1">
+            <span className="mb-1.5 block text-xs font-medium text-[var(--m3-on-surface-variant)]">Redução do Antecipado (%)</span>
+            <input
+              type="number"
+              min="0"
+              max="100"
+              step="0.01"
+              value={reducaoBaseAntecipado}
+              onChange={event => setReducaoBaseAntecipado(numberValue(event.target.value))}
+              placeholder="Ex.: 29,41"
+              className="form-input tabular-nums font-semibold"
+            />
+            <span className="mt-1 block text-[11px] text-slate-400">Comunicado SURE 3/2026</span>
+          </label>
         </div>
-        {finalidadeEntrada === 'ativo-imobilizado' && <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-amber-200 bg-[var(--m3-warning-container)] px-4 py-3"><input type="checkbox" checked={diferimentoAtivoAtacadista} onChange={event => setDiferimentoAtivoAtacadista(event.target.checked)} className="mt-0.5 h-4 w-4 accent-amber-600" /><span><span className="block text-xs font-semibold text-[var(--m3-warning)]">Aplicar diferimento do Decreto nº 106.261/2026</span><span className="mt-1 block text-xs leading-relaxed text-amber-800">Marque somente se o estabelecimento atacadista estiver credenciado no Decreto nº 20.747/2012.</span></span></label>}
+
+        {/* Faixa horizontal limpa para os checkboxes */}
+        <div className="mt-4 pt-4 border-t border-[#eef2f6] flex flex-wrap items-center gap-3">
+          <label className="inline-flex cursor-pointer items-center gap-3 rounded-full bg-[#F0F4F9] hover:bg-[var(--m3-surface-container)] px-4 py-2 transition-colors select-none">
+            <input type="checkbox" checked={usarMva2} onChange={event => setUsarMva2(event.target.checked)} className="h-4 w-4 rounded accent-[var(--m3-primary)]" />
+            <span className="flex items-center gap-2 text-xs">
+              <span className="font-semibold text-[var(--m3-on-surface)]">Aplicar MVA 2</span>
+              <span className="text-[11px] text-[var(--m3-on-surface-variant)]">· Condição especial</span>
+            </span>
+          </label>
+
+          <label className="inline-flex cursor-pointer items-center gap-3 rounded-full bg-[#F0F4F9] hover:bg-[var(--m3-surface-container)] px-4 py-2 transition-colors select-none">
+            <input type="checkbox" checked={remetenteSimples} onChange={event => setRemetenteSimples(event.target.checked)} className="h-4 w-4 rounded accent-[var(--m3-primary)]" />
+            <span className="flex items-center gap-2 text-xs">
+              <span className="font-semibold text-[var(--m3-on-surface)]">Remetente Simples</span>
+              <span className="text-[11px] text-[var(--m3-on-surface-variant)]">· Mantém MVA original</span>
+            </span>
+          </label>
+        </div>
+
+        {finalidadeEntrada === 'ativo-imobilizado' && <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl bg-[#FEF7E0] px-4 py-3 text-[#7A4100]"><input type="checkbox" checked={diferimentoAtivoAtacadista} onChange={event => setDiferimentoAtivoAtacadista(event.target.checked)} className="mt-0.5 h-4 w-4 accent-amber-600" /><span><span className="block text-xs font-semibold">Aplicar diferimento do Decreto nº 106.261/2026</span><span className="mt-0.5 block text-xs leading-relaxed opacity-90">Marque somente se o estabelecimento atacadista estiver credenciado no Decreto nº 20.747/2012.</span></span></label>}
       </div>
 
+      {/* Faixa de 7 totais com quebra responsiva confortável */}
       <div className="m3-kpi-strip">
-        <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 divide-y md:divide-y-0 md:divide-x divide-[var(--m3-outline-variant)]">
+        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 divide-y sm:divide-y-0 sm:divide-x divide-[#eef2f6]">
           {[
-            { label: 'ICMS-ST', value: currency(totals.st), color: 'text-[var(--m3-primary)]' },
-            { label: 'Antecipado', value: currency(totals.antecipado), color: 'text-[var(--m3-warning)]' },
-            { label: 'DIFAL', value: currency(totals.difal), color: 'text-violet-700' },
-            { label: 'ICMS diferido', value: currency(totals.diferido), color: 'text-cyan-700' },
-            { label: 'Total auditoria', value: currency(calculatedTotal), color: 'text-[var(--m3-on-surface)]' },
-            { label: 'Total SEFAZ', value: sefazReport ? currency(sefazReport.totalGeral) : 'Aguardando PDF', color: 'text-[var(--m3-warning)]' },
-            { label: 'Diferença', value: sefazReport ? currency(sefazDifference) : '—', color: Math.abs(sefazDifference) <= 0.05 ? 'text-[var(--m3-success)]' : 'text-[var(--m3-error)]' },
+            { label: 'ICMS-ST', value: currency(totals.st), color: 'text-[var(--m3-primary)]', isText: false },
+            { label: 'Antecipado', value: currency(totals.antecipado), color: 'text-[var(--m3-warning)]', isText: false },
+            { label: 'DIFAL', value: currency(totals.difal), color: 'text-violet-700', isText: false },
+            { label: 'ICMS diferido', value: currency(totals.diferido), color: 'text-cyan-700', isText: false },
+            { label: 'Total auditoria', value: currency(calculatedTotal), color: 'text-[var(--m3-on-surface)]', isText: false },
+            { label: 'Total SEFAZ', value: sefazReport ? currency(sefazReport.totalGeral) : 'Aguardando PDF', color: 'text-[var(--m3-warning)]', isText: !sefazReport },
+            { label: 'Diferença', value: sefazReport ? currency(sefazDifference) : '—', color: Math.abs(sefazDifference) <= 0.05 ? 'text-[var(--m3-success)]' : 'text-[var(--m3-error)]', isText: false },
           ].map(card => (
-            <div key={card.label} className="p-4">
-              <p className="text-[11px] font-medium text-slate-500">{card.label}</p>
-              <p className={`mt-1.5 text-base font-bold tabular-nums ${card.color}`}>{card.value}</p>
+            <div key={card.label} className="px-4 py-4 min-w-0">
+              <p className="text-[11px] font-medium text-[var(--m3-on-surface-variant)] truncate">{card.label}</p>
+              <p className={`mt-1.5 font-bold tabular-nums leading-snug ${card.isText ? 'text-[13px] whitespace-nowrap' : 'text-[15px]'} ${card.color}`}>
+                {card.value}
+              </p>
             </div>
           ))}
         </div>
       </div>
 
       {sefazReport && (
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="grid gap-3 text-xs sm:grid-cols-2 xl:grid-cols-5">
-            <div><p className="text-[9px] font-bold text-slate-400">RESPONSÁVEL TRIBUTÁRIO</p><p className="mt-1 font-bold text-slate-700">{sefazReport.responsavel}</p></div>
-            <div><p className="text-[9px] font-bold text-slate-400">DOCUMENTO</p><p className="mt-1 font-bold text-slate-700">{sefazReport.documento || 'Não identificado'}</p></div>
-            <div><p className="text-[9px] font-bold text-slate-400">COMPETÊNCIA</p><p className="mt-1 font-bold text-slate-700">{sefazReport.competencia}</p></div>
-            <div><p className="text-[9px] font-bold text-slate-400">ICMS SEFAZ</p><p className="mt-1 font-bold text-slate-700">{currency(sefazReport.totalIcms)}</p></div>
-            <div><p className="text-[9px] font-bold text-slate-400">FECOEP SEFAZ</p><p className="mt-1 font-bold text-slate-700">{currency(sefazReport.totalFecoep)}</p></div>
+        <div className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl p-5">
+          <div className="grid gap-4 text-xs sm:grid-cols-2 xl:grid-cols-5">
+            <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Responsável tributário</p><p className="mt-1 font-semibold text-[var(--m3-on-surface)]">{sefazReport.responsavel}</p></div>
+            <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Documento</p><p className="mt-1 font-semibold text-[var(--m3-on-surface)] tabular-nums">{sefazReport.documento || 'Não identificado'}</p></div>
+            <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Competência</p><p className="mt-1 font-semibold text-[var(--m3-on-surface)] tabular-nums">{sefazReport.competencia}</p></div>
+            <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">ICMS SEFAZ</p><p className="mt-1 font-semibold text-[var(--m3-on-surface)] tabular-nums">{currency(sefazReport.totalIcms)}</p></div>
+            <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">FECOEP SEFAZ</p><p className="mt-1 font-semibold text-[var(--m3-on-surface)] tabular-nums">{currency(sefazReport.totalFecoep)}</p></div>
           </div>
         </div>
       )}
 
       {results.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-col gap-2 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div><h3 className="text-sm font-bold text-slate-900">Confronto por NF-e</h3><p className="mt-0.5 text-[10px] text-slate-400">Valores calculados pelos XMLs comparados com as cobranças individualizadas no relatório da SEFAZ.</p></div>
-            <span className="self-start rounded-full bg-blue-50 px-3 py-1 text-[10px] font-bold text-blue-700">{sefazReport ? `${matchedNotes} de ${noteConfrontations.length} notas vinculadas` : 'Carregue o PDF da SEFAZ'}</span>
+        <div className="overflow-hidden rounded-2xl border-0 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div className="flex flex-col gap-2 border-b border-[#eef2f6] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div><h3 className="text-sm font-semibold text-[var(--m3-on-surface)]">Confronto por NF-e</h3><p className="mt-0.5 text-xs text-[var(--m3-on-surface-variant)]">Valores calculados pelos XMLs comparados com as cobranças individualizadas no relatório da SEFAZ.</p></div>
+            <span className="self-start rounded-full bg-[var(--m3-primary-container)] px-3 py-1 text-[11px] font-semibold text-[var(--m3-on-primary-container)] tabular-nums">{sefazReport ? `${matchedNotes} de ${noteConfrontations.length} notas vinculadas` : 'Carregue o PDF da SEFAZ'}</span>
           </div>
           <div className="overflow-x-auto">
             <table className="min-w-[1120px] w-full text-left">
-              <thead className="bg-slate-50"><tr className="text-[9px] font-bold text-slate-400"><th className="px-4 py-3">NF-e</th><th className="px-4 py-3">EMITENTE</th><th className="px-4 py-3">BASE CONSIDERADA</th><th className="px-4 py-3">SEFAZ ICMS / FECOEP</th><th className="px-4 py-3">CALCULADO ICMS / FECOEP</th><th className="px-4 py-3">DIFERENÇA</th><th className="px-4 py-3">SITUAÇÃO</th></tr></thead>
-              <tbody className="divide-y divide-slate-100">{noteConfrontations.map(note => {
+              <thead className="bg-[#F8FAFD]"><tr className="text-[10px] font-semibold text-slate-500"><th className="px-4 py-3">NF-e</th><th className="px-4 py-3">EMITENTE</th><th className="px-4 py-3">BASE CONSIDERADA</th><th className="px-4 py-3">SEFAZ ICMS / FECOEP</th><th className="px-4 py-3">CALCULADO ICMS / FECOEP</th><th className="px-4 py-3">DIFERENÇA</th><th className="px-4 py-3">SITUAÇÃO</th></tr></thead>
+              <tbody className="divide-y divide-[#f1f5f9]">{noteConfrontations.map(note => {
                 const sefazTotal = note.sefazIcms + note.sefazFecoep;
                 const calculated = note.calculatedIcms + note.calculatedFecoep;
                 const difference = calculated - sefazTotal;
                 const ok = note.matched && note.pending === 0 && Math.abs(difference) <= 0.05;
-                return <tr key={note.numero} className="text-xs hover:bg-slate-50/70"><td className="px-4 py-4"><p className="font-bold text-slate-800">{note.numero}</p><p className="mt-1 text-[9px] text-slate-400">{note.emissao || 'Data não informada'} · {note.items} item(ns)</p></td><td className="max-w-64 px-4 py-4"><p className="truncate font-bold text-slate-700" title={note.emitente}>{note.emitente}</p><p className="mt-1 text-[9px] text-slate-400">{note.uf} → AL</p></td><td className="px-4 py-4 font-bold text-slate-700">{currency(note.base)}</td><td className="px-4 py-4"><p className="font-bold text-amber-700">{currency(note.sefazIcms)}</p><p className="mt-1 text-[9px] text-violet-600">FECOEP {currency(note.sefazFecoep)}</p></td><td className="px-4 py-4"><p className="font-bold text-blue-700">{currency(note.calculatedIcms)}</p><p className="mt-1 text-[9px] text-violet-600">FECOEP {currency(note.calculatedFecoep)}</p></td><td className={`px-4 py-4 font-bold ${Math.abs(difference) <= 0.05 ? 'text-emerald-700' : 'text-rose-700'}`}>{note.matched ? currency(difference) : '—'}</td><td className="px-4 py-4">{!sefazReport ? <span className="text-[9px] font-bold text-slate-400">Aguardando relatório</span> : !note.matched ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-[9px] font-bold text-amber-700"><AlertTriangle size={11} /> Sem cobrança vinculada</span> : note.pending > 0 ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-[9px] font-bold text-amber-700"><AlertTriangle size={11} /> {note.pending} item(ns) para revisar</span> : ok ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700"><CheckCircle2 size={11} /> Conferente</span> : <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-1 text-[9px] font-bold text-rose-700"><XCircle size={11} /> Divergência</span>}</td></tr>;
+                return <tr key={note.numero} className="text-xs hover:bg-[#F8FAFD]"><td className="px-4 py-4 tabular-nums"><p className="font-semibold text-[var(--m3-on-surface)]">{note.numero}</p><p className="mt-0.5 text-[10px] text-slate-400">{note.emissao || 'Data não informada'} · {note.items} item(ns)</p></td><td className="max-w-64 px-4 py-4"><p className="truncate font-semibold text-slate-700" title={note.emitente}>{note.emitente}</p><p className="mt-0.5 text-[10px] text-slate-400">{note.uf} → AL</p></td><td className="px-4 py-4 font-semibold text-slate-700 tabular-nums">{currency(note.base)}</td><td className="px-4 py-4 tabular-nums"><p className="font-semibold text-amber-700">{currency(note.sefazIcms)}</p><p className="mt-0.5 text-[10px] text-violet-600">FECOEP {currency(note.sefazFecoep)}</p></td><td className="px-4 py-4 tabular-nums"><p className="font-semibold text-[var(--m3-primary)]">{currency(note.calculatedIcms)}</p><p className="mt-0.5 text-[10px] text-violet-600">FECOEP {currency(note.calculatedFecoep)}</p></td><td className={`px-4 py-4 font-bold tabular-nums ${Math.abs(difference) <= 0.05 ? 'text-emerald-700' : 'text-rose-700'}`}>{note.matched ? currency(difference) : '—'}</td><td className="px-4 py-4">{!sefazReport ? <span className="text-[11px] font-medium text-slate-400">Aguardando relatório</span> : !note.matched ? <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF7E0] px-2.5 py-1 text-[10px] font-semibold text-[#7A4100]"><AlertTriangle size={11} /> Sem cobrança vinculada</span> : note.pending > 0 ? <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF7E0] px-2.5 py-1 text-[10px] font-semibold text-[#7A4100]"><AlertTriangle size={11} /> {note.pending} item(ns) para revisar</span> : ok ? <span className="inline-flex items-center gap-1 rounded-full bg-[var(--m3-success-container)] px-2.5 py-1 text-[10px] font-semibold text-[var(--m3-success)]"><CheckCircle2 size={11} /> Conferente</span> : <span className="inline-flex items-center gap-1 rounded-full bg-[#FCE8E6] px-2.5 py-1 text-[10px] font-semibold text-[#B3261E]"><XCircle size={11} /> Divergência</span>}</td></tr>;
               })}</tbody>
             </table>
           </div>
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 xl:flex-row xl:items-center xl:justify-between"><div><h3 className="text-sm font-bold text-slate-900">Memória tributária por item da NF-e</h3><p className="mt-0.5 text-[10px] text-slate-400">Modalidade, base, imposto, legislação e recomendação de correção identificados pelo sistema.</p></div><div className="flex flex-wrap items-center gap-2">{([
+      <div className="overflow-hidden rounded-2xl border-0 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="flex flex-col gap-3 border-b border-[#eef2f6] px-5 py-4 xl:flex-row xl:items-center xl:justify-between"><div><h3 className="text-sm font-semibold text-[var(--m3-on-surface)]">Memória tributária por item da NF-e</h3><p className="mt-0.5 text-xs text-[var(--m3-on-surface-variant)]">Modalidade, base, imposto, legislação e recomendação de correção identificados pelo sistema.</p></div><div className="flex flex-wrap items-center gap-2">{([
           ['todos', 'Todos'], ['icms-st', 'ICMS-ST'], ['antecipado', 'Antecipado'], ['difal', 'DIFAL'],
-        ] as const).map(([value, label]) => <button key={value} type="button" onClick={() => setModalidadeFiltro(value)} className={`rounded-lg px-3 py-2 text-[10px] font-bold transition ${modalidadeFiltro === value ? 'bg-blue-600 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:text-blue-700'}`}>{label}</button>)}<span className="ml-1 rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold text-slate-600">{filteredResults.length} de {results.length} itens</span></div></div>
+        ] as const).map(([value, label]) => <button key={value} type="button" onClick={() => setModalidadeFiltro(value)} className={modalidadeFiltro === value ? 'm3-pill-active text-xs px-3.5 py-1.5' : 'm3-pill text-xs px-3.5 py-1.5'}>{label}</button>)}<span className="ml-1 rounded-full bg-[#F0F4F9] px-3 py-1 text-[11px] font-semibold text-[var(--m3-on-surface-variant)] tabular-nums">{filteredResults.length} de {results.length} itens</span></div></div>
         {results.length === 0 ? (
-          <div className="py-20 text-center"><FileText size={30} className="mx-auto text-slate-300" /><p className="mt-3 text-sm font-bold text-slate-600">Carregue os XMLs para iniciar</p><p className="mt-1 text-xs text-slate-400">Nenhum dado é enviado para servidores externos.</p></div>
+          <div className="py-16 text-center"><FileText size={28} className="mx-auto text-slate-300" /><p className="mt-3 text-sm font-semibold text-[var(--m3-on-surface)]">Carregue os XMLs para iniciar</p><p className="mt-1 text-xs text-[var(--m3-on-surface-variant)]">Nenhum dado é enviado para servidores externos.</p></div>
         ) : (
-          <div className="overflow-x-auto"><table className="min-w-[1450px] w-full text-left"><thead className="bg-slate-50"><tr className="text-[9px] font-bold text-slate-400"><th className="px-4 py-3">NF-e / ITEM</th><th className="px-4 py-3">PRODUTO</th><th className="px-4 py-3">NCM / CEST</th><th className="px-4 py-3">ENQUADRAMENTO</th><th className="px-4 py-3">BASE</th><th className="px-4 py-3">ICMS</th><th className="px-4 py-3">FECOEP</th><th className="px-4 py-3">LEGISLAÇÃO</th><th className="px-4 py-3">RECOMENDAÇÃO</th></tr></thead><tbody className="divide-y divide-slate-100">{filteredResults.map(item => {
-            return <tr key={item.id} className="text-xs hover:bg-slate-50/70">
-              <td className="px-4 py-4"><p className="font-bold text-slate-800">{item.numeroNota} / {item.numeroItem}</p><p className="mt-1 max-w-28 truncate text-[9px] text-slate-400" title={item.chave}>{item.emitenteUf} → {item.destinatarioUf}</p></td>
-              <td className="max-w-60 px-4 py-4"><p className="truncate font-bold text-slate-700" title={item.descricao}>{item.descricao}</p><p className="mt-1 text-[9px] text-slate-400">CFOP {item.cfop} · CST {item.cstCompleto}</p></td>
-              <td className="px-4 py-4"><p className="font-bold text-slate-700">{item.ncm}</p><p className={`mt-1 text-[9px] ${item.cestDivergente ? 'font-bold text-amber-700' : 'text-slate-400'}`}>CEST XML {item.cest}</p>{item.cestDivergente && <p className="mt-0.5 text-[9px] font-bold text-blue-700">CEST legal {item.cestLegal}</p>}</td>
-              <td className="px-4 py-4"><span className={`inline-flex rounded-full px-2 py-1 text-[9px] font-bold ${item.modalidade === 'revisar' ? 'bg-amber-50 text-amber-700' : item.modalidade === 'icms-st' ? 'bg-blue-50 text-blue-700' : item.modalidade.startsWith('difal-') ? 'bg-violet-50 text-violet-700' : 'bg-emerald-50 text-emerald-700'}`}>{item.modalidadeLabel}</span>{item.modalidade === 'icms-st' && <p className="mt-1 text-[8px] text-slate-400">MVA {item.mvaAplicada.toFixed(2)}%</p>}</td>
-              <td className="px-4 py-4 font-semibold text-slate-700">{item.baseCalculoModalidade ? currency(item.baseCalculoModalidade) : '—'}</td>
-              <td className="px-4 py-4 font-bold text-blue-700">{currency(item.icmsModalidadeCalculado)}</td>
-              <td className="px-4 py-4 font-semibold text-violet-700">{currency(item.fecoepModalidadeCalculado)}</td>
-              <td className="max-w-72 px-4 py-4 text-[9px] leading-relaxed text-slate-500">{item.legislacao}</td>
-              <td className="max-w-80 px-4 py-4"><p className={`text-[10px] font-bold leading-relaxed ${item.recomendacao.includes('conferente no total da NF-e') || item.recomendacao.startsWith('Cobrança da SEFAZ conferente') ? 'text-emerald-700' : item.modalidade === 'revisar' || Math.abs(item.diferencaModalidadeXml) > 0.05 ? 'text-amber-700' : 'text-emerald-700'}`}>{item.recomendacao}</p><p className="mt-2 text-[8px] leading-relaxed text-slate-400">{item.alertas.slice(0, 2).join(' · ')}</p></td>
+          <div className="overflow-x-auto"><table className="min-w-[1450px] w-full text-left"><thead className="bg-[#F8FAFD]"><tr className="text-[10px] font-semibold text-slate-500"><th className="px-4 py-3">NF-e / ITEM</th><th className="px-4 py-3">PRODUTO</th><th className="px-4 py-3">NCM / CEST</th><th className="px-4 py-3">ENQUADRAMENTO</th><th className="px-4 py-3">BASE</th><th className="px-4 py-3">ICMS</th><th className="px-4 py-3">FECOEP</th><th className="px-4 py-3">LEGISLAÇÃO</th><th className="px-4 py-3">RECOMENDAÇÃO</th></tr></thead><tbody className="divide-y divide-[#f1f5f9]">{filteredResults.map(item => {
+            return <tr key={item.id} className="text-xs hover:bg-[#F8FAFD]">
+              <td className="px-4 py-4 tabular-nums"><p className="font-semibold text-[var(--m3-on-surface)]">{item.numeroNota} / {item.numeroItem}</p><p className="mt-0.5 max-w-28 truncate text-[10px] text-slate-400" title={item.chave}>{item.emitenteUf} → {item.destinatarioUf}</p></td>
+              <td className="max-w-60 px-4 py-4"><p className="truncate font-semibold text-slate-700" title={item.descricao}>{item.descricao}</p><p className="mt-0.5 text-[10px] text-slate-400 tabular-nums">CFOP {item.cfop} · CST {item.cstCompleto}</p></td>
+              <td className="px-4 py-4 tabular-nums"><p className="font-semibold text-slate-700">{item.ncm}</p><p className={`mt-0.5 text-[10px] ${item.cestDivergente ? 'font-bold text-amber-700' : 'text-slate-400'}`}>CEST XML {item.cest}</p>{item.cestDivergente && <p className="mt-0.5 text-[10px] font-semibold text-[var(--m3-primary)]">CEST legal {item.cestLegal}</p>}</td>
+              <td className="px-4 py-4"><span className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${item.modalidade === 'revisar' ? 'bg-[#FEF7E0] text-[#7A4100]' : item.modalidade === 'icms-st' ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]' : item.modalidade.startsWith('difal-') ? 'bg-violet-50 text-violet-700' : 'bg-[var(--m3-success-container)] text-[var(--m3-success)]'}`}>{item.modalidadeLabel}</span>{item.modalidade === 'icms-st' && <p className="mt-1 text-[10px] text-slate-400 tabular-nums">MVA {item.mvaAplicada.toFixed(2)}%</p>}</td>
+              <td className="px-4 py-4 font-semibold text-slate-700 tabular-nums">{item.baseCalculoModalidade ? currency(item.baseCalculoModalidade) : '—'}</td>
+              <td className="px-4 py-4 font-semibold text-[var(--m3-primary)] tabular-nums">{currency(item.icmsModalidadeCalculado)}</td>
+              <td className="px-4 py-4 font-semibold text-violet-700 tabular-nums">{currency(item.fecoepModalidadeCalculado)}</td>
+              <td className="max-w-72 px-4 py-4 text-[10px] leading-relaxed text-slate-500">{item.legislacao}</td>
+              <td className="max-w-80 px-4 py-4"><p className={`text-[11px] font-semibold leading-relaxed ${item.recomendacao.includes('conferente no total da NF-e') || item.recomendacao.startsWith('Cobrança da SEFAZ conferente') ? 'text-emerald-700' : item.modalidade === 'revisar' || Math.abs(item.diferencaModalidadeXml) > 0.05 ? 'text-amber-700' : 'text-emerald-700'}`}>{item.recomendacao}</p><p className="mt-1.5 text-[10px] leading-relaxed text-slate-400">{item.alertas.slice(0, 2).join(' · ')}</p></td>
             </tr>;
-          })}{filteredResults.length === 0 && <tr><td colSpan={9} className="px-5 py-14 text-center text-xs font-semibold text-slate-400">Nenhum item encontrado nesta modalidade.</td></tr>}</tbody></table></div>
+          })}{filteredResults.length === 0 && <tr><td colSpan={9} className="px-5 py-14 text-center text-xs font-medium text-slate-400">Nenhum item encontrado nesta modalidade.</td></tr>}</tbody></table></div>
         )}
       </div>
 
-      <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-[10px] leading-relaxed text-amber-800"><Info size={15} className="mt-0.5 shrink-0" /><p><strong>Controle técnico:</strong> em “Automática”, itens sem ST são presumidos para revenda e calculados como Antecipado. Quando um segmento é escolhido, o CEST identifica a tabela: mercadorias de outra tabela são tratadas como uso e consumo e seguem para DIFAL. Se o XML não trouxer CEST, o sistema mantém a classificação tributária normal e sinaliza a necessidade de conferência, sem inventar o segmento. PMPF, pauta, benefícios, diferimentos e regimes especiais continuam sinalizados.</p></div>
+      {/* Banner inferior Controle técnico — fundo tonal suave sem borda forte */}
+      <div className="flex items-start gap-2.5 rounded-2xl border-0 bg-[#FEF7E0] p-4 text-xs leading-relaxed text-[#7A4100]">
+        <Info size={16} className="mt-0.5 shrink-0" />
+        <p><strong>Controle técnico:</strong> em “Automática”, itens sem ST são presumidos para revenda e calculados como Antecipado. Quando um segmento é escolhido, o CEST identifica a tabela: mercadorias de outra tabela são tratadas como uso e consumo e seguem para DIFAL. Se o XML não trouxer CEST, o sistema mantém a classificação tributária normal e sinaliza a necessidade de conferência, sem inventar o segmento. PMPF, pauta, benefícios, diferimentos e regimes especiais continuam sinalizados.</p>
+      </div>
     </div>
   );
 }
