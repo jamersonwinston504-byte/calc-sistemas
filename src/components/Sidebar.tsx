@@ -21,7 +21,6 @@ import {
   Lock,
   FileUp,
   ClipboardList,
-  CalendarRange,
   ScanSearch,
   Building,
 } from 'lucide-react';
@@ -139,7 +138,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       title: 'Operação',
       items: [
         { id: 'dashboard', label: 'Painel', icon: LayoutGrid },
-        { id: 'central-trabalho', label: 'Central de Trabalho', icon: CalendarRange },
         { id: 'obrigacoes', label: 'Obrigações', icon: CheckSquare },
         { id: 'processos', label: 'Processos', icon: Layers },
         { id: 'tarefas-escritorio', label: 'Tarefas', icon: ClipboardList },
@@ -188,6 +186,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const isLeafItemActive = (itemId: string): boolean => {
     if (currentPage === itemId) return true;
+    if (itemId === 'dashboard' && currentPage === 'central-trabalho') return true;
     if (itemId === 'calculadoraFiscal' && FISCAL_CALCULATORS.includes(currentPage)) return true;
     if (itemId === 'calculadoraPessoal' && PESSOAL_CALCULATORS.includes(currentPage)) return true;
     if (itemId === 'gestaoAvancada' && GESTAO_CALCULATORS.includes(currentPage)) return true;
