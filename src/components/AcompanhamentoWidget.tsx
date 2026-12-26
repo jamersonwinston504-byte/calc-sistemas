@@ -46,68 +46,81 @@ export const AcompanhamentoWidget: React.FC<AcompanhamentoWidgetProps> = ({
     window.open(url, '_blank');
   };
 
+  const hasClientSelected = Boolean(form?.clienteId);
+
   return (
-    <div className="p-4 bg-blue-50/50 border border-blue-100 rounded-xl relative overflow-hidden shadow-sm">
-      <Zap className="absolute -right-2 -bottom-2 size-12 text-blue-500/5" />
-      <h4 className="text-[10px] font-bold text-blue-600 mb-3 flex items-center gap-2">
-        Acompanhamento Externo 
-        <div className="size-1.5 bg-blue-600 rounded-full animate-pulse shadow-[0_0_8px_rgba(37,99,235,0.6)]" />
+    <div className="relative">
+      <h4 className="text-xs font-semibold text-[var(--m3-on-surface)] mb-2 flex items-center gap-2">
+        Acompanhamento Externo
+        <span className="size-1.5 bg-[var(--m3-primary)] rounded-full" />
       </h4>
 
       {!form.publicToken ? (
         <div className="space-y-3">
-          <p className="text-[10px] text-slate-500 font-medium leading-relaxed italic">
+          <p className="text-[11px] text-[var(--m3-on-surface-variant)] leading-relaxed">
             Libere um link exclusivo para seu cliente acompanhar o progresso em tempo real sem precisar de senha.
           </p>
-          <button 
+          <button
+            type="button"
             disabled={!hasAccess}
             onClick={(e) => { e.stopPropagation(); generateToken(); }}
-            className={`w-full py-3 ${hasAccess ? 'bg-blue-600 hover:bg-blue-700' : 'bg-slate-200 cursor-not-allowed'} text-white rounded-xl text-[10px] font-bold flex items-center justify-center gap-2 transition-all shadow-lg active:scale-95`}
+            className={`w-full py-2.5 px-4 rounded-full text-xs font-semibold flex items-center justify-center gap-2 transition-colors ${
+              !hasAccess
+                ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                : hasClientSelected
+                  ? 'bg-[var(--m3-primary)] hover:bg-[var(--m3-primary-hover)] text-white'
+                  : 'bg-[#D3E3FD] hover:bg-[#c2d9fc] text-[#041E49]'
+            }`}
           >
+            <Zap size={13} />
             {hasAccess ? 'Ativar Link de Status' : 'Disponível nos Planos Superiores'}
           </button>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div className="space-y-2">
-            <div className="flex items-center gap-2 bg-white border border-blue-100 p-2 rounded-xl">
-              <input 
-                readOnly 
+            <div className="flex items-center gap-2 bg-white border border-[#e5eaf2] px-3 py-2 rounded-full">
+              <input
+                readOnly
                 value={`https://app.calcsistemas.com.br/processo/${form.publicToken}`}
-                className="flex-1 bg-transparent border-none text-[10px] font-bold text-blue-600 outline-none truncate"
+                className="flex-1 bg-transparent border-0 text-[11px] font-medium text-[var(--m3-primary)] outline-none truncate"
               />
-              <button 
+              <button
+                type="button"
                 onClick={copyLink}
-                className="text-[9px] font-bold text-blue-600 hover:text-blue-800 px-2 transition-colors "
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--m3-primary)] hover:underline px-1.5 shrink-0"
               >
+                <Copy size={11} />
                 Copiar
               </button>
             </div>
             {form.publicToken && !processoId && (
-              <p className="text-[9px] font-bold text-rose-500 bg-rose-50 p-2 rounded-lg border border-rose-100 animate-pulse text-center">
-                ⚠️ Clique em "Salvar Alterações" para ativar.
+              <p className="text-[11px] font-medium text-amber-700 bg-[#FEF7E0] px-3 py-2 rounded-xl text-center">
+                Clique em &ldquo;Iniciar Processo&rdquo; para ativar o link.
               </p>
             )}
-            <p className="text-[9px] text-slate-400 font-medium leading-relaxed">
+            <p className="text-[11px] text-[var(--m3-on-surface-variant)] leading-relaxed">
               O acesso é seguro e restrito a este tracking ID.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-2 pt-2 border-t border-blue-50">
-            <button 
+          <div className="flex flex-col gap-2 pt-1">
+            <button
+              type="button"
               onClick={shareWhatsApp}
-              className="w-full py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-[10px] font-bold flex items-center justify-center gap-2 transition-all shadow-md active:scale-95"
+              className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
             >
-              <MessageSquare size={12} /> WhatsApp do Cliente
+              <MessageSquare size={13} /> WhatsApp do Cliente
             </button>
-            <button 
+            <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 if (confirm('Desativar acesso público?')) setForm({ ...form, publicToken: undefined });
               }}
-              className="text-[9px] font-bold text-slate-400 hover:text-rose-500 transition-colors py-2 bg-slate-50 rounded-xl mt-1 text-center"
+              className="text-[11px] font-medium text-[var(--m3-on-surface-variant)] hover:text-rose-600 transition-colors py-1.5 rounded-full hover:bg-rose-50/70 text-center"
             >
-              Desativar Acesso
+              Desativar acesso
             </button>
           </div>
         </div>
