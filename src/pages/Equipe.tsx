@@ -187,31 +187,31 @@ export default function EquipePage({ onNavigate }: EquipePageProps) {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Cabeçalho */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2"><h1 className="text-2xl font-bold text-slate-900">Equipe</h1><PageHelp title="Equipe" description="Cadastre os colaboradores do escritório para distribuir responsabilidades e acompanhar a execução do trabalho." items={["Defina os dados e o departamento de cada pessoa.", "Os integrantes podem ser responsáveis por obrigações, processos e tarefas.", "A disponibilidade da equipe alimenta os filtros operacionais."]} /></div>
-          <p className="text-slate-500 text-sm">Controle colaboradores e níveis de acesso ao sistema.</p>
+          <div className="flex items-center gap-2"><h1 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Equipe</h1><PageHelp title="Equipe" description="Cadastre os colaboradores do escritório para distribuir responsabilidades e acompanhar a execução do trabalho." items={["Defina os dados e o departamento de cada pessoa.", "Os integrantes podem ser responsáveis por obrigações, processos e tarefas.", "A disponibilidade da equipe alimenta os filtros operacionais."]} /></div>
+          <p className="text-[var(--m3-on-surface-variant)] text-[13px]">Controle colaboradores e níveis de acesso ao sistema.</p>
         </div>
         <button
           onClick={handleNovoMembro}
-          className="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-lg font-bold transition-all shadow-sm hover:shadow-md active:scale-95 text-xs"
+          className="m3-btn-filled h-9 px-4 text-xs"
         >
-          <UserPlus size={18} />
-          <span>Novo Membro</span>
+          <UserPlus size={16} />
+          <span>Novo membro</span>
         </button>
       </div>
 
       {/* Filtros */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+      <div className="m3-card p-3.5">
         <div className="flex flex-col md:flex-row gap-3">
           <div className="flex-1 relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" size={16} />
             <input
               type="text"
               placeholder="Buscar por nome, cargo ou e-mail..."
-              className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium placeholder:text-slate-400"
+              className="m3-input-pill w-full pl-10 pr-4 text-xs"
               value={busca}
               onChange={e => setBusca(e.target.value)}
             />
@@ -220,9 +220,9 @@ export default function EquipePage({ onNavigate }: EquipePageProps) {
             <select
               value={filtroDep}
               onChange={e => setFiltroDep(e.target.value)}
-              className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium outline-none"
+              className="m3-input-pill w-full px-4 text-xs"
             >
-              <option value="">Todos Departamentos</option>
+              <option value="">Todos departamentos</option>
               {departamentos.map(d => (
                 <option key={d.id} value={d.id}>{d.nome}</option>
               ))}
@@ -235,7 +235,7 @@ export default function EquipePage({ onNavigate }: EquipePageProps) {
         {loading ? (
           <div key="skeleton" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {[1, 2, 3, 4, 5, 6].map(i => (
-              <div key={i} className="bg-white border border-slate-200 rounded-xl p-6 h-[180px] animate-pulse" />
+              <div key={i} className="m3-card p-6 h-[180px] animate-pulse" />
             ))}
           </div>
         ) : filtrados.length === 0 ? (
@@ -243,48 +243,48 @@ export default function EquipePage({ onNavigate }: EquipePageProps) {
             key="empty"
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="text-center py-20 bg-slate-50 border border-slate-200 border-dashed rounded-xl"
+            className="text-center py-20 m3-card border-dashed"
           >
-            <div className="w-16 h-16 bg-white rounded-xl flex items-center justify-center mx-auto mb-4 shadow-sm border border-slate-100">
-              <Users size={32} className="text-slate-300" />
+            <div className="w-16 h-16 bg-[var(--m3-surface-low)] rounded-2xl flex items-center justify-center mx-auto mb-4 border border-[var(--m3-outline-variant)]">
+              <Users size={30} className="text-[var(--m3-on-surface-variant)]" />
             </div>
-            <p className="text-slate-500 font-bold">Nenhum membro encontrado</p>
-            <p className="text-slate-400 text-sm mt-1">Tente ajustar sua busca ou filtros</p>
+            <p className="text-[var(--m3-on-surface)] font-semibold">Nenhum membro encontrado</p>
+            <p className="text-[var(--m3-on-surface-variant)] text-xs mt-1">Tente ajustar sua busca ou filtros</p>
           </motion.div>
         ) : (
           <div key="grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {/* Card do Proprietário (ADMIN) */}
             <motion.div
               layout
-              className="bg-blue-600 rounded-xl p-5 flex flex-col gap-4 shadow-sm relative overflow-hidden group"
+              className="bg-[var(--m3-primary)] rounded-2xl p-5 flex flex-col gap-4 relative overflow-hidden group"
             >
               <div className="flex items-start justify-between gap-3 relative z-10">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-lg bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/30 text-white font-bold text-sm shrink-0">
+                  <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/30 text-white font-semibold text-sm shrink-0">
                     {getInitials(userData?.nome || 'AD')}
                   </div>
                   <div className="min-w-0">
-                    <p className="font-bold text-white truncate text-sm leading-tight ">
+                    <p className="font-semibold text-white truncate text-sm leading-tight">
                       {userData?.nome || 'Proprietário'}
                     </p>
-                    <p className="text-[10px] text-blue-100 font-semibold mt-0.5 opacity-80">Administrador</p>
+                    <p className="text-[11px] text-white/80 font-medium mt-0.5">Administrador</p>
                   </div>
                 </div>
-                <Shield size={16} className="text-white/40" />
+                <Shield size={16} className="text-white/50" />
               </div>
 
               <div className="flex flex-wrap gap-1.5 relative z-10">
-                <span className="px-2 py-0.5 text-[9px] font-bold rounded-full bg-white/20 text-white border border-white/10">
+                <span className="px-2.5 py-0.5 text-[10px] font-semibold rounded-full bg-white/20 text-white">
                   Proprietário
                 </span>
-                <span className="px-2 py-0.5 text-[9px] font-bold rounded-full bg-blue-500 text-white border border-blue-400">
+                <span className="px-2.5 py-0.5 text-[10px] font-semibold rounded-full bg-white/15 text-white">
                   Sistema
                 </span>
               </div>
 
-              <div className="space-y-1.5 text-xs text-blue-50 relative z-10">
+              <div className="space-y-1.5 text-xs text-white/90 relative z-10">
                 <div className="flex items-center gap-2">
-                  <Mail size={12} className="text-white/40 shrink-0" />
+                  <Mail size={12} className="text-white/60 shrink-0" />
                   <span className="truncate">{currentUser?.email}</span>
                 </div>
               </div>
@@ -299,16 +299,16 @@ export default function EquipePage({ onNavigate }: EquipePageProps) {
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4 shadow-sm hover:shadow-md hover:border-blue-200 transition-all group relative"
+                className="m3-card p-5 flex flex-col gap-4 hover:border-[var(--m3-primary)]/40 transition-all group relative"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-lg bg-slate-50 flex items-center justify-center border border-slate-100 text-slate-600 font-bold text-sm shrink-0 group-hover:bg-blue-600 group-hover:text-white transition-all duration-300">
+                    <div className="w-10 h-10 rounded-full bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center font-semibold text-sm shrink-0">
                       {getInitials(m.nome)}
                     </div>
                     <div className="min-w-0">
-                      <p className="font-bold text-slate-900 truncate text-sm leading-tight group-hover:text-blue-600 transition-colors ">{m.nome}</p>
-                      <p className="text-[10px] text-slate-400 font-semibold mt-0.5">
+                      <p className="font-semibold text-[var(--m3-on-surface)] truncate text-sm leading-tight group-hover:text-[var(--m3-primary)] transition-colors">{m.nome}</p>
+                      <p className="text-[11px] text-[var(--m3-on-surface-variant)] font-medium mt-0.5">
                         {m.cargo || 'Membro'} • {nomeDep(m.departamentoId) || 'Geral'}
                       </p>
                     </div>

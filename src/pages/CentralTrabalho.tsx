@@ -236,26 +236,63 @@ export default function CentralTrabalho({
     if (item.tipo === 'tarefa') onNavigate('tarefas-escritorio', { tarefaId: item.origemId });
   };
 
-  return <div className="space-y-6">
+  return <div className="space-y-5">
       {!embedded && (
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><div className="flex items-center gap-2"><h2 className="text-xl font-bold tracking-tight text-slate-800">Central de Trabalho</h2><PageHelp title="Central de Trabalho" description="Reúne em uma única agenda tudo o que exige atenção do escritório, sem substituir os módulos de origem." items={["Obrigações aparecem pela data de vencimento.", "Processos aparecem pela próxima etapa pendente.", "Tarefas pontuais aparecem pelo prazo definido pela equipe."]} /></div><p className="mt-0.5 text-[10px] font-medium text-slate-500">Obrigações, próximas etapas de processos e tarefas em uma única agenda.</p></div><button onClick={() => onNavigate('tarefas-escritorio')} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700 active:scale-95"><ListChecks size={16} /> Nova tarefa</button></div>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Central de Trabalho</h2>
+              <PageHelp title="Central de Trabalho" description="Reúne em uma única agenda tudo o que exige atenção do escritório, sem substituir os módulos de origem." items={["Obrigações aparecem pela data de vencimento.", "Processos aparecem pela próxima etapa pendente.", "Tarefas pontuais aparecem pelo prazo definido pela equipe."]} />
+            </div>
+            <p className="mt-0.5 text-[13px] text-slate-500">Obrigações, próximas etapas de processos e tarefas em uma única agenda.</p>
+          </div>
+          <button onClick={() => onNavigate('tarefas-escritorio')} className="m3-btn-filled"><ListChecks size={15} /> Nova tarefa</button>
+        </div>
       )}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{[
-        { label: 'Para hoje', value: resumo.hoje, icon: CalendarDays, cor: 'text-blue-600', bg: 'bg-blue-50' },
-        { label: 'Atrasados', value: resumo.atrasados, icon: AlertTriangle, cor: 'text-rose-600', bg: 'bg-rose-50' },
-        { label: 'Próximos 7 dias', value: resumo.proximos, icon: CalendarClock, cor: 'text-amber-700', bg: 'bg-amber-50' },
-        { label: 'Sem prazo', value: resumo.semPrazo, icon: Clock3, cor: 'text-slate-600', bg: 'bg-slate-100' },
-      ].map(card => <div key={card.label} className="relative overflow-hidden rounded-xl border border-slate-200 bg-white p-4 transition-all hover:border-slate-300"><div className="absolute right-4 top-4"><div className={`rounded-xl border border-slate-100 p-2 ${card.bg} ${card.cor}`}><card.icon size={18} /></div></div><div className="w-3/4"><p className="mb-2 text-[9px] font-semibold text-slate-400">{card.label}</p><p className="text-xl font-bold tracking-tight text-slate-900">{card.value}</p></div></div>)}</div>
+      {/* Faixa Unificada de KPIs M3 */}
+      <div className="m3-kpi-strip">
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--m3-outline-variant)]">
+          {[
+            { label: 'Para hoje', value: resumo.hoje, sub: 'Vencem hoje', cor: 'text-[var(--m3-primary)]' },
+            { label: 'Atrasados', value: resumo.atrasados, sub: 'Prioridade imediata', cor: resumo.atrasados > 0 ? 'text-[var(--m3-error)]' : 'text-[var(--m3-on-surface)]' },
+            { label: 'Próximos 7 dias', value: resumo.proximos, sub: 'Planejamento semanal', cor: 'text-[var(--m3-warning)]' },
+            { label: 'Sem prazo', value: resumo.semPrazo, sub: 'Aguardando data', cor: 'text-[var(--m3-on-surface)]' },
+          ].map(card => (
+            <div key={card.label} className="p-5">
+              <p className="text-xs font-medium text-slate-500">{card.label}</p>
+              <p className={`mt-1.5 text-[24px] font-bold tracking-tight tabular-nums ${card.cor}`}>{card.value}</p>
+              <p className="mt-1 text-xs text-slate-500">{card.sub}</p>
+            </div>
+          ))}
+        </div>
+      </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><div className="grid gap-3 lg:grid-cols-[1fr_auto_auto_auto]">
-        <div className="relative"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input value={busca} onChange={event => setBusca(event.target.value)} placeholder="Buscar por atividade, cliente ou responsável..." className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-blue-400 focus:bg-white" /></div>
-        <select value={clienteId} onChange={event => setClienteId(event.target.value)} className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-600 outline-none"><option value="">Todos os clientes</option>{clientes.filter(item => item.status !== 'inativo').sort((a, b) => a.nome_empresa.localeCompare(b.nome_empresa)).map(item => <option key={item.id} value={item.id}>{item.nome_empresa}</option>)}</select>
-        <select value={responsavelId} onChange={event => setResponsavelId(event.target.value)} className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-600 outline-none"><option value="">Todos os responsáveis</option>{responsaveis.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}</select>
-        <button onClick={() => setMinhaFila(value => !value)} className={`inline-flex items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-xs font-bold ${minhaFila ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-slate-200 text-slate-600'}`}><UserRound size={15} /> Minha fila</button>
-      </div><div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3"><Filter size={15} className="text-slate-400" />{(['todos', 'obrigacao', 'processo', 'tarefa'] as const).map(value => <button key={value} onClick={() => setTipo(value)} className={`rounded-full px-3 py-1.5 text-xs font-bold ${tipo === value ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-500'}`}>{value === 'todos' ? 'Todos' : tipoConfig[value].label}</button>)}<label className="ml-auto flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-500"><input type="checkbox" checked={mostrarConcluidos} onChange={event => setMostrarConcluidos(event.target.checked)} className="h-4 w-4 rounded accent-blue-600" /> Mostrar concluídos</label></div></div>
+      {/* Filtros em Pílula M3 */}
+      <div className="m3-card p-4">
+        <div className="grid gap-3 lg:grid-cols-[1fr_auto_auto_auto]">
+          <div className="relative">
+            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input value={busca} onChange={event => setBusca(event.target.value)} placeholder="Buscar por atividade, cliente ou responsável..." className="m3-input-pill w-full py-2 pl-10 pr-4 text-[13px]" />
+          </div>
+          <select value={clienteId} onChange={event => setClienteId(event.target.value)} className="rounded-full border border-[var(--m3-outline-variant)] bg-white px-4 py-2 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:border-[var(--m3-primary)]"><option value="">Todos os clientes</option>{clientes.filter(item => item.status !== 'inativo').sort((a, b) => a.nome_empresa.localeCompare(b.nome_empresa)).map(item => <option key={item.id} value={item.id}>{item.nome_empresa}</option>)}</select>
+          <select value={responsavelId} onChange={event => setResponsavelId(event.target.value)} className="rounded-full border border-[var(--m3-outline-variant)] bg-white px-4 py-2 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:border-[var(--m3-primary)]"><option value="">Todos os responsáveis</option>{responsaveis.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}</select>
+          <button onClick={() => setMinhaFila(value => !value)} className={`m3-pill ${minhaFila ? 'm3-pill-active' : ''}`}><UserRound size={14} /> Minha fila</button>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--m3-surface-low)] pt-3">
+          <Filter size={14} className="text-slate-400" />
+          {(['todos', 'obrigacao', 'processo', 'tarefa'] as const).map(value => (
+            <button key={value} onClick={() => setTipo(value)} className={`m3-pill ${tipo === value ? 'm3-pill-active' : ''}`}>
+              {value === 'todos' ? 'Todos' : tipoConfig[value].label}
+            </button>
+          ))}
+          <label className="ml-auto flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-500">
+            <input type="checkbox" checked={mostrarConcluidos} onChange={event => setMostrarConcluidos(event.target.checked)} className="h-4 w-4 rounded accent-[var(--m3-primary)]" /> Mostrar concluídos
+          </label>
+        </div>
+      </div>
 
-      {loading ? <div className="flex min-h-72 items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" /></div> : <div className="grid gap-6 xl:grid-cols-[minmax(560px,1fr)_minmax(360px,0.75fr)]">
+      {loading ? <div className="flex min-h-72 items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--m3-primary)] border-t-transparent" /></div> : <div className="grid gap-5 xl:grid-cols-[minmax(540px,1fr)_minmax(340px,0.75fr)]">
         <StandardMonthCalendar
           year={ano}
           month={mes}
@@ -273,10 +310,39 @@ export default function CentralTrabalho({
           legend={(Object.entries(tipoConfig) as [TipoItem, typeof tipoConfig[TipoItem]][]).map(([id, config]) => ({ id, label: config.label, color: config.ponto }))}
         />
 
-        <div className="space-y-4"><div className="flex items-end justify-between px-1"><div><p className="text-[10px] font-semibold text-slate-400">Agenda do dia</p><h2 className="mt-1 text-sm font-bold text-slate-800">{diaSelecionado ? `${String(diaSelecionado).padStart(2, '0')} de ${meses[mes]}` : 'Selecione uma data'}</h2></div><span className="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold text-slate-600">{itensDia.length} itens</span></div><div className="max-h-[620px] space-y-3 overflow-y-auto pr-1">{itensDia.length === 0 ? <div className="rounded-xl border border-dashed border-slate-300 bg-white py-16 text-center"><CalendarDays size={24} className="mx-auto text-slate-300" /><p className="mt-3 text-xs font-bold text-slate-600">Nenhum item nesta data</p><p className="mt-1 text-[10px] text-slate-400">Use os filtros ou escolha outro dia.</p></div> : itensDia.map(item => <ItemCard key={item.id} item={item} onOpen={() => abrirItem(item)} />)}</div></div>
+        <div className="m3-card p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium text-slate-500">Agenda do dia</p>
+              <h3 className="text-[15px] font-semibold text-[var(--m3-on-surface)]">{diaSelecionado ? `${String(diaSelecionado).padStart(2, '0')} de ${meses[mes]}` : 'Selecione uma data'}</h3>
+            </div>
+            <span className="rounded-full bg-[var(--m3-surface-low)] px-3 py-1 text-xs font-semibold text-slate-600 tabular-nums">{itensDia.length} itens</span>
+          </div>
+          <div className="max-h-[580px] space-y-2.5 overflow-y-auto pr-1 custom-scrollbar">
+            {itensDia.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] py-14 text-center">
+                <CalendarDays size={22} className="mx-auto text-slate-300" />
+                <p className="mt-2.5 text-xs font-semibold text-slate-600">Nenhum item nesta data</p>
+                <p className="mt-1 text-xs text-slate-400">Use os filtros ou escolha outro dia.</p>
+              </div>
+            ) : itensDia.map(item => <ItemCard key={item.id} item={item} onOpen={() => abrirItem(item)} />)}
+          </div>
+        </div>
       </div>}
 
-      {!loading && semPrazo.length > 0 && <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><div className="mb-4 flex items-center justify-between"><div><h2 className="text-base font-bold text-slate-900">Sem prazo definido</h2><p className="text-xs text-slate-500">Itens que precisam receber uma data para entrar no calendário.</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">{semPrazo.length}</span></div><div className="grid gap-3 lg:grid-cols-2">{semPrazo.slice(0, 8).map(item => <ItemCard key={item.id} item={item} onOpen={() => abrirItem(item)} />)}</div>{semPrazo.length > 8 && <p className="mt-3 text-center text-xs font-semibold text-slate-400">Exibindo 8 de {semPrazo.length} itens sem prazo.</p>}</div>}
+      {!loading && semPrazo.length > 0 && (
+        <div className="m3-card p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h3 className="text-[15px] font-semibold text-[var(--m3-on-surface)]">Sem prazo definido</h3>
+              <p className="text-xs text-slate-500">Itens que precisam receber uma data para entrar no calendário.</p>
+            </div>
+            <span className="rounded-full bg-[var(--m3-surface-low)] px-3 py-1 text-xs font-semibold text-slate-600 tabular-nums">{semPrazo.length}</span>
+          </div>
+          <div className="grid gap-3 lg:grid-cols-2">{semPrazo.slice(0, 8).map(item => <ItemCard key={item.id} item={item} onOpen={() => abrirItem(item)} />)}</div>
+          {semPrazo.length > 8 && <p className="mt-3 text-center text-xs font-medium text-slate-400">Exibindo 8 de {semPrazo.length} itens sem prazo.</p>}
+        </div>
+      )}
   </div>;
 }
 
@@ -284,5 +350,25 @@ function ItemCard({ item, onOpen }: { item: ItemCentral; onOpen: () => void }) {
   const tipo = tipoConfig[item.tipo];
   const status = statusConfig[item.status];
   const Icon = item.tipo === 'obrigacao' ? CalendarClock : item.tipo === 'processo' ? Layers3 : ListChecks;
-  return <button onClick={onOpen} className="group w-full rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-200 hover:shadow-md"><div className="flex items-start gap-3"><div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${tipo.fundo} ${tipo.borda} ${tipo.cor}`}><Icon size={19} /></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className={`rounded-full border px-2 py-0.5 text-[9px] font-bold ${tipo.fundo} ${tipo.borda} ${tipo.cor}`}>{tipo.label}</span><span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${status.classe}`}>{status.label}</span></div><p className="mt-2 truncate text-sm font-bold text-slate-900 group-hover:text-blue-700">{item.titulo}</p>{item.subtitulo && <p className="mt-0.5 truncate text-xs text-slate-500">{item.subtitulo}</p>}<div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[10px] font-semibold text-slate-400">{item.clienteNome && <span className="flex items-center gap-1"><UsersRound size={12} />{item.clienteNome}</span>}<span className="flex items-center gap-1"><CalendarDays size={12} />{formatarData(item.data)}</span>{item.responsavelNome && <span className="flex items-center gap-1"><UserRound size={12} />{item.responsavelNome}</span>}</div></div><ArrowRight size={17} className="mt-1 shrink-0 text-slate-300 transition group-hover:translate-x-1 group-hover:text-blue-500" /></div></button>;
+  return (
+    <button onClick={onOpen} className="group w-full rounded-2xl border border-[var(--m3-outline-variant)] bg-white p-3.5 text-left transition-colors hover:bg-[var(--m3-surface-low)]/70">
+      <div className="flex items-start gap-3">
+        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tipo.fundo} ${tipo.cor}`}><Icon size={17} /></div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${tipo.fundo} ${tipo.cor}`}>{tipo.label}</span>
+            <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${status.classe}`}>{status.label}</span>
+          </div>
+          <p className="mt-1.5 truncate text-[13.5px] font-semibold text-[var(--m3-on-surface)] group-hover:text-[var(--m3-primary)]">{item.titulo}</p>
+          {item.subtitulo && <p className="mt-0.5 truncate text-xs text-slate-500">{item.subtitulo}</p>}
+          <div className="mt-2 flex flex-wrap gap-x-3.5 gap-y-1 text-[11.5px] text-slate-500 tabular-nums">
+            {item.clienteNome && <span className="flex items-center gap-1"><UsersRound size={12} />{item.clienteNome}</span>}
+            <span className="flex items-center gap-1"><CalendarDays size={12} />{formatarData(item.data)}</span>
+            {item.responsavelNome && <span className="flex items-center gap-1"><UserRound size={12} />{item.responsavelNome}</span>}
+          </div>
+        </div>
+        <ArrowRight size={15} className="mt-1 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-[var(--m3-primary)]" />
+      </div>
+    </button>
+  );
 }

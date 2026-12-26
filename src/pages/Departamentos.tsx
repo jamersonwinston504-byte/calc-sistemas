@@ -175,38 +175,39 @@ export default function DepartamentosPage({ onNavigate }: DepartamentosPageProps
 
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-12">
+    <div className="max-w-7xl mx-auto space-y-5 pb-12">
       {/* Cabeçalho */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-3 mb-3">
-            <div className="flex items-center gap-2"><h2 className="text-2xl font-bold text-slate-800">Departamentos</h2><PageHelp title="Departamentos" description="Organize a estrutura do escritório para classificar atividades e facilitar a distribuição por área responsável." items={["Use departamentos como Fiscal, Contábil, Pessoal ou Societário.", "Eles aparecem em cadastros, filtros e relatórios.", "A organização por área melhora a visão da carga de trabalho."]} /></div>
+          <div className="flex items-center gap-2">
+            <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Departamentos</h2>
+            <PageHelp title="Departamentos" description="Organize a estrutura do escritório para classificar atividades e facilitar a distribuição por área responsável." items={["Use departamentos como Fiscal, Contábil, Pessoal ou Societário.", "Eles aparecem em cadastros, filtros e relatórios.", "A organização por área melhora a visão da carga de trabalho."]} />
           </div>
-          <p className="text-slate-500 text-sm font-medium ml-1">
-            {departamentos.length} Departamento{departamentos.length !== 1 ? 's' : ''} para Organização da Equipe
+          <p className="text-[var(--m3-on-surface-variant)] text-[13px] mt-0.5">
+            {departamentos.length} departamento{departamentos.length !== 1 ? 's' : ''} para organização da equipe
           </p>
         </div>
         <div className="flex items-center gap-3 w-full sm:w-auto">
           <button
             onClick={handleNovo}
-            className="flex w-full sm:w-auto items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2.5 rounded-lg transition-all shadow-sm shadow-blue-200/50 text-xs active:scale-95"
+            className="m3-btn-filled h-9 px-4 text-xs w-full sm:w-auto"
           >
-            <FolderPlus size={16} />
+            <FolderPlus size={15} />
             Novo departamento
           </button>
         </div>
       </div>
 
       {/* Filtro e Buscador */}
-      <div className="flex flex-col sm:flex-row gap-3">
+      <div className="m3-card p-3.5">
         <div className="relative flex-1 group">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-500 transition-colors" />
+          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" />
           <input
             type="text"
             value={busca}
             onChange={e => setBusca(e.target.value)}
             placeholder="Pesquisar departamento..."
-            className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200 rounded-lg text-sm text-slate-700 font-medium outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50 transition-all placeholder:text-slate-400 shadow-sm"
+            className="m3-input-pill w-full pl-9 pr-4 text-xs"
           />
         </div>
       </div>
@@ -214,30 +215,30 @@ export default function DepartamentosPage({ onNavigate }: DepartamentosPageProps
       {/* Conteúdo */}
       {loading ? (
         <div className="flex justify-center items-center py-24">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--m3-primary)]" />
         </div>
       ) : filtrados.length === 0 ? (
-        <div className="bg-white border-2 border-dashed border-slate-200 rounded-lg p-16 flex flex-col items-center justify-center text-center gap-6">
-          <div className="w-20 h-20 rounded-xl bg-slate-50 flex items-center justify-center">
-            <Layers size={32} className="text-slate-300" />
+        <div className="m3-card border-dashed p-16 flex flex-col items-center justify-center text-center gap-5">
+          <div className="w-16 h-16 rounded-2xl bg-[var(--m3-surface-low)] flex items-center justify-center">
+            <Layers size={28} className="text-[var(--m3-on-surface-variant)]" />
           </div>
           <div className="max-w-xs">
-            <p className="font-bold text-slate-700 text-lg">
+            <p className="font-semibold text-[var(--m3-on-surface)] text-base">
               {busca ? 'Nenhum resultado' : 'Estrutura vazia'}
             </p>
-            <p className="text-sm text-slate-400 mt-2">
+            <p className="text-xs text-[var(--m3-on-surface-variant)] mt-1.5">
               {busca ? 'Ajuste sua busca ou limpe o filtro para ver os departamentos.' : 'Crie a estrutura do seu escritório para gerenciar equipe e obrigações.'}
             </p>
           </div>
           {!busca && (
-            <p className="text-xs text-slate-400 flex items-center gap-2">
-              <span className="inline-block size-3 border-2 border-slate-200 border-t-blue-500 rounded-full animate-spin" />
+            <p className="text-xs text-[var(--m3-on-surface-variant)] flex items-center gap-2">
+              <span className="inline-block size-3 border-2 border-[var(--m3-outline-variant)] border-t-[var(--m3-primary)] rounded-full animate-spin" />
               Configurando estrutura...
             </p>
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           <AnimatePresence>
             {filtrados.map(d => {
               const mCount = getMembrosCount(d.id);
@@ -251,38 +252,38 @@ export default function DepartamentosPage({ onNavigate }: DepartamentosPageProps
                   initial={{ opacity: 0, scale: 0.97 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.97 }}
-                  className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4 shadow-sm hover:shadow-md hover:border-blue-200 transition-all group"
+                  className="m3-card p-5 flex flex-col gap-4 hover:border-[var(--m3-primary)]/40 transition-all group"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-lg flex items-center justify-center text-sm font-bold shrink-0 shadow-sm"
-                        style={{ backgroundColor: d.cor || '#2563eb', color: 'white' }}>
+                      <div className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold shrink-0"
+                        style={{ backgroundColor: d.cor || 'var(--m3-primary)', color: 'white' }}>
                         {(d.nome || '??').slice(0, 1).toUpperCase()}
                       </div>
                       <div className="min-w-0">
-                        <h4 className="font-bold text-slate-900 truncate text-sm leading-tight">
+                        <h4 className="font-semibold text-[var(--m3-on-surface)] truncate text-sm leading-tight">
                           {d.nome}
                         </h4>
                         {lider ? (
                           <div className="flex items-center gap-1.5 mt-0.5">
-                            <span className="text-[10px] font-semibold text-blue-600">Líder: {lider.nome}</span>
+                            <span className="text-[11px] font-medium text-[var(--m3-primary)]">Líder: {lider.nome}</span>
                           </div>
                         ) : (
-                          <p className="text-[10px] text-slate-400 font-medium mt-0.5 italic">Sem líder definido</p>
+                          <p className="text-[11px] text-[var(--m3-on-surface-variant)] mt-0.5 italic">Sem líder definido</p>
                         )}
                       </div>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         onClick={() => handleEditar(d)}
-                        className="p-1.5 rounded-lg hover:bg-blue-50 text-slate-400 hover:text-blue-600 transition-colors"
+                        className="p-1.5 rounded-full hover:bg-[var(--m3-primary-container)] text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-primary)] transition-colors"
                         title="Editar"
                       >
                         <Edit2 size={14} />
                       </button>
                       <button
                         onClick={() => handleTentativaDeletar(d)}
-                        className="p-1.5 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-colors"
+                        className="p-1.5 rounded-full hover:bg-[var(--m3-error-container)] text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-error)] transition-colors"
                         title="Excluir"
                       >
                         <Trash2 size={14} />

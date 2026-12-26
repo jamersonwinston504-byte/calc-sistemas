@@ -203,32 +203,32 @@ export default function ClientesPage({ onNavigate }: ClientesPageProps) {
   );
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      {/* cabeçalho */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6">
+    <div className="max-w-7xl mx-auto space-y-5">
+      {/* Cabeçalho — Google Material 3 */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-3 mb-3">
-            <div className="flex items-center gap-2"><h2 className="text-2xl font-bold text-slate-800">Clientes</h2><PageHelp title="Clientes" description="Centraliza o cadastro das empresas e pessoas atendidas pelo escritório e os acessos ao portal do cliente." items={["Mantenha identificação, contatos e enquadramento atualizados.", "Use o cadastro nos vínculos, processos, tarefas e solicitações.", "Gerencie o acesso individual ao portal do cliente."]} /></div>
+          <div className="flex items-center gap-2">
+            <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Clientes</h2>
+            <PageHelp title="Clientes" description="Centraliza o cadastro das empresas e pessoas atendidas pelo escritório e os acessos ao portal do cliente." items={["Mantenha identificação, contatos e enquadramento atualizados.", "Use o cadastro nos vínculos, processos, tarefas e solicitações.", "Gerencie o acesso individual ao portal do cliente."]} />
           </div>
-          <div className="flex items-center gap-4 ml-1 flex-wrap">
-            <p className="text-slate-500 text-[13px] font-medium">
-              {clientes.length} Cliente{clientes.length !== 1 ? 's' : ''} cadastrado{clientes.length !== 1 ? 's' : ''}
+          <div className="flex items-center gap-3 mt-0.5 flex-wrap">
+            <p className="text-slate-500 text-[13px] tabular-nums">
+              {clientes.length} cliente{clientes.length !== 1 ? 's' : ''} cadastrado{clientes.length !== 1 ? 's' : ''}
             </p>
             {planLimiteClientes > 0 && (
-              <div className="flex items-center gap-2.5">
-                <div className="h-1.5 w-24 bg-slate-100 rounded-full overflow-hidden">
+              <div className="flex items-center gap-2">
+                <div className="h-1.5 w-24 bg-[var(--m3-surface-container)] rounded-full overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all ${clientes.length >= planLimiteClientes
-                        ? 'bg-rose-500'
+                        ? 'bg-[var(--m3-error)]'
                         : clientes.length >= planLimiteClientes * 0.8
-                          ? 'bg-amber-400'
-                          : 'bg-blue-500'
+                          ? 'bg-[var(--m3-warning)]'
+                          : 'bg-[var(--m3-primary)]'
                       }`}
                     style={{ width: `${Math.min(100, (clientes.length / planLimiteClientes) * 100)}%` }}
                   />
                 </div>
-                <span className={`text-[11px] font-semibold ${clientes.length >= planLimiteClientes ? 'text-rose-500' : 'text-slate-500'
-                  }`}>
+                <span className={`text-xs font-semibold tabular-nums ${clientes.length >= planLimiteClientes ? 'text-[var(--m3-error)]' : 'text-slate-500'}`}>
                   {clientes.length}/{planLimiteClientes}
                 </span>
               </div>
@@ -237,56 +237,56 @@ export default function ClientesPage({ onNavigate }: ClientesPageProps) {
         </div>
         <button
           id="step-clients-add"
+          type="button"
           onClick={handleNovoCliente}
-          className="flex w-full sm:w-auto items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2.5 rounded-lg transition-all shadow-sm shadow-blue-200/50 text-xs"
+          className="m3-btn-filled w-full sm:w-auto"
         >
-          <UserPlus size={16} />
+          <UserPlus size={15} />
           Novo cliente
         </button>
       </div>
 
-      <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
-        {([
-          { id: 'ativos', label: 'Ativos', total: totalAtivos },
-          { id: 'inativos', label: 'Inativos', total: totalInativos },
-        ] as const).map((aba) => (
-          <button
-            key={aba.id}
-            onClick={() => setAbaStatus(aba.id)}
-            className={`flex items-center gap-2 rounded-md px-4 py-2 text-xs font-bold transition-all ${
-              abaStatus === aba.id
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
-            }`}
-          >
-            {aba.label}
-            <span className={`rounded-full px-2 py-0.5 text-[10px] ${abaStatus === aba.id ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}`}>
-              {aba.total}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {/* filtros */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={busca}
-            onChange={e => setBusca(e.target.value)}
-            placeholder="Buscar por nome, CPF/CNPJ ou e-mail..."
-            className="w-full pl-9 pr-4 py-2.5 border border-slate-200 rounded-lg text-sm text-slate-700 font-medium outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50 transition-all bg-white placeholder:text-slate-400 shadow-sm"
-          />
+      {/* Barra de Abas e Filtros M3 */}
+      <div className="m3-card p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="inline-flex items-center gap-1.5">
+          {([
+            { id: 'ativos', label: 'Ativos', total: totalAtivos },
+            { id: 'inativos', label: 'Inativos', total: totalInativos },
+          ] as const).map((aba) => (
+            <button
+              key={aba.id}
+              type="button"
+              onClick={() => setAbaStatus(aba.id)}
+              className={`m3-pill ${abaStatus === aba.id ? 'm3-pill-active' : ''}`}
+            >
+              {aba.label}
+              <span className={`rounded-full px-1.5 py-0.2 text-[11px] tabular-nums ${abaStatus === aba.id ? 'bg-white/60 text-[var(--m3-on-primary-container)]' : 'bg-white text-slate-500'}`}>
+                {aba.total}
+              </span>
+            </button>
+          ))}
         </div>
-        <select
-          value={filtroRegime}
-          onChange={e => setFiltroRegime(e.target.value)}
-          className="w-full sm:w-auto border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 font-medium outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50 transition-all bg-white sm:min-w-[200px] shadow-sm cursor-pointer"
-        >
-          <option value="">Todos os regimes</option>
-          {REGIMES.map(r => <option key={r} value={r}>{r}</option>)}
-        </select>
+
+        <div className="flex flex-col sm:flex-row gap-2.5 flex-1 lg:max-w-xl">
+          <div className="relative flex-1">
+            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={busca}
+              onChange={e => setBusca(e.target.value)}
+              placeholder="Buscar por nome, CPF/CNPJ ou e-mail..."
+              className="m3-input-pill w-full pl-10 pr-4 py-2 text-[13px]"
+            />
+          </div>
+          <select
+            value={filtroRegime}
+            onChange={e => setFiltroRegime(e.target.value)}
+            className="w-full sm:w-auto rounded-full border border-[var(--m3-outline-variant)] px-4 py-2 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:border-[var(--m3-primary)] bg-white sm:min-w-[180px] cursor-pointer"
+          >
+            <option value="">Todos os regimes</option>
+            {REGIMES.map(r => <option key={r} value={r}>{r}</option>)}
+          </select>
+        </div>
       </div>
 
       {/* conteúdo */}

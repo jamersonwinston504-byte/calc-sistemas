@@ -139,37 +139,35 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8 pb-24">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="flex items-center gap-4">
+    <div className="max-w-5xl mx-auto space-y-6 pb-20">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
           <button
             onClick={() => onNavigate('dashboard')}
-            className="group p-3 hover:bg-slate-100 rounded-lg transition-all active:scale-95 border border-transparent hover:border-slate-200"
+            className="group p-2.5 hover:bg-[var(--m3-surface-container)] rounded-full transition-colors border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-lowest)]"
           >
-            <ArrowLeft size={20} className="text-slate-400 group-hover:text-slate-900 transition-colors" />
+            <ArrowLeft size={18} className="text-[var(--m3-on-surface-variant)] group-hover:text-[var(--m3-on-surface)] transition-colors" />
           </button>
           <div>
-            <div className="flex items-center gap-2"><h1 className="text-2xl font-bold text-slate-800">Perfil</h1><PageHelp title="Perfil do escritório" description="Mantenha os dados institucionais usados na identificação do escritório e na comunicação com os clientes." items={["Revise contatos, endereço e informações cadastrais.", "Esses dados podem aparecer no portal e em documentos gerados.", "Mantenha as informações atualizadas para facilitar o atendimento."]} /></div>
-            <div className="flex items-center gap-2 mt-1">
-              <span className="text-slate-500 text-[10px] font-medium">Gerencie suas informações e as do seu escritório</span>
-            </div>
+            <div className="flex items-center gap-2"><h1 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Perfil</h1><PageHelp title="Perfil do escritório" description="Mantenha os dados institucionais usados na identificação do escritório e na comunicação com os clientes." items={["Revise contatos, endereço e informações cadastrais.", "Esses dados podem aparecer no portal e em documentos gerados.", "Mantenha as informações atualizadas para facilitar o atendimento."]} /></div>
+            <p className="text-[var(--m3-on-surface-variant)] text-[13px] mt-0.5">Gerencie suas informações e as do seu escritório</p>
           </div>
         </div>
 
-        <div className="flex bg-slate-50 p-1.5 rounded-lg border border-slate-200 shadow-sm">
+        <div className="inline-flex items-center rounded-full bg-[var(--m3-surface-container)] p-1 border border-[var(--m3-outline-variant)]">
           {[
-            { id: 'pessoais', label: 'Dados Pessoais', icon: <User size={14} />, restricted: false },
+            { id: 'pessoais', label: 'Dados pessoais', icon: <User size={14} />, restricted: false },
             { id: 'empresa', label: 'Escritório', icon: <Briefcase size={14} />, restricted: false }
           ].map(tab => (
             <button
               key={tab.id}
               id={tab.id === 'empresa' ? 'step-tab-office' : undefined}
               onClick={() => !tab.restricted && setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-md text-xs font-semibold transition-all ${activeTab === tab.id
-                ? 'bg-white text-slate-800 shadow-sm border border-slate-200'
+              className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${activeTab === tab.id
+                ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
                 : tab.restricted
                 ? 'text-slate-300 cursor-not-allowed'
-                : 'text-slate-500 hover:text-slate-700 hover:bg-slate-100'
+                : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)]'
               }`}
             >
               {tab.icon}
@@ -180,32 +178,32 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8">
-          <div className="bg-white border border-slate-200 rounded-lg shadow-sm">
+          <div className="m3-card">
             {activeTab === 'pessoais' && (
-              <div className="p-6 md:p-8 space-y-8">
-                <div className="flex items-center gap-6 pb-6 border-b border-slate-100">
+              <div className="p-6 md:p-7 space-y-6">
+                <div className="flex items-center gap-5 pb-5 border-b border-[var(--m3-outline-variant)]">
                   <div className="relative group/avatar">
-                    <div className="h-20 w-20 rounded-full bg-slate-50 flex items-center justify-center text-slate-400 border border-slate-200 overflow-hidden group-hover/avatar:border-blue-500 transition-colors">
+                    <div className="h-20 w-20 rounded-full bg-[var(--m3-surface-low)] flex items-center justify-center text-[var(--m3-on-surface-variant)] border border-[var(--m3-outline-variant)] overflow-hidden group-hover/avatar:border-[var(--m3-primary)] transition-colors">
                       {userPhoto ? (
                         <img src={userPhoto} alt="Perfil" className="w-full h-full object-cover" />
                       ) : (
                         <User size={32} />
                       )}
                     </div>
-                    <label className="absolute -bottom-1 -right-1 h-8 w-8 bg-white border border-slate-200 text-slate-600 rounded-full flex items-center justify-center cursor-pointer shadow-sm hover:bg-slate-50 transition-colors">
+                    <label className="absolute -bottom-1 -right-1 h-8 w-8 bg-[var(--m3-surface-lowest)] border border-[var(--m3-outline-variant)] text-[var(--m3-on-surface-variant)] rounded-full flex items-center justify-center cursor-pointer hover:bg-[var(--m3-surface-container)] transition-colors">
                       <Camera size={14} />
                       <input type="file" className="hidden" accept="image/*" onChange={(e) => handleFileChange(e, setUserPhoto)} />
                     </label>
                   </div>
                   <div>
-                    <h3 className="text-sm font-semibold text-slate-800">Identidade Visual</h3>
-                    <p className="text-xs text-slate-500 mt-1">Sua foto profissional será exibida nos relatórios e header.</p>
+                    <h3 className="text-sm font-semibold text-[var(--m3-on-surface)]">Identidade visual</h3>
+                    <p className="text-xs text-[var(--m3-on-surface-variant)] mt-1">Sua foto profissional será exibida nos relatórios e no topo do sistema.</p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   {[
                     { label: 'Nome Completo', value: safePersonalData.fullName || currentUser?.displayName || '', setter: (v: string) => setPersonalData(p => p ? ({ ...p, fullName: v }) : null), placeholder: 'Seu nome completo' },
                     { label: 'E-mail Profissional', value: currentUser?.email || safePersonalData.email || '', setter: null, placeholder: 'email@exemplo.com', readOnly: true },
@@ -213,30 +211,30 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     { label: 'CPF', value: safePersonalData.cpf || '', setter: (v: string) => setPersonalData(p => p ? ({ ...p, cpf: maskCPF(v) }) : null), placeholder: '000.000.000-00' }
                   ].map((field, i) => (
                     <div key={i} className="space-y-1.5">
-                      <label className="block text-xs font-semibold text-slate-600">{field.label}</label>
+                      <label className="block text-xs font-semibold text-[var(--m3-on-surface-variant)]">{field.label}</label>
                       <input
                         type="text"
                         placeholder={field.placeholder}
                         value={field.value}
                         readOnly={field.readOnly}
                         onChange={(e) => field.setter && field.setter(e.target.value)}
-                        className={`w-full border rounded-lg px-3 py-2 text-sm outline-none transition-all ${
+                        className={`w-full border rounded-xl px-3.5 py-2 text-sm outline-none transition-all ${
                           field.readOnly 
-                            ? 'bg-slate-50 text-slate-500 border-slate-200 cursor-not-allowed' 
-                            : 'bg-white text-slate-800 border-slate-300 focus:border-blue-500 focus:ring-1 focus:ring-blue-500'
+                            ? 'bg-[var(--m3-surface-low)] text-[var(--m3-on-surface-variant)] border-[var(--m3-outline-variant)] cursor-not-allowed' 
+                            : 'bg-[var(--m3-surface-lowest)] text-[var(--m3-on-surface)] border-[var(--m3-outline-variant)] focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary-container)]'
                         }`}
                       />
                     </div>
                   ))}
                 </div>
 
-                <div className="flex justify-end pt-4">
+                <div className="flex justify-end pt-3">
                   <button
                     onClick={handleSave}
-                    className="bg-blue-600 text-white px-8 py-2.5 rounded-lg text-sm font-bold shadow-md hover:bg-blue-700 transition-all flex items-center gap-2 active:scale-95"
+                    className="m3-btn-filled h-10 px-6 text-xs"
                   >
                     {showSavedFeedback ? <Check size={16} /> : <Save size={16} />}
-                    {showSavedFeedback ? 'Salvo com Sucesso!' : 'Salvar Alterações'}
+                    {showSavedFeedback ? 'Salvo com sucesso!' : 'Salvar alterações'}
                   </button>
                 </div>
               </div>
@@ -347,13 +345,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   </div>
                 </div>
 
-                <div className="flex justify-end pt-4">
+                <div className="flex justify-end pt-3">
                   <button
                     onClick={handleSave}
-                    className="bg-blue-600 text-white px-8 py-2.5 rounded-lg text-sm font-bold shadow-md hover:bg-blue-700 transition-all flex items-center gap-2 active:scale-95"
+                    className="m3-btn-filled h-10 px-6 text-xs"
                   >
                     {showSavedFeedback ? <Check size={16} /> : <Save size={16} />}
-                    {showSavedFeedback ? 'Salvo com Sucesso!' : 'Salvar Alterações'}
+                    {showSavedFeedback ? 'Salvo com sucesso!' : 'Salvar alterações'}
                   </button>
                 </div>
               </div>
@@ -361,20 +359,20 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           </div>
         </div>
 
-        <div className="lg:col-span-4 space-y-6">
-          <div className="bg-white border border-slate-200 rounded-lg p-6 space-y-4">
-            <h4 className="text-sm font-semibold text-slate-800">Recursos Adicionais</h4>
+        <div className="lg:col-span-4 space-y-5">
+          <div className="m3-card p-6 space-y-4">
+            <h4 className="text-sm font-semibold text-[var(--m3-on-surface)]">Recursos adicionais</h4>
             <button
               onClick={() => window.open('https://calcsistemas.com.br/privacidade', '_blank')}
-              className="w-full py-2.5 bg-white border border-slate-200 text-slate-600 text-xs font-semibold rounded-lg hover:bg-slate-50 transition-colors flex items-center justify-center gap-2"
+              className="w-full m3-btn-outlined h-10 text-xs"
             >
-              <ShieldCheck size={14} className="text-emerald-500" />
-              Política de Privacidade
+              <ShieldCheck size={14} className="text-emerald-600" />
+              Política de privacidade
             </button>
           </div>
 
-          <div className="bg-slate-50 border border-slate-200 rounded-lg p-6 flex flex-col items-center text-center space-y-4">
-            <div className="h-10 w-10 bg-white border border-slate-200 rounded-full flex items-center justify-center text-slate-400">
+          <div className="m3-card bg-[var(--m3-surface-low)] p-6 flex flex-col items-center text-center space-y-4">
+            <div className="h-10 w-10 bg-[var(--m3-surface-lowest)] border border-[var(--m3-outline-variant)] rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)]">
               <HelpCircle size={20} />
             </div>
             <div>

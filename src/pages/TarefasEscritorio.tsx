@@ -165,98 +165,143 @@ export default function TarefasEscritorio({ initialTaskId }: { initialTaskId?: s
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="space-y-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold tracking-tight text-slate-800">Tarefas do Escritório</h2>
+              <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Tarefas do Escritório</h2>
               <PageHelp title="Tarefas do Escritório" description="Use para ações internas e pontuais que precisam ser executadas uma vez, estejam ou não ligadas a clientes." items={["Pode ser uma tarefa geral do escritório.", "Também pode acompanhar a execução cliente por cliente.", "Não cria recorrência automática nem substitui obrigações legais."]} />
             </div>
-            <p className="mt-0.5 text-[10px] font-medium text-slate-500">Ações pontuais da equipe, com ou sem acompanhamento por cliente.</p>
+            <p className="mt-0.5 text-[13px] text-slate-500">Ações pontuais da equipe, com ou sem acompanhamento por cliente.</p>
           </div>
-          <button onClick={() => setModalNova(true)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700 active:scale-95">
-            <Plus size={16} /> Nova tarefa
+          <button onClick={() => setModalNova(true)} className="m3-btn-filled">
+            <Plus size={15} /> Nova tarefa
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {[
-            { label: 'Pendentes', value: totais.pendentes, icon: Circle, cor: 'text-slate-600', bg: 'bg-slate-100' },
-            { label: 'Em andamento', value: totais.andamento, icon: Clock3, cor: 'text-blue-600', bg: 'bg-blue-50' },
-            { label: 'Atrasadas', value: totais.atrasadas, icon: AlertTriangle, cor: 'text-rose-600', bg: 'bg-rose-50' },
-            { label: 'Concluídas', value: totais.concluidas, icon: CheckCircle2, cor: 'text-emerald-600', bg: 'bg-emerald-50' },
-          ].map(card => (
-            <div key={card.label} className="relative overflow-hidden rounded-xl border border-slate-200 bg-white p-4 transition-all hover:border-slate-300">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="mb-2 text-[9px] font-semibold text-slate-400">{card.label}</p>
-                  <p className="text-xl font-bold tracking-tight text-slate-900">{card.value}</p>
-                </div>
-                <div className={`rounded-xl border border-slate-100 p-2 ${card.bg} ${card.cor}`}><card.icon size={18} /></div>
-              </div>
-            </div>
-          ))}
+        {/* Faixa Unificada de KPIs M3 */}
+        <div className="m3-kpi-strip">
+          <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--m3-outline-variant)]">
+            {[
+              { id: 'pendente', label: 'Pendentes', sub: 'Aguardando execução', value: totais.pendentes, cor: 'text-[var(--m3-on-surface)]' },
+              { id: 'em_andamento', label: 'Em andamento', sub: 'Em execução pela equipe', value: totais.andamento, cor: 'text-[var(--m3-primary)]' },
+              { id: 'atrasadas', label: 'Atrasadas', sub: 'Fora do prazo previsto', value: totais.atrasadas, cor: 'text-[var(--m3-error)]' },
+              { id: 'concluido', label: 'Concluídas', sub: 'Finalizadas', value: totais.concluidas, cor: 'text-[var(--m3-success)]' },
+            ].map(card => (
+              <button
+                key={card.label}
+                type="button"
+                onClick={() => setFiltro(filtro === card.id ? 'todas' : (card.id as typeof filtro))}
+                className={`p-5 text-left transition-colors ${
+                  filtro === card.id ? 'bg-[var(--m3-primary-container)]/40' : 'hover:bg-[var(--m3-surface-low)]/60'
+                }`}
+              >
+                <p className="text-xs font-medium text-slate-500">{card.label}</p>
+                <p className={`mt-1.5 text-[24px] font-bold tracking-tight tabular-nums ${card.cor}`}>{card.value}</p>
+                <p className="mt-1 text-xs text-slate-500">{card.sub}</p>
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="relative flex-1">
-              <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input value={busca} onChange={event => setBusca(event.target.value)} placeholder="Buscar tarefa, responsável ou departamento..." className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-3 text-sm outline-none transition focus:border-blue-400 focus:bg-white" />
+        {/* Cartão Principal M3: Busca + Chips + Tabela Limpa */}
+        <div className="m3-card overflow-hidden">
+          <div className="p-4 sm:px-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between border-b border-[var(--m3-surface-low)]">
+            <div className="relative flex-1 max-w-md">
+              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input value={busca} onChange={event => setBusca(event.target.value)} placeholder="Buscar tarefa, responsável ou departamento..." className="m3-input-pill w-full py-2 pl-10 pr-4 text-[13px]" />
             </div>
-            <div className="flex items-center gap-1 overflow-x-auto rounded-lg bg-slate-100 p-1">
-              <Filter size={15} className="mx-2 shrink-0 text-slate-400" />
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
               {[
                 ['todas', 'Todas'], ['pendente', 'Pendentes'], ['em_andamento', 'Em andamento'], ['atrasadas', 'Atrasadas'], ['concluido', 'Concluídas'],
               ].map(([id, label]) => (
-                <button key={id} onClick={() => setFiltro(id as typeof filtro)} className={`whitespace-nowrap rounded-md px-3 py-2 text-xs font-bold transition ${filtro === id ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>{label}</button>
+                <button key={id} type="button" onClick={() => setFiltro(id as typeof filtro)} className={`m3-pill ${filtro === id ? 'm3-pill-active' : ''}`}>{label}</button>
               ))}
             </div>
           </div>
-        </div>
 
-        {loading ? (
-          <div className="flex min-h-64 items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" /></div>
-        ) : tarefasFiltradas.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-white py-20 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600"><ListChecks size={26} /></div>
-            <h2 className="mt-4 text-base font-bold text-slate-800">Nenhuma tarefa encontrada</h2>
-            <p className="mt-1 text-sm text-slate-500">Crie uma tarefa pontual para organizar uma ação do escritório.</p>
-          </div>
-        ) : (
-          <div className="grid gap-4 xl:grid-cols-2">
-            {tarefasFiltradas.map(tarefa => {
-              const progresso = progressoTarefa(tarefa);
-              const atrasada = tarefaAtrasada(tarefa);
-              return (
-                <button key={tarefa.id} onClick={() => setTarefaSelecionadaId(tarefa.id)} className="group rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${prioridadeConfig[tarefa.prioridade].classe}`}>{prioridadeConfig[tarefa.prioridade].label}</span>
-                        {atrasada && <span className="rounded-full border border-rose-100 bg-rose-50 px-2.5 py-1 text-[10px] font-bold text-rose-700">Atrasada</span>}
-                        {tarefa.status === 'concluido' && <span className="rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700">Concluída</span>}
-                      </div>
-                      <h3 className="mt-3 truncate text-base font-bold text-slate-900 group-hover:text-blue-700">{tarefa.titulo}</h3>
-                      <p className="mt-1 line-clamp-2 text-sm text-slate-500">{tarefa.descricao || 'Sem descrição adicional.'}</p>
-                    </div>
-                    <ChevronRight className="mt-1 shrink-0 text-slate-300 transition group-hover:translate-x-1 group-hover:text-blue-500" size={20} />
-                  </div>
-                  <div className="mt-5 grid grid-cols-2 gap-3 text-xs text-slate-500 sm:grid-cols-4">
-                    <span className="flex items-center gap-1.5"><CalendarDays size={14} /> {formatarData(tarefa.prazo)}</span>
-                    <span className="flex items-center gap-1.5 truncate"><UserRound size={14} /> {tarefa.responsavelNome || 'Sem responsável'}</span>
-                    <span className="flex items-center gap-1.5 truncate"><BriefcaseBusiness size={14} /> {tarefa.departamentoNome || 'Geral'}</span>
-                    <span className="flex items-center gap-1.5"><UsersRound size={14} /> {tarefa.escopo === 'clientes' ? `${tarefa.clientes.length} clientes` : 'Escritório'}</span>
-                  </div>
-                  <div className="mt-5">
-                    <div className="mb-2 flex items-center justify-between text-xs"><span className="font-semibold text-slate-500">Progresso</span><span className="font-bold text-slate-800">{progresso}%</span></div>
-                    <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full transition-all ${progresso === 100 ? 'bg-emerald-500' : 'bg-blue-600'}`} style={{ width: `${progresso}%` }} /></div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        )}
+          {loading ? (
+            <div className="flex min-h-64 items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--m3-primary)] border-t-transparent" /></div>
+          ) : tarefasFiltradas.length === 0 ? (
+            <div className="py-16 px-4 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--m3-surface-low)] text-slate-500"><ListChecks size={22} /></div>
+              <h3 className="mt-3.5 text-[15px] font-semibold text-[var(--m3-on-surface)]">Nenhuma tarefa encontrada</h3>
+              <p className="mt-1 text-xs text-slate-500">Crie uma tarefa pontual para organizar uma ação do escritório.</p>
+              <button type="button" onClick={() => setModalNova(true)} className="m3-btn-tonal mt-4">
+                <Plus size={14} /> Nova tarefa
+              </button>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[var(--m3-surface-low)] text-[11.5px] font-medium text-slate-500">
+                    <th className="py-3 px-5 font-medium">Tarefa</th>
+                    <th className="py-3 px-3 font-medium">Prioridade</th>
+                    <th className="py-3 px-3 font-medium hidden md:table-cell">Responsável</th>
+                    <th className="py-3 px-3 font-medium hidden lg:table-cell">Departamento</th>
+                    <th className="py-3 px-3 font-medium">Prazo</th>
+                    <th className="py-3 px-3 font-medium">Progresso</th>
+                    <th className="py-3 px-5 font-medium text-right">Ação</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--m3-surface-low)] text-[13px]">
+                  {tarefasFiltradas.map(tarefa => {
+                    const progresso = progressoTarefa(tarefa);
+                    const atrasada = tarefaAtrasada(tarefa);
+                    const isConcluida = tarefa.status === 'concluido';
+                    return (
+                      <tr
+                        key={tarefa.id}
+                        onClick={() => setTarefaSelecionadaId(tarefa.id)}
+                        className="cursor-pointer hover:bg-[var(--m3-surface-low)]/60 transition-colors"
+                      >
+                        <td className="py-3.5 px-5 max-w-[300px]">
+                          <div className="flex items-start gap-3">
+                            <span className={`mt-1 size-4 rounded-full border shrink-0 flex items-center justify-center ${isConcluida ? 'border-[var(--m3-success)] bg-[var(--m3-success)] text-white' : 'border-slate-300'}`}>
+                              {isConcluida && <CheckCircle2 size={11} />}
+                            </span>
+                            <div className="min-w-0">
+                              <p className={`font-semibold truncate ${isConcluida ? 'line-through text-slate-400' : 'text-[var(--m3-on-surface)]'}`}>{tarefa.titulo}</p>
+                              <p className="text-xs text-slate-500 truncate mt-0.5">
+                                {tarefa.descricao ? `${tarefa.descricao} · ` : ''}{tarefa.escopo === 'clientes' ? `${tarefa.clientes.length} clientes` : 'Escritório'}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-3 whitespace-nowrap">
+                          <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${prioridadeConfig[tarefa.prioridade].classe}`}>
+                            {prioridadeConfig[tarefa.prioridade].label}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-3 text-slate-600 hidden md:table-cell whitespace-nowrap">
+                          {tarefa.responsavelNome || 'Sem responsável'}
+                        </td>
+                        <td className="py-3.5 px-3 text-slate-500 hidden lg:table-cell whitespace-nowrap">
+                          {tarefa.departamentoNome || 'Geral'}
+                        </td>
+                        <td className={`py-3.5 px-3 tabular-nums font-medium whitespace-nowrap ${atrasada ? 'text-[var(--m3-error)]' : isConcluida ? 'text-[var(--m3-success)]' : 'text-[var(--m3-warning)]'}`}>
+                          {formatarData(tarefa.prazo)}
+                        </td>
+                        <td className="py-3.5 px-3 whitespace-nowrap">
+                          <div className="flex items-center gap-2.5 min-w-[110px]">
+                            <div className="h-1.5 flex-1 rounded-full bg-[var(--m3-surface-container)] overflow-hidden">
+                              <div className={`h-full rounded-full ${progresso === 100 ? 'bg-[var(--m3-success)]' : 'bg-[var(--m3-primary)]'}`} style={{ width: `${progresso}%` }} />
+                            </div>
+                            <span className="text-xs font-medium text-slate-500 tabular-nums">{progresso}%</span>
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                          <span className="text-xs font-semibold text-[var(--m3-primary)] hover:underline">Abrir</span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       <AnimatePresence>
         {modalNova && (
           <NovaTarefaModal
