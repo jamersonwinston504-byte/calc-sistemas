@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import PageHelp from './PageHelp';
 import {
   ArrowLeft,
+  ArrowRight,
   FileText,
   Layers,
   SplitSquareHorizontal,
@@ -680,23 +681,23 @@ export function FerramentasPdf({ onNavigate }: FerramentasPdfProps) {
               <div
                 key={tool.id}
                 onClick={() => handleToolSelect(tool.id as ToolType)}
-                className="relative m3-card text-center p-6 hover:border-[var(--m3-primary)]/50 transition-all cursor-pointer group flex flex-col items-center"
+                className="relative bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:shadow-[0_4px_12px_rgba(15,23,42,0.07)] rounded-2xl p-6 text-left transition-all cursor-pointer group flex flex-col"
               >
-                {tool.badge && (
-                  <span className="absolute top-4 right-4 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]">
-                    {tool.badge}
-                  </span>
-                )}
-                <div className="w-14 h-14 rounded-2xl bg-[var(--m3-primary-container)] flex items-center justify-center text-[var(--m3-on-primary-container)] mb-4 group-hover:scale-105 transition-transform">
-                  <tool.icon size={28} />
+                <div className="w-12 h-12 rounded-2xl bg-[var(--m3-primary-container)]/75 flex items-center justify-center text-[var(--m3-on-primary-container)] mb-4 group-hover:bg-[var(--m3-primary-container)] transition-colors">
+                  <tool.icon size={24} />
                 </div>
-                <h3 className="text-base font-semibold text-[var(--m3-on-surface)]">{tool.title}</h3>
-                <p className="text-xs text-[var(--m3-on-surface-variant)] mt-1.5 mb-5 min-h-[2rem] flex items-center justify-center">
+                <h3 className="text-[15px] font-semibold text-[var(--m3-on-surface)] group-hover:text-[var(--m3-primary)] transition-colors">
+                  {tool.title}
+                </h3>
+                <p className="text-xs text-[var(--m3-on-surface-variant)] mt-1.5 mb-5 leading-relaxed line-clamp-2">
                   {tool.desc}
                 </p>
-                <button className="w-full mt-auto m3-btn-tonal h-9 text-xs group-hover:bg-[var(--m3-primary)] group-hover:text-[var(--m3-on-primary)]">
-                  Começar
-                </button>
+                <div className="mt-auto pt-4 border-t border-[#f1f5f9] flex items-center justify-between w-full">
+                  <span className="text-xs font-semibold text-[var(--m3-on-surface-variant)] group-hover:text-[var(--m3-primary)] transition-colors">
+                    Começar
+                  </span>
+                  <ArrowRight size={15} className="text-[var(--m3-primary)] transition-transform duration-200 group-hover:translate-x-1" />
+                </div>
               </div>
             ))}
           </div>

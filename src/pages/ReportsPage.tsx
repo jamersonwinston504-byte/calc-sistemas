@@ -501,96 +501,106 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
   };
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+    <div className="max-w-7xl mx-auto space-y-5 pb-8">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <div className="mb-3 flex items-center gap-2"><h2 className="text-2xl font-bold text-slate-800">Central de relatórios</h2><PageHelp title="Central de relatórios" description="Reúne relatórios operacionais e gerenciais para acompanhar clientes, obrigações, processos e desempenho do escritório." items={["Escolha o relatório conforme a análise desejada.", "Use filtros antes de gerar ou exportar o resultado.", "Os dados refletem as informações registradas nos módulos do Calc."]} /></div>
-          <p className="text-slate-500 text-sm font-medium ml-1">
+          <div className="flex items-center gap-2"><h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Central de relatórios</h2><PageHelp title="Central de relatórios" description="Reúne relatórios operacionais e gerenciais para acompanhar clientes, obrigações, processos e desempenho do escritório." items={["Escolha o relatório conforme a análise desejada.", "Use filtros antes de gerar ou exportar o resultado.", "Os dados refletem as informações registradas nos módulos do Calc."]} /></div>
+          <p className="text-[var(--m3-on-surface-variant)] text-[13px] mt-0.5">
             Gerencie e visualize todo o histórico de cálculos do sistema.{' '}
-            <span className="text-blue-600 font-semibold">
-              Retenção: {retentionDays} dias {planStatus !== 'escritorio' && ' · Plano Escritório amplia para 365 dias'}.
+            <span className="text-[var(--m3-primary)] font-semibold tabular-nums">
+              Retenção: {retentionDays} dias{planStatus !== 'escritorio' ? ' · Plano Escritório amplia para 365 dias' : ''}.
             </span>
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="relative group">
-            <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-blue-600 transition-colors">
-              <Search size={18} />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative group flex-1 sm:flex-none">
+            <div className="absolute inset-y-0 left-3.5 flex items-center pointer-events-none text-[var(--m3-on-surface-variant)]">
+              <Search size={15} />
             </div>
             <input
               type="text"
               placeholder="Buscar relatórios..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-12 pr-6 py-3.5 bg-white border border-slate-200 rounded-md text-sm font-semibold text-slate-800 outline-none focus:ring-4 focus:ring-blue-50/50 focus:border-blue-600 transition-all w-80 shadow-sm"
+              className="m3-input-pill pl-10 pr-4 py-2 text-xs w-full sm:w-64"
             />
           </div>
-          <div className="flex items-center p-1 bg-slate-100/60 rounded-xl">
+          <div className="flex items-center gap-1 p-1 bg-[var(--m3-surface-low)] rounded-full">
             {(['all', 'pessoal', 'fiscal', 'gestao'] as const).map(v => (
-              <button key={v} onClick={() => { setFilterType(v); setCurrentPageIndex(1); }} className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${filterType === v ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
+              <button
+                key={v}
+                type="button"
+                onClick={() => { setFilterType(v); setCurrentPageIndex(1); }}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors ${filterType === v ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]' : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)]'}`}
+              >
                 {v === 'all' ? 'Todos' : v === 'pessoal' ? 'Pessoal' : v === 'fiscal' ? 'Fiscal' : 'Gestão'}
               </button>
             ))}
           </div>
-          <button onClick={() => setShowFilters(!showFilters)} className={`p-3.5 border rounded-md transition-all shadow-sm ${showFilters ? 'bg-blue-600 border-blue-600 text-white shadow-blue-200' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
-            <Filter size={20} />
+          <button
+            type="button"
+            onClick={() => setShowFilters(!showFilters)}
+            aria-label="Filtros avançados"
+            className={`p-2.5 rounded-full transition-colors ${showFilters ? 'bg-[var(--m3-primary)] text-white' : 'bg-white text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-low)] shadow-[0_1px_3px_rgba(15,23,42,0.04)]'}`}
+          >
+            <Filter size={16} />
           </button>
         </div>
       </div>
 
       <AnimatePresence>
         {showFilters && (
-          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden bg-slate-50 border border-slate-200 rounded-xl p-8 space-y-6">
-            <div className="flex items-center gap-2 mb-2">
-              <ListFilter size={18} className="text-blue-600" />
-              <h3 className="text-xs font-bold text-slate-900">Filtros avançados</h3>
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl p-6 space-y-5">
+            <div className="flex items-center gap-2">
+              <ListFilter size={16} className="text-[var(--m3-primary)]" />
+              <h3 className="text-xs font-semibold text-[var(--m3-on-surface)]">Filtros avançados</h3>
             </div>
-            <div className="flex flex-wrap items-end gap-6">
-              <div className="flex-1 min-w-[200px] space-y-2">
-                <label className="text-[10px] font-semibold text-slate-400">Período</label>
-                <select value={rangeType} onChange={(e) => setRangeType(e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-blue-600 transition-all shadow-sm">
+            <div className="flex flex-wrap items-end gap-4">
+              <div className="flex-1 min-w-[200px] space-y-1.5">
+                <label className="text-[11px] font-medium text-[var(--m3-on-surface-variant)]">Período</label>
+                <select value={rangeType} onChange={(e) => setRangeType(e.target.value)} className="w-full bg-[#F0F4F9] border-0 rounded-xl px-4 py-2.5 text-xs font-semibold text-[var(--m3-on-surface)] outline-none focus:bg-white focus:ring-2 focus:ring-[var(--m3-primary-container)] transition-all">
                   <option>Últimos 30 dias</option><option>Últimos 90 dias</option><option>Este Ano (2026)</option><option>Personalizado</option>
                 </select>
               </div>
               {rangeType === 'Personalizado' && (
                 <>
-                  <div className="flex-1 min-w-[150px] space-y-2">
-                    <label className="text-[10px] font-semibold text-slate-400">Data Inicial</label>
-                    <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-blue-600 transition-all shadow-sm" />
+                  <div className="flex-1 min-w-[150px] space-y-1.5">
+                    <label className="text-[11px] font-medium text-[var(--m3-on-surface-variant)]">Data Inicial</label>
+                    <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full bg-[#F0F4F9] border-0 rounded-xl px-4 py-2.5 text-xs font-semibold text-[var(--m3-on-surface)] outline-none focus:bg-white focus:ring-2 focus:ring-[var(--m3-primary-container)] tabular-nums" />
                   </div>
-                  <div className="flex-1 min-w-[150px] space-y-2">
-                    <label className="text-[10px] font-semibold text-slate-400">Data Final</label>
-                    <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-blue-600 transition-all shadow-sm" />
+                  <div className="flex-1 min-w-[150px] space-y-1.5">
+                    <label className="text-[11px] font-medium text-[var(--m3-on-surface-variant)]">Data Final</label>
+                    <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full bg-[#F0F4F9] border-0 rounded-xl px-4 py-2.5 text-xs font-semibold text-[var(--m3-on-surface)] outline-none focus:bg-white focus:ring-2 focus:ring-[var(--m3-primary-container)] tabular-nums" />
                   </div>
                 </>
               )}
-              <div className="flex-1 min-w-[200px] space-y-2">
-                <label className="text-[10px] font-semibold text-slate-400">Status</label>
-                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-blue-600 transition-all shadow-sm">
+              <div className="flex-1 min-w-[200px] space-y-1.5">
+                <label className="text-[11px] font-medium text-[var(--m3-on-surface-variant)]">Status</label>
+                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-full bg-[#F0F4F9] border-0 rounded-xl px-4 py-2.5 text-xs font-semibold text-[var(--m3-on-surface)] outline-none focus:bg-white focus:ring-2 focus:ring-[var(--m3-primary-container)] transition-all">
                   <option>Todos os Status</option><option>Finalizado</option><option>Rascunho</option>
                 </select>
               </div>
-              <div className="flex gap-3">
-                <button onClick={handleClearFilters} className="px-6 py-2.5 bg-white text-slate-600 text-xs font-bold rounded-xl border border-slate-200 hover:bg-slate-50 transition-all">Limpar</button>
-                <button onClick={handleApplyFilters} className="px-8 py-2.5 bg-blue-600 text-white text-xs font-bold rounded-xl hover:bg-blue-700 shadow-lg transition-all">Aplicar Filtros</button>
+              <div className="flex gap-2">
+                <button type="button" onClick={handleClearFilters} className="m3-btn-outlined h-9 px-4 text-xs">Limpar</button>
+                <button type="button" onClick={handleApplyFilters} className="m3-btn-filled h-9 px-5 text-xs">Aplicar filtros</button>
               </div>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      <div className="relative bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+      <div className="relative bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl overflow-hidden">
         <AnimatePresence>
           {selectedIds.length > 0 && (
-            <motion.div initial={{ y: -50, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -50, opacity: 0 }} className="absolute top-0 left-0 right-0 z-20 bg-blue-600 text-white px-8 py-4 flex items-center justify-between shadow-2xl">
+            <motion.div initial={{ y: -50, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -50, opacity: 0 }} className="absolute top-0 left-0 right-0 z-20 bg-[var(--m3-primary)] text-white px-6 py-3.5 flex items-center justify-between shadow-lg">
               <div className="flex items-center gap-4">
-                <span className="text-sm font-bold ">{selectedIds.length} itens selecionados</span>
+                <span className="text-xs font-semibold tabular-nums">{selectedIds.length} itens selecionados</span>
                 <div className="h-4 w-px bg-white/20"></div>
-                <button onClick={handlePrintSelected} className="flex items-center gap-2 hover:bg-white/10 px-3 py-1.5 rounded-lg transition-all text-xs font-bold "><Printer size={16} /> Imprimir</button>
-                <button onClick={handleExportCSV} className="flex items-center gap-2 hover:bg-white/10 px-3 py-1.5 rounded-lg transition-all text-xs font-bold "><Download size={16} /> CSV</button>
+                <button type="button" onClick={handlePrintSelected} className="flex items-center gap-2 hover:bg-white/10 px-3 py-1.5 rounded-full transition-colors text-xs font-semibold"><Printer size={15} /> Imprimir</button>
+                <button type="button" onClick={handleExportCSV} className="flex items-center gap-2 hover:bg-white/10 px-3 py-1.5 rounded-full transition-colors text-xs font-semibold"><Download size={15} /> CSV</button>
               </div>
-              <button onClick={handleBulkDelete} className="flex items-center gap-2 bg-rose-500 hover:bg-rose-600 px-4 py-2 rounded-xl transition-all text-xs font-bold shadow-lg"><Trash2 size={16} /> Excluir permanentemente</button>
+              <button type="button" onClick={handleBulkDelete} className="flex items-center gap-2 bg-rose-500 hover:bg-rose-600 px-4 py-1.5 rounded-full transition-colors text-xs font-semibold"><Trash2 size={15} /> Excluir permanentemente</button>
             </motion.div>
           )}
         </AnimatePresence>
@@ -599,23 +609,23 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
           {loading ? (
              <div className="flex flex-col py-12 px-8">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="animate-pulse bg-slate-100 rounded-xl h-12 w-full mb-3"></div>
+                <div key={i} className="animate-pulse bg-[#F0F4F9] rounded-xl h-12 w-full mb-3"></div>
               ))}
             </div>
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50/50 border-b border-slate-100">
-                  <th className="pl-6 pr-3 py-4 w-10 text-center"><input type="checkbox" className="size-4 rounded border-2 border-slate-300 text-blue-600 cursor-pointer" checked={selectedIds.length === paginatedReports.length && paginatedReports.length > 0} onChange={toggleSelectAll} /></th>
-                  <th className="px-4 py-4 text-[10px] font-bold text-slate-400">ID</th>
-                  <th className="px-4 py-4 text-[10px] font-bold text-slate-400">Cliente / Empresa</th>
-                  <th className="px-4 py-4 text-[10px] font-bold text-slate-400 text-center">Módulo & Tipo</th>
-                  <th className="px-4 py-4 text-[10px] font-bold text-slate-400 text-center">Data</th>
-                  <th className="px-4 py-4 text-[10px] font-bold text-slate-400 text-right">Valor</th>
-                  <th className="pl-4 pr-6 py-4 text-[10px] font-bold text-slate-400 text-right">Ações</th>
+                <tr className="bg-[#F8FAFD] border-b border-[#eef2f6]">
+                  <th className="pl-6 pr-3 py-3.5 w-10 text-center"><input type="checkbox" className="size-4 rounded border-2 border-slate-300 accent-[var(--m3-primary)] cursor-pointer" checked={selectedIds.length === paginatedReports.length && paginatedReports.length > 0} onChange={toggleSelectAll} /></th>
+                  <th className="px-4 py-3.5 text-[11px] font-semibold text-[var(--m3-on-surface-variant)]">ID</th>
+                  <th className="px-4 py-3.5 text-[11px] font-semibold text-[var(--m3-on-surface-variant)]">Cliente / Empresa</th>
+                  <th className="px-4 py-3.5 text-[11px] font-semibold text-[var(--m3-on-surface-variant)] text-center">Módulo &amp; Tipo</th>
+                  <th className="px-4 py-3.5 text-[11px] font-semibold text-[var(--m3-on-surface-variant)] text-center">Data</th>
+                  <th className="px-4 py-3.5 text-[11px] font-semibold text-[var(--m3-on-surface-variant)] text-right">Valor</th>
+                  <th className="pl-4 pr-6 py-3.5 text-[11px] font-semibold text-[var(--m3-on-surface-variant)] text-right">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-50">
+              <tbody className="divide-y divide-[#f1f5f9]">
                 {paginatedReports.map((report) => (
                   <tr key={report.id} className={`group transition-all duration-300 hover:bg-blue-50/30 ${selectedIds.includes(report.id) ? 'bg-blue-50/50' : ''}`}>
                     <td className="pl-6 pr-3 py-3 text-center"><input type="checkbox" className="size-4 rounded border-2 border-slate-300 text-blue-600 cursor-pointer" checked={selectedIds.includes(report.id)} onChange={() => toggleSelect(report.id)} /></td>
