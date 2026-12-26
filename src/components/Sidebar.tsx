@@ -10,9 +10,7 @@ import {
   Building2,
   Briefcase,
   Settings,
-  CreditCard,
   HelpCircle,
-  LogOut,
   Receipt,
   Contact,
   BarChart3,
@@ -20,16 +18,15 @@ import {
   DollarSign,
   ChevronDown,
   ChevronRight,
-  BookOpen,
   Lock,
   FileUp,
   ClipboardList,
   CalendarRange,
   ScanSearch,
+  Building,
 } from 'lucide-react';
 import { Page } from '../types';
 import { useAuth } from '../contexts/AuthContext';
-import { auth } from '../services/firebase';
 
 interface SidebarProps {
   currentPage: Page;
@@ -102,19 +99,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const { userData, isModuloBloqueado } = useAuth();
 
-  const isOnCalculatorPage =
-    ['calculadoraFiscal', 'calculadoraPessoal', 'gestaoAvancada', 'reports'].includes(currentPage) ||
+  const isOnToolsPage =
+    [
+      'calculadoraFiscal',
+      'calculadoraPessoal',
+      'gestaoAvancada',
+      'reports',
+      'ferramentas-pdf',
+    ].includes(currentPage) ||
     FISCAL_CALCULATORS.includes(currentPage) ||
     PESSOAL_CALCULATORS.includes(currentPage) ||
     GESTAO_CALCULATORS.includes(currentPage);
 
-  const isOnSubscriptionPage = ['pricing', 'minha-assinatura'].includes(currentPage);
-  const isOnSupportPage = ['central-ajuda', 'base-juridica', 'guias-manuais'].includes(currentPage);
+  const isOnOfficePage = ['equipe', 'departamentos', 'profile'].includes(currentPage);
 
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
-    'calculators-group': isOnCalculatorPage,
-    'subscription-group': isOnSubscriptionPage,
-    suporte: isOnSupportPage,
+    'tools-group': isOnToolsPage,
+    'office-group': isOnOfficePage,
   });
 
   const toggleSection = (id: string) => {
@@ -146,23 +147,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
       ],
     },
     {
-      id: 'fiscal-calculos',
-      title: 'Fiscal & Cálculos',
+      id: 'fiscal-ferramentas',
+      title: 'Fiscal & Ferramentas',
       items: [
         { id: 'monitor-fiscal', label: 'Monitor Fiscal', icon: ShieldCheck },
-        { id: 'auditoria-icms-st-al', label: 'Auditoria — Alagoas', icon: ScanSearch },
+        { id: 'auditoria-icms-st-al', label: 'Auditoria', icon: ScanSearch },
         {
-          id: 'calculators-group',
-          label: 'Calculadoras',
+          id: 'tools-group',
+          label: 'Calculadoras & PDF',
           icon: Calculator,
           children: [
             { id: 'calculadoraFiscal', label: 'Fiscais', icon: Receipt },
             { id: 'calculadoraPessoal', label: 'DP / Pessoal', icon: Contact },
             { id: 'gestaoAvancada', label: 'Gestão / Contábil', icon: BarChart3 },
             { id: 'reports', label: 'Relatórios', icon: FileText },
+            { id: 'ferramentas-pdf', label: 'Utilitários PDF/XML', icon: Zap },
           ],
         },
-        { id: 'ferramentas-pdf', label: 'Utilitários', icon: Zap },
       ],
     },
     {
@@ -171,31 +172,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
       items: [
         { id: 'financeiro', label: 'Financeiro', icon: DollarSign },
         { id: 'clientes', label: 'Clientes', icon: Building2 },
-        { id: 'equipe', label: 'Equipe', icon: Users },
-        { id: 'departamentos', label: 'Departamentos', icon: Briefcase },
-        { id: 'profile', label: 'Perfil Escritório', icon: Settings },
-      ],
-    },
-  ];
-
-  const bottomMenuItems: MenuItem[] = [
-    {
-      id: 'subscription-group',
-      label: 'Assinatura',
-      icon: CreditCard,
-      children: [
-        { id: 'pricing', label: 'Planos', icon: CreditCard },
-        { id: 'minha-assinatura', label: 'Minha Assinatura', icon: Receipt },
-      ],
-    },
-    {
-      id: 'suporte',
-      label: 'Suporte',
-      icon: HelpCircle,
-      children: [
-        { id: 'central-ajuda', label: 'Central de ajuda', icon: HelpCircle },
-        { id: 'base-juridica', label: 'Base jurídica', icon: FileText },
-        { id: 'guias-manuais', label: 'Guias e manuais', icon: BookOpen },
+        {
+          id: 'office-group',
+          label: 'Escritório',
+          icon: Building,
+          children: [
+            { id: 'equipe', label: 'Equipe', icon: Users },
+            { id: 'departamentos', label: 'Departamentos', icon: Briefcase },
+            { id: 'profile', label: 'Perfil Escritório', icon: Settings },
+          ],
+        },
       ],
     },
   ];
@@ -234,7 +220,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             }
           }}
           className={`w-full flex items-center rounded-md transition-colors duration-150 group relative
-            ${!isSidebarOpen ? 'justify-center p-2.5' : `gap-2.5 px-3 py-2 ${isChild ? 'pl-9 py-1.5' : ''}`}
+            ${!isSidebarOpen ? 'justify-center p-2' : `gap-2.5 px-3 py-1.5 ${isChild ? 'pl-9' : ''}`}
             ${
               isActive && !hasChildren
                 ? 'bg-blue-50 text-blue-700 font-semibold'
@@ -248,12 +234,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
         >
           {/* Indicador lateral sutil para item ativo */}
           {isActive && !hasChildren && isSidebarOpen && (
-            <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-blue-600" />
+            <span className="absolute left-0 top-1 bottom-1 w-[3px] rounded-r bg-blue-600" />
           )}
 
           <div className="relative shrink-0">
             <Icon
-              size={isChild ? 15 : 16}
+              size={isChild ? 14 : 15}
               strokeWidth={isActive ? 2 : 1.75}
               className={
                 isActive && !hasChildren
@@ -275,7 +261,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {isSidebarOpen && (
             <div className="flex-1 flex items-center justify-between overflow-hidden">
               <span
-                className={`truncate ${isChild ? 'text-[12.5px]' : 'text-[13px]'} ${
+                className={`truncate ${isChild ? 'text-[12px]' : 'text-[13px]'} ${
                   isBlocked ? 'text-slate-400 italic' : ''
                 }`}
               >
@@ -308,11 +294,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     );
   };
 
+  const isSupportActive = ['central-ajuda', 'base-juridica', 'guias-manuais'].includes(currentPage);
+
   const sidebarContent = (
     <>
       {/* Cabeçalho do Escritório */}
       <div
-        className={`h-16 flex items-center border-b border-slate-200/80 shrink-0 ${
+        className={`h-14 flex items-center border-b border-slate-200/80 shrink-0 ${
           !isSidebarOpen ? 'justify-center w-[68px]' : 'px-4'
         }`}
       >
@@ -321,7 +309,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             isSidebarOpen ? 'gap-2.5' : 'justify-center'
           } overflow-hidden`}
         >
-          <div className="size-9 rounded-lg flex items-center justify-center shrink-0 overflow-hidden bg-white border border-slate-200/80 p-1">
+          <div className="size-8 rounded-lg flex items-center justify-center shrink-0 overflow-hidden bg-white border border-slate-200/80 p-1">
             {officeLogo ? (
               <img
                 src={officeLogo}
@@ -341,7 +329,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <span className="text-[13px] font-semibold text-slate-900 leading-tight truncate">
                 {officeName}
               </span>
-              <span className="text-[11px] font-medium text-slate-500 leading-tight truncate mt-0.5">
+              <span className="text-[11px] font-medium text-slate-500 leading-tight truncate">
                 {officeLabel}
               </span>
             </div>
@@ -349,41 +337,51 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       </div>
 
-      {/* Navegação em 3 Grupos (Operação, Fiscal & Cálculos, Gestão) */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 space-y-5 custom-scrollbar">
+      {/* Navegação Enxuta em 3 Grupos */}
+      <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-3 space-y-4 custom-scrollbar">
         {menuSections.map((section, idx) => (
           <div key={section.id}>
             {isSidebarOpen ? (
-              <div className="px-3 mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="px-3 mb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                 {section.title}
               </div>
             ) : (
-              idx > 0 && <div className="h-px bg-slate-200/80 mx-1.5 mb-2.5" />
+              idx > 0 && <div className="h-px bg-slate-200/80 mx-1.5 mb-2" />
             )}
             <div className="space-y-0.5">{section.items.map(item => renderMenuItem(item))}</div>
           </div>
         ))}
       </div>
 
-      {/* Rodapé: Assinatura, Suporte e Sair */}
-      <div className="px-3 py-2.5 border-t border-slate-200/80 space-y-0.5">
-        {bottomMenuItems.map(item => renderMenuItem(item))}
-      </div>
-
+      {/* Rodapé mínimo: apenas atalho discreto de Ajuda (Assinatura e Sair ficam no avatar do topo) */}
       <div
-        className={`p-3 border-t border-slate-200/80 ${
+        className={`px-3 py-2 border-t border-slate-200/80 shrink-0 ${
           !isSidebarOpen ? 'w-[68px] flex justify-center' : ''
         }`}
       >
         <button
           type="button"
-          onClick={() => auth.signOut()}
-          className={`w-full flex items-center rounded-md text-slate-500 hover:bg-red-50 hover:text-red-600 transition-colors duration-150
-            ${!isSidebarOpen ? 'justify-center p-2' : 'gap-2.5 px-3 py-2'}
+          onClick={() => onNavigate('central-ajuda')}
+          className={`w-full flex items-center rounded-md transition-colors duration-150 group relative
+            ${!isSidebarOpen ? 'justify-center p-2' : 'gap-2.5 px-3 py-1.5'}
+            ${
+              isSupportActive
+                ? 'bg-blue-50 text-blue-700 font-semibold'
+                : 'text-slate-500 hover:bg-slate-100/80 hover:text-slate-900 font-medium'
+            }
           `}
         >
-          <LogOut size={15} strokeWidth={1.75} />
-          {isSidebarOpen && <span className="text-[12.5px] font-medium">Sair</span>}
+          <HelpCircle
+            size={15}
+            strokeWidth={1.75}
+            className={isSupportActive ? 'text-blue-600' : 'text-slate-400 group-hover:text-slate-600'}
+          />
+          {isSidebarOpen && <span className="text-[12.5px]">Ajuda e Suporte</span>}
+          {!isSidebarOpen && (
+            <div className="absolute left-full ml-3 px-2.5 py-1.5 bg-slate-900 text-white text-xs font-medium rounded-md opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 shadow-lg">
+              Ajuda e Suporte
+            </div>
+          )}
         </button>
       </div>
     </>
