@@ -204,7 +204,7 @@ export default function EquipePage({ onNavigate }: EquipePageProps) {
       </div>
 
       {/* Filtros */}
-      <div className="m3-card p-3.5">
+      <div className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl p-4">
         <div className="flex flex-col md:flex-row gap-3">
           <div className="flex-1 relative">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" size={16} />
@@ -235,7 +235,7 @@ export default function EquipePage({ onNavigate }: EquipePageProps) {
         {loading ? (
           <div key="skeleton" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {[1, 2, 3, 4, 5, 6].map(i => (
-              <div key={i} className="m3-card p-6 h-[180px] animate-pulse" />
+              <div key={i} className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl p-6 h-[180px] animate-pulse" />
             ))}
           </div>
         ) : filtrados.length === 0 ? (
@@ -243,9 +243,9 @@ export default function EquipePage({ onNavigate }: EquipePageProps) {
             key="empty"
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="text-center py-20 m3-card border-dashed"
+            className="text-center py-20 bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl"
           >
-            <div className="w-16 h-16 bg-[var(--m3-surface-low)] rounded-2xl flex items-center justify-center mx-auto mb-4 border border-[var(--m3-outline-variant)]">
+            <div className="w-16 h-16 bg-[#F0F4F9] rounded-2xl flex items-center justify-center mx-auto mb-4">
               <Users size={30} className="text-[var(--m3-on-surface-variant)]" />
             </div>
             <p className="text-[var(--m3-on-surface)] font-semibold">Nenhum membro encontrado</p>
@@ -256,7 +256,7 @@ export default function EquipePage({ onNavigate }: EquipePageProps) {
             {/* Card do Proprietário (ADMIN) */}
             <motion.div
               layout
-              className="bg-[var(--m3-primary)] rounded-2xl p-5 flex flex-col gap-4 relative overflow-hidden group"
+              className="bg-[var(--m3-primary)] rounded-2xl p-5 flex flex-col gap-4 relative overflow-hidden group shadow-[0_2px_8px_rgba(11,87,208,0.16)]"
             >
               <div className="flex items-start justify-between gap-3 relative z-10">
                 <div className="flex items-center gap-3 min-w-0">
@@ -299,7 +299,7 @@ export default function EquipePage({ onNavigate }: EquipePageProps) {
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="m3-card p-5 flex flex-col gap-4 hover:border-[var(--m3-primary)]/40 transition-all group relative"
+                className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:shadow-[0_4px_12px_rgba(15,23,42,0.07)] rounded-2xl p-5 flex flex-col gap-4 transition-all group relative"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">

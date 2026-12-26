@@ -180,7 +180,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8">
-          <div className="m3-card">
+          <div className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl">
             {activeTab === 'pessoais' && (
               <div className="p-6 md:p-7 space-y-6">
                 <div className="flex items-center gap-5 pb-5 border-b border-[var(--m3-outline-variant)]">
@@ -360,51 +360,54 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         </div>
 
         <div className="lg:col-span-4 space-y-5">
-          <div className="m3-card p-6 space-y-4">
+          <div className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl p-6 space-y-4">
             <h4 className="text-sm font-semibold text-[var(--m3-on-surface)]">Recursos adicionais</h4>
             <button
+              type="button"
               onClick={() => window.open('https://calcsistemas.com.br/privacidade', '_blank')}
-              className="w-full m3-btn-outlined h-10 text-xs"
+              className="w-full m3-btn-outlined rounded-full h-10 text-xs"
             >
               <ShieldCheck size={14} className="text-emerald-600" />
               Política de privacidade
             </button>
           </div>
 
-          <div className="m3-card bg-[var(--m3-surface-low)] p-6 flex flex-col items-center text-center space-y-4">
-            <div className="h-10 w-10 bg-[var(--m3-surface-lowest)] border border-[var(--m3-outline-variant)] rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)]">
+          <div className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl p-6 flex flex-col items-center text-center space-y-4">
+            <div className="h-11 w-11 bg-[#F0F4F9] rounded-full flex items-center justify-center text-[var(--m3-primary)]">
               <HelpCircle size={20} />
             </div>
             <div>
-              <h4 className="text-sm font-semibold text-slate-800">Precisa de suporte?</h4>
-              <p className="text-xs text-slate-500 mt-1">Estamos aqui para ajudar com sua conta.</p>
+              <h4 className="text-sm font-semibold text-[var(--m3-on-surface)]">Precisa de suporte?</h4>
+              <p className="text-xs text-[var(--m3-on-surface-variant)] mt-1">Estamos aqui para ajudar com sua conta.</p>
             </div>
             <button
+              type="button"
               onClick={() => window.location.href = 'mailto:suporte@calcsistemas.com.br?subject=Chamado%20de%20suporte%20-%20Calc'}
-              className="w-full bg-white border border-slate-300 text-slate-700 font-medium text-sm py-2 rounded-lg hover:bg-slate-50 transition-colors"
+              className="w-full m3-btn-outlined rounded-full h-10 text-xs"
             >
               Abrir Chamado
             </button>
           </div>
 
           {/* DANGER ZONE */}
-          <div className="bg-red-50/50 border border-red-100 rounded-lg p-6 space-y-4">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-red-600">Excluir Conta</h4>
-            <p className="text-[11px] text-red-700 font-medium leading-relaxed">
+          <div className="bg-[#FCE8E6] border-0 rounded-2xl p-6 space-y-4">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#B3261E]">Excluir Conta</h4>
+            <p className="text-xs text-[#8C1D18] leading-relaxed">
               Ao excluir sua conta, todos os seus dados, clientes e históricos serão removidos permanentemente e não poderão ser recuperados.
             </p>
-            
+
             {!showDeleteConfirm ? (
               <button
+                type="button"
                 onClick={() => setShowDeleteConfirm(true)}
-                className="w-full py-2.5 bg-white border border-red-200 text-red-600 text-xs font-bold rounded-lg hover:bg-red-50 transition-colors flex items-center justify-center gap-2 shadow-sm"
+                className="w-full py-2.5 px-4 bg-white hover:bg-white/90 text-[#B3261E] text-xs font-semibold rounded-full transition-colors flex items-center justify-center gap-2 shadow-[0_1px_2px_rgba(15,23,42,0.05)]"
               >
                 Excluir Minha Conta
               </button>
             ) : (
               <div className="space-y-3 animate-in fade-in slide-in-from-top-2 duration-300">
                 <div className="space-y-2">
-                  <label className="block text-[10px] font-black text-red-800 uppercase">
+                  <label className="block text-[11px] font-bold text-[#8C1D18] uppercase">
                     Digite <span className="underline italic">excluir</span> para confirmar
                   </label>
                   <input
@@ -412,23 +415,25 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     value={deleteConfirmText}
                     onChange={(e) => setDeleteConfirmText(e.target.value)}
                     placeholder="excluir"
-                    className="w-full border border-red-200 rounded-lg px-3 py-2 text-xs bg-white text-red-900 focus:ring-1 focus:ring-red-500 outline-none"
+                    className="w-full border-0 rounded-xl px-3.5 py-2.5 text-xs bg-white text-[#8C1D18] focus:ring-2 focus:ring-[#B3261E]/30 outline-none"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <button
+                    type="button"
                     onClick={() => {
                       setShowDeleteConfirm(false);
                       setDeleteConfirmText('');
                     }}
-                    className="py-2 bg-white border border-slate-200 text-slate-600 text-xs font-bold rounded-lg hover:bg-slate-50 transition-colors"
+                    className="py-2 bg-white text-[var(--m3-on-surface-variant)] text-xs font-semibold rounded-full hover:bg-white/90 transition-colors"
                   >
                     Cancelar
                   </button>
                   <button
+                    type="button"
                     onClick={handleDeleteAccount}
                     disabled={deleteConfirmText.toLowerCase() !== 'excluir' || isDeleting}
-                    className="py-2 bg-red-600 text-white text-xs font-bold rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                    className="py-2 bg-[#B3261E] text-white text-xs font-semibold rounded-full hover:brightness-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                   >
                     {isDeleting ? 'Excluindo...' : 'Confirmar'}
                   </button>
