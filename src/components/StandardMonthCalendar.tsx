@@ -50,7 +50,8 @@ export default function StandardMonthCalendar({
   const today = dateToIso(new Date());
   const firstWeekDay = new Date(year, month, 1).getDay();
   const totalDays = new Date(year, month + 1, 0).getDate();
-  const monthLabel = new Date(year, month, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const rawMonthLabel = new Date(year, month, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const monthLabel = rawMonthLabel ? rawMonthLabel.charAt(0).toUpperCase() + rawMonthLabel.slice(1) : '';
   const cells: Array<number | null> = [
     ...Array.from({ length: firstWeekDay }, () => null),
     ...Array.from({ length: totalDays }, (_, index) => index + 1),
@@ -69,24 +70,24 @@ export default function StandardMonthCalendar({
   };
 
   return (
-    <div className={`overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm ${className}`}>
-      <div className={`flex items-center justify-between border-b border-slate-100 bg-slate-50/60 ${compact ? 'px-3 py-2.5' : 'px-4 py-3.5'}`}>
+    <div className={`m3-card overflow-hidden ${className}`}>
+      <div className={`flex items-center justify-between border-b border-[#eef2f6] bg-[var(--m3-surface-lowest)] ${compact ? 'px-3.5 py-3' : 'px-4 py-3.5'}`}>
         <div className="min-w-0">
-          <h3 className={`${compact ? 'text-xs' : 'text-sm'} truncate font-bold capitalize text-slate-800`}>{monthLabel}</h3>
-          {subtitle && <p className="mt-0.5 truncate text-[10px] font-medium text-slate-400">{subtitle}</p>}
+          <h3 className={`${compact ? 'text-xs' : 'text-sm'} truncate font-semibold text-[var(--m3-on-surface)]`}>{monthLabel}</h3>
+          {subtitle && <p className="mt-0.5 truncate text-[11px] font-medium text-[var(--m3-on-surface-variant)]">{subtitle}</p>}
         </div>
         <div className="ml-3 flex shrink-0 items-center gap-1">
-          <button type="button" onClick={() => navigate(-1)} aria-label="Mês anterior" className="rounded-lg border border-transparent p-1.5 text-slate-500 transition hover:border-slate-200 hover:bg-white hover:text-blue-600 hover:shadow-sm"><ChevronLeft size={compact ? 16 : 18} /></button>
-          {showTodayButton && <button type="button" onClick={goToday} className="rounded-lg px-2.5 py-1.5 text-[10px] font-bold text-blue-600 transition hover:bg-blue-50">Hoje</button>}
-          <button type="button" onClick={() => navigate(1)} aria-label="Próximo mês" className="rounded-lg border border-transparent p-1.5 text-slate-500 transition hover:border-slate-200 hover:bg-white hover:text-blue-600 hover:shadow-sm"><ChevronRight size={compact ? 16 : 18} /></button>
+          <button type="button" onClick={() => navigate(-1)} aria-label="Mês anterior" className="rounded-full p-1.5 text-[var(--m3-on-surface-variant)] transition hover:bg-[var(--m3-surface-low)] hover:text-[var(--m3-on-surface)]"><ChevronLeft size={compact ? 16 : 18} /></button>
+          {showTodayButton && <button type="button" onClick={goToday} className="rounded-full px-2.5 py-1 text-[11px] font-semibold text-[var(--m3-primary)] transition hover:bg-[var(--m3-primary-container)]/60">Hoje</button>}
+          <button type="button" onClick={() => navigate(1)} aria-label="Próximo mês" className="rounded-full p-1.5 text-[var(--m3-on-surface-variant)] transition hover:bg-[var(--m3-surface-low)] hover:text-[var(--m3-on-surface)]"><ChevronRight size={compact ? 16 : 18} /></button>
         </div>
       </div>
 
-      <div className={compact ? 'p-3' : 'p-4'}>
-        <div className="grid grid-cols-7 border-b border-slate-100 pb-2">
-          {weekDays.map(day => <div key={day} className={`${compact ? 'text-[9px]' : 'text-[10px]'} text-center font-bold text-slate-400`}>{compact ? day.slice(0, 1) : day}</div>)}
+      <div className={compact ? 'p-3.5' : 'p-4'}>
+        <div className="grid grid-cols-7 border-b border-[#eef2f6] pb-2">
+          {weekDays.map(day => <div key={day} className={`${compact ? 'text-[10px]' : 'text-[11px]'} text-center font-medium text-[var(--m3-on-surface-variant)]`}>{compact ? day.slice(0, 1) : day}</div>)}
         </div>
-        <div className={`mt-2 grid grid-cols-7 ${compact ? 'gap-0.5' : 'gap-1.5'}`}>
+        <div className={`mt-2 grid grid-cols-7 ${compact ? 'gap-1' : 'gap-1.5'}`}>
           {cells.map((day, index) => {
             if (!day) return <div key={`empty-${index}`} className={compact ? 'h-8' : 'min-h-14'} />;
             const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -101,13 +102,13 @@ export default function StandardMonthCalendar({
                 type="button"
                 onClick={() => onDayClick?.(iso)}
                 aria-label={`${day} de ${monthLabel}${indicators.length ? `, ${indicators.map(item => item.label).join(', ')}` : ''}`}
-                className={`group relative flex flex-col items-center justify-center rounded-lg border text-center transition ${compact ? 'h-8' : 'min-h-14 py-1.5'} ${selected ? 'z-10 border-blue-600 bg-blue-600 text-white shadow-md shadow-blue-200' : inRange ? 'border-blue-100 bg-blue-50 text-blue-700' : indicators.length ? 'border-slate-100 bg-slate-50 text-slate-700 hover:border-blue-200 hover:bg-blue-50/50' : 'border-transparent text-slate-600 hover:bg-slate-50'} ${isToday && !selected ? 'ring-1 ring-inset ring-blue-300 text-blue-700' : ''}`}
+                className={`group relative flex flex-col items-center justify-center rounded-xl border text-center transition ${compact ? 'h-8 rounded-full' : 'min-h-14 py-1.5'} ${selected ? 'z-10 border-[var(--m3-primary)] bg-[var(--m3-primary)] text-white' : inRange ? 'border-[var(--m3-primary-container)] bg-[var(--m3-primary-container)]/60 text-[var(--m3-on-primary-container)]' : indicators.length ? 'border-transparent bg-[var(--m3-surface-low)]/70 text-[var(--m3-on-surface)] hover:bg-[var(--m3-primary-container)]/40' : 'border-transparent text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-low)]'} ${isToday && !selected ? 'ring-1 ring-inset ring-[var(--m3-primary)]/40 text-[var(--m3-primary)] font-semibold' : ''}`}
               >
-                <span className={`${compact ? 'text-[10px]' : 'text-sm'} font-bold`}>{day}</span>
+                <span className={`${compact ? 'text-[11px]' : 'text-sm'} font-semibold tabular-nums`}>{day}</span>
                 {indicators.length > 0 && (
-                  <span className={`mt-1 flex items-center justify-center ${compact ? 'gap-0.5' : 'gap-1'}`}>
+                  <span className={`mt-0.5 flex items-center justify-center ${compact ? 'gap-0.5' : 'gap-1'}`}>
                     {indicators.slice(0, compact ? 3 : 4).map(indicator => indicator.count && !compact ? (
-                      <span key={indicator.id} title={indicator.label} className={`inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[8px] font-extrabold text-white ${selected ? 'bg-white/25' : indicator.color}`}>{indicator.count}</span>
+                      <span key={indicator.id} title={indicator.label} className={`inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold text-white tabular-nums ${selected ? 'bg-white/25' : indicator.color}`}>{indicator.count}</span>
                     ) : (
                       <span key={indicator.id} title={indicator.label} className={`rounded-full ${compact ? 'h-1 w-1' : 'h-1.5 w-1.5'} ${selected ? 'bg-white' : indicator.color}`} />
                     ))}

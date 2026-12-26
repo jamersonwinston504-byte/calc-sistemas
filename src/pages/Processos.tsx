@@ -328,7 +328,7 @@ export default function Processos({ onNavigate, initialAction }: ProcessosPagePr
 
   {/* Faixa Unificada de KPIs M3 */}
   <div className="m3-kpi-strip">
-  <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--m3-outline-variant)]">
+  <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eef2f6]">
   {[
   { label: 'Fluxos Ativos', val: ativos, color: 'text-[var(--m3-primary)]', sub: 'Processos em andamento' },
   { label: 'Concluídos / Mês', val: concluidosEsteMes, color: 'text-[var(--m3-success)]', sub: 'Total de entregas no período' },

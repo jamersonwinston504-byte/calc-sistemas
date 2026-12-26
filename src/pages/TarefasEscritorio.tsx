@@ -181,7 +181,7 @@ export default function TarefasEscritorio({ initialTaskId }: { initialTaskId?: s
 
         {/* Faixa Unificada de KPIs M3 */}
         <div className="m3-kpi-strip">
-          <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--m3-outline-variant)]">
+          <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eef2f6]">
             {[
               { id: 'pendente', label: 'Pendentes', sub: 'Aguardando execução', value: totais.pendentes, cor: 'text-[var(--m3-on-surface)]' },
               { id: 'em_andamento', label: 'Em andamento', sub: 'Em execução pela equipe', value: totais.andamento, cor: 'text-[var(--m3-primary)]' },

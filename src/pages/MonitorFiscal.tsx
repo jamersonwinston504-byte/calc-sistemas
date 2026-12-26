@@ -350,7 +350,7 @@ export default function MonitorFiscal() {
 
       {/* Faixa Unificada de KPIs M3 */}
       <section className="m3-kpi-strip">
-        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--m3-outline-variant)]">
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eef2f6]">
           {([
             ['regular', 'Enquadramento confirmado', 'Simples / MEI regulares', totais.regular, 'text-[var(--m3-success)]'],
             ['atencao', 'Requer atenção', 'Mudanças cadastrais recentes', totais.atencao, 'text-[var(--m3-warning)]'],
