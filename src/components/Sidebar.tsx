@@ -131,6 +131,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const isBrandingBlocked = isModuloBloqueado('branding');
   const officeLogo = !isBrandingBlocked ? userData?.officeLogo : null;
   const officeName = userData?.officeData?.companyName || userData?.nomeEscritorio || 'Calc Sistemas';
+  const officeDisplayName =
+    officeName.replace(/\s+(LTDA\.?|ME|EPP|EIRELI|SLU|S\/A|S\.A\.|SS)\s*$/i, '').trim() || officeName;
   const officeLabel = userData?.officeData?.companyName ? 'Escritório ativo' : 'Portal do contador';
 
   // Botão FAB contextual estilo Google Material 3
@@ -310,7 +312,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Cabeçalho da Marca / Escritório */}
       <div
         className={`h-16 flex items-center shrink-0 ${
-          !isSidebarOpen ? 'justify-center w-[72px]' : 'px-4'
+          !isSidebarOpen ? 'justify-center w-[72px]' : 'px-3.5'
         }`}
       >
         <div
@@ -335,8 +337,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
           {isSidebarOpen && (
             <div className="flex flex-col min-w-0">
-              <span className="text-[13.5px] font-bold text-[var(--m3-on-surface)] leading-tight truncate">
-                {officeName}
+              <span
+                title={officeName}
+                className="text-[13px] font-bold text-[var(--m3-on-surface)] leading-tight truncate"
+              >
+                {officeDisplayName}
               </span>
               <span className="text-[11px] font-medium text-slate-500 leading-tight truncate">
                 {officeLabel}
