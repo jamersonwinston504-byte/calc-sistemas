@@ -601,10 +601,10 @@ export default function RoboObrigacoesView({
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
         onClick={() => fileInputRef.current?.click()}
-        className={`relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center cursor-pointer transition-all ${
+        className={`relative flex flex-col items-center justify-center rounded-2xl border border-dashed p-8 text-center cursor-pointer transition-all ${
           isDragging
-            ? 'border-blue-500 bg-blue-50/70 shadow-inner'
-            : 'border-slate-300 bg-white hover:border-blue-400 hover:bg-slate-50/70'
+            ? 'border-[#0B57D0] bg-[#D3E3FD]'
+            : 'border-[#C4C7C5] bg-[var(--m3-surface-lowest)] hover:border-[#0B57D0]/60 hover:bg-[var(--m3-surface-low)]/60'
         }`}
       >
         <input
@@ -621,24 +621,30 @@ export default function RoboObrigacoesView({
           }}
         />
 
-        <div className={`mb-3 rounded-2xl p-3.5 ${isDragging ? 'bg-blue-100 text-blue-600' : 'bg-blue-50 text-blue-600'}`}>
+        <div
+          className={`mb-3 rounded-2xl p-3.5 transition-colors ${
+            isDragging
+              ? 'bg-white/80 text-[#0B57D0]'
+              : 'bg-[var(--m3-primary-container)]/70 text-[var(--m3-primary)]'
+          }`}
+        >
           {lendoArquivos ? <Loader2 className="h-7 w-7 animate-spin" /> : <UploadCloud className="h-7 w-7" />}
         </div>
 
-        <h3 className="text-base font-bold text-slate-900">
+        <h3 className="text-base font-semibold text-[var(--m3-on-surface)]">
           {lendoArquivos
             ? `Lendo arquivos (${lendoArquivos.atual} de ${lendoArquivos.total})...`
             : 'Solte aqui todas as guias, recibos, declarações e certidões'}
         </h3>
-        <p className="mt-1 max-w-2xl text-xs text-slate-500">
+        <p className="mt-1 max-w-2xl text-xs text-[var(--m3-on-surface-variant)]">
           O Robô lê cada PDF automaticamente no seu navegador (CNPJ, tipo de documento, competência, vencimento e valor) e cruza com sua carteira de obrigações. Se a obrigação já foi enviada antes, o sistema pergunta se o novo arquivo é substituição ou complemento.
         </p>
 
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold text-slate-500">
-          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1">
-            <Sparkles size={12} className="text-blue-600" /> DAS · PGDAS-D · DARF · FGTS · DCTFWeb · Certidões · Folha
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px] font-medium text-[var(--m3-on-surface-variant)]">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--m3-surface-low)] px-3 py-1">
+            <Sparkles size={12} className="text-[var(--m3-primary)]" /> DAS · PGDAS-D · DARF · FGTS · DCTFWeb · Certidões · Folha
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 px-3 py-1">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--m3-success-container)] text-[var(--m3-success)] px-3 py-1 font-semibold">
             Leitura local instantânea (LGPD)
           </span>
         </div>
@@ -648,7 +654,7 @@ export default function RoboObrigacoesView({
       {itens.length > 0 && (
         <>
           <div className="m3-kpi-strip">
-            <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--m3-outline-variant)]">
+            <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eef2f6]">
               {[
                 { id: 'todos', label: 'Na fila', valor: resumo.total, cor: 'text-[var(--m3-on-surface)]' },
                 { id: 'prontos', label: 'Prontos para enviar', valor: resumo.prontos, cor: 'text-[var(--m3-success)]' },

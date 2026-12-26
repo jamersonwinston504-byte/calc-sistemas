@@ -78,10 +78,11 @@ function addMonthsToCompetencia(competencia: string | undefined, months = 1) {
 function formatCompetenciaLabel(competencia: string | null | undefined) {
   if (!competencia || !/^\d{4}-\d{2}$/.test(competencia)) return '—';
   const [year, month] = competencia.split('-').map(Number);
-  return new Date(year, month - 1, 1).toLocaleDateString('pt-BR', {
+  const raw = new Date(year, month - 1, 1).toLocaleDateString('pt-BR', {
     month: 'long',
     year: 'numeric',
   });
+  return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : '—';
 }
 
 function formatCompetenciaMesAno(competencia: string | null | undefined) {
@@ -1386,29 +1387,56 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
     <div className="max-w-full space-y-5">
 
       {/* Cabeçalho Unificado — Google Material 3 */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">{viewMeta[view].title}</h2>
-            <PageHelp
-              title={viewMeta[view].title}
-              description={view === 'fluxo'
-                ? 'Controle aqui as obrigações contábeis, fiscais e trabalhistas geradas para cada cliente e competência.'
-                : view === 'matriz'
-                  ? 'Use esta visão para comparar clientes e obrigações, identificando rapidamente volume, pendências e atrasos.'
+      <div className="space-y-3.5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">{viewMeta[view].title}</h2>
+              <PageHelp
+                title={viewMeta[view].title}
+                description={view === 'fluxo'
+                  ? 'Controle aqui as obrigações contábeis, fiscais e trabalhistas geradas para cada cliente e competência.'
+                  : view === 'matriz'
+                    ? 'Use esta visão para comparar clientes e obrigações, identificando rapidamente volume, pendências e atrasos.'
+                    : view === 'robo'
+                      ? 'Envie várias guias, recibos, declarações e certidões em lote. O sistema extrai os dados automaticamente, deixa pendente o que precisar de ajuste e protocola tudo em 1 clique.'
+                      : 'Defina os modelos, vínculos e regras que determinam quais obrigações serão geradas para cada cliente.'}
+                items={view === 'fluxo'
+                  ? ['Acompanhe vencimento, responsável e situação.', 'Registre andamento, conclusão, protocolo e documentos.', 'Obrigações recorrentes são geradas pelos vínculos configurados.']
                   : view === 'robo'
-                    ? 'Envie várias guias, recibos, declarações e certidões em lote. O sistema extrai os dados automaticamente, deixa pendente o que precisar de ajuste e protocola tudo em 1 clique.'
-                    : 'Defina os modelos, vínculos e regras que determinam quais obrigações serão geradas para cada cliente.'}
-              items={view === 'fluxo'
-                ? ['Acompanhe vencimento, responsável e situação.', 'Registre andamento, conclusão, protocolo e documentos.', 'Obrigações recorrentes são geradas pelos vínculos configurados.']
-                : view === 'robo'
-                  ? ['Arraste vários PDFs de uma vez (DAS, DARF, FGTS, DCTFWeb, PGDAS, Certidões, Folha e Recibos).', 'Revise empresa, obrigação, valor e escolha se envia ao Portal do Cliente ou salva só no sistema.', 'Valide e protocole tudo em lote com 1 clique.']
-                  : []}
-            />
+                    ? ['Arraste vários PDFs de uma vez (DAS, DARF, FGTS, DCTFWeb, PGDAS, Certidões, Folha e Recibos).', 'Revise empresa, obrigação, valor e escolha se envia ao Portal do Cliente ou salva só no sistema.', 'Valide e protocole tudo em lote com 1 clique.']
+                    : []}
+              />
+            </div>
+            <p className="mt-0.5 max-w-2xl text-[13px] text-[var(--m3-on-surface-variant)]">{viewMeta[view].description}</p>
           </div>
-          <p className="mt-0.5 max-w-2xl text-[13px] text-slate-500">{viewMeta[view].description}</p>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {isPainelOperacional && (
+              <button
+                type="button"
+                onClick={handleExportarPendenciasPDF}
+                className="m3-btn-outlined h-9 px-4 text-xs whitespace-nowrap"
+              >
+                <Download size={14} />
+                Exportar pendentes
+              </button>
+            )}
+
+            {view === 'configuracoes' && (
+              <button
+                type="button"
+                onClick={() => setShowImportacaoCadastro(true)}
+                className="m3-btn-outlined h-9 px-4 text-xs whitespace-nowrap"
+              >
+                <Upload size={14} />
+                Importar cadastro XLSX
+              </button>
+            )}
+          </div>
         </div>
 
+        {/* Barra de Navegação em Pílulas separada das ações */}
         <div className="flex flex-wrap items-center gap-2">
           {([
             { id: 'fluxo', label: 'Painel', Icon: List, locked: false },
@@ -1421,9 +1449,9 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
               type="button"
               onClick={() => locked ? null : switchView(id)}
               title={locked ? 'Disponível no Plano Escritório' : undefined}
-              className={`inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-xs transition-colors ${view === id
+              className={`inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-xs whitespace-nowrap transition-colors ${view === id
                 ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
-                : 'border border-[var(--m3-outline-variant)] bg-white text-slate-600 font-medium hover:bg-[var(--m3-surface-low)]'
+                : 'bg-[var(--m3-surface-lowest)] text-[var(--m3-on-surface-variant)] font-medium hover:bg-[var(--m3-surface-low)] hover:text-[var(--m3-on-surface)] border border-[var(--m3-outline-variant)]'
                 } ${locked ? 'cursor-not-allowed opacity-50' : ''}`}
             >
               <Icon size={15} />
@@ -1431,35 +1459,13 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
               {locked && <Lock size={11} className="shrink-0" />}
             </button>
           ))}
-
-          {isPainelOperacional && (
-            <button
-              type="button"
-              onClick={handleExportarPendenciasPDF}
-              className="m3-btn-outlined !py-2 !px-3.5 !text-xs"
-            >
-              <Download size={14} />
-              Exportar pendentes
-            </button>
-          )}
-
-          {view === 'configuracoes' && (
-            <button
-              type="button"
-              onClick={() => setShowImportacaoCadastro(true)}
-              className="m3-btn-outlined !py-2 !px-3.5 !text-xs"
-            >
-              <Upload size={14} />
-              Importar cadastro XLSX
-            </button>
-          )}
         </div>
       </div>
 
       {/* Faixa Unificada de KPIs M3 */}
       {isPainelOperacional && (
         <div className="m3-kpi-strip">
-          <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--m3-outline-variant)]">
+          <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eef2f6]">
             {[
               { id: 'hoje', label: 'Vencem hoje', sub: 'Prioridade do dia', value: qtdHoje, color: 'text-[var(--m3-warning)]' },
               { id: 'vencidas', label: 'Atrasadas', sub: 'Prioridade imediata', value: qtdAtrasadas, color: 'text-[var(--m3-error)]' },
@@ -2193,52 +2199,62 @@ function FluxoView({
                           {selecionadas.includes(t.id) && <Check size={12} className="text-white" />}
                         </button>
                       </td>
-                      <td className="px-2 py-4">
-                        <div className="flex items-center gap-3">
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <p className={`text-sm font-bold text-slate-800 flex items-center gap-1.5 ${t.status === 'concluido' ? 'line-through text-slate-400' : ''}`}>
-                                {t.titulo}
-                                {t.modeloId && (
-                                  <span title="Item vinculado à Lista (Bloqueado)">
-                                    <Lock size={12} className="text-slate-400 shrink-0" />
-                                  </span>
-                                )}
-                              </p>
-                              {t.idProtocolo && (
-                                <span className="text-[8px] font-bold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded border border-slate-200 " title="ID do Protocolo de Entrega">
-                                  {t.idProtocolo}
+                      <td className="px-2 py-3.5 max-w-[340px]">
+                        <div className="flex flex-col gap-0.5 min-w-0">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <p
+                              title={t.titulo}
+                              className={`text-[13.5px] font-semibold text-[var(--m3-on-surface)] truncate flex items-center gap-1.5 ${t.status === 'concluido' ? 'line-through text-slate-400' : ''}`}
+                            >
+                              <span className="truncate">{t.titulo}</span>
+                              {t.modeloId && (
+                                <span title="Item vinculado à Lista (Bloqueado)" className="shrink-0">
+                                  <Lock size={11} className="text-slate-400" />
                                 </span>
                               )}
-                              {t.foiReemitida && (
-                                <span className="text-[8px] font-bold bg-amber-500/10 text-amber-600 px-2 py-0.5 rounded-full border border-amber-200/50 flex items-center gap-1 italic shadow-sm" title="Esta obrigação foi reemitida com juros/multas">
-                                  Reemitida
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-2 mt-0.5">
-                              <p className="text-[10px] font-medium text-slate-500">{nomeCliente(t.clienteId)}</p>
+                            </p>
+                            {t.idProtocolo && (
+                              <span className="shrink-0 text-[9px] font-semibold bg-[var(--m3-surface-low)] text-[var(--m3-on-surface-variant)] px-1.5 py-0.5 rounded-full" title="ID do Protocolo de Entrega">
+                                {t.idProtocolo}
+                              </span>
+                            )}
+                            {t.foiReemitida && (
+                              <span className="shrink-0 text-[9px] font-semibold bg-amber-500/10 text-amber-700 px-2 py-0.5 rounded-full" title="Esta obrigação foi reemitida com juros/multas">
+                                Reemitida
+                              </span>
+                            )}
+                          </div>
+
+                          <p
+                            title={nomeCliente(t.clienteId)}
+                            className="text-[11.5px] font-medium text-[var(--m3-on-surface-variant)] truncate"
+                          >
+                            {nomeCliente(t.clienteId)}
+                          </p>
+
+                          {(t.pagoPeloCliente || (t.status === 'concluido' && !t.semMovimento)) && (
+                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                               {t.pagoPeloCliente && (
-                                <span className="flex items-center gap-1 text-[9px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 ">
+                                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--m3-primary)] bg-[var(--m3-primary-container)]/60 px-2 py-0.5 rounded-full whitespace-nowrap">
                                   Pago
                                 </span>
                               )}
                               {t.status === 'concluido' && !t.semMovimento && (
                                 t.lidoEm ? (
-                                  <span className="flex items-center gap-1 text-[9px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 " title={`O cliente visualizou este documento no portal em ${new Date(t.lidoEm).toLocaleString()}`}>
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--m3-primary)] bg-[var(--m3-primary-container)]/60 px-2 py-0.5 rounded-full whitespace-nowrap" title={`O cliente visualizou este documento no portal em ${new Date(t.lidoEm).toLocaleString()}`}>
                                     Visualizado
                                   </span>
                                 ) : (
-                                  <span className={`flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded border animate-pulse ${t.dataVencimento && (new Date(t.dataVencimento).getTime() - new Date().getTime() < 48 * 3600000)
-                                    ? 'bg-rose-100 text-rose-700 border-rose-200'
-                                    : 'bg-amber-100 text-amber-700 border-amber-200'
+                                  <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap ${t.dataVencimento && (new Date(t.dataVencimento).getTime() - new Date().getTime() < 48 * 3600000)
+                                    ? 'bg-[#FCE8E6] text-[#B3261E]'
+                                    : 'bg-[#FEF7E0] text-[#B06000]'
                                     }`} title="O cliente ainda não clicou em visualizar no portal dele">
-                                    <EyeOff size={10} /> Ciência Pendente
+                                    <EyeOff size={10} className="shrink-0" /> Ciência Pendente
                                   </span>
                                 )
                               )}
                             </div>
-                          </div>
+                          )}
                         </div>
                       </td>
                       <td className="px-6 py-4">
@@ -2654,38 +2670,44 @@ function ModelosTab({ modelos, clientes, funcionarios, vinculos, onUsar, onVincu
   });
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-        <div>
-          <h3 className="font-bold text-slate-900 text-lg">Cadastros de obrigações</h3>
-          <p className="text-xs text-slate-500 mt-0.5 font-medium">Cada cadastro tem uma regra de geração. Ele só vira obrigação quando estiver vinculado a um cliente.</p>
-        </div>
-        <div className="flex flex-col w-full xl:w-auto gap-3">
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input type="text" value={filtro} onChange={e => setFiltro(e.target.value)} placeholder="Filtrar por nome ou apelido..."
-                className="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-blue-500 bg-white xl:min-w-[280px] shadow-sm transition-all" />
+    <div className="space-y-4">
+      <div>
+        <h3 className="font-semibold text-[var(--m3-on-surface)] text-[17px]">Cadastros de obrigações</h3>
+        <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5">Cada cadastro tem uma regra de geração. Ele só vira obrigação quando estiver vinculado a um cliente.</p>
+      </div>
+
+      <div className="m3-card p-3.5">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          {/* Esquerda: Busca + Select de Departamento */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0">
+            <div className="relative flex-1 min-w-0 max-w-md">
+              <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" />
+              <input
+                type="text"
+                value={filtro}
+                onChange={e => setFiltro(e.target.value)}
+                placeholder="Filtrar por nome ou apelido..."
+                className="m3-input-pill w-full pl-9 pr-4 py-2 text-xs"
+              />
             </div>
-            <select
-              value={filtroDepartamentoBiblioteca}
-              onChange={e => setFiltroDepartamentoBiblioteca(e.target.value)}
-              className="w-full sm:w-auto border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-600 outline-none focus:border-blue-500 bg-white shadow-sm"
-            >
-              <option value="">Todos os departamentos</option>
-              {departamentos.map(d => <option key={d.id} value={d.nome}>{d.nome}</option>)}
-            </select>
-            <button
-              onClick={() => gerarBibliotecaObrigacoesPDF(modelosFiltrados, filtroDepartamentoBiblioteca)}
-              className="flex w-full sm:w-auto items-center justify-center gap-2 bg-white hover:bg-blue-50 text-blue-600 border border-blue-100 font-bold px-4 py-2 rounded-xl text-xs transition-all shadow-sm active:scale-95"
-            >
-              <Download size={14} /> Exportar PDF
-            </button>
+            <div className="relative shrink-0">
+              <select
+                value={filtroDepartamentoBiblioteca}
+                onChange={e => setFiltroDepartamentoBiblioteca(e.target.value)}
+                className="w-full sm:w-auto appearance-none rounded-full border border-transparent bg-[#F0F4F9] hover:bg-[var(--m3-surface-container)] pl-4 pr-9 py-2 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:bg-white focus:border-[var(--m3-primary)] transition-colors cursor-pointer"
+              >
+                <option value="">Todos os departamentos</option>
+                {departamentos.map(d => <option key={d.id} value={d.nome}>{d.nome}</option>)}
+              </select>
+              <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" />
+            </div>
           </div>
 
-          {isAdmin && (
-            <div className="flex flex-col sm:flex-row gap-3">
+          {/* Direita: Criar modelos padrão + Exportar PDF na mesma linha */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+            {isAdmin && (
               <button
+                type="button"
                 disabled={gerandoPadrao}
                 onClick={async () => {
                   const effectiveId = userData?.officeId || userData?.uid;
@@ -2708,7 +2730,7 @@ function ModelosTab({ modelos, clientes, funcionarios, vinculos, onUsar, onVincu
                     setGerandoPadrao(false);
                   }
                 }}
-                className="flex w-full sm:w-auto items-center justify-center gap-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-bold px-4 py-2 rounded-xl text-xs transition-all shadow-sm active:scale-95 disabled:opacity-50"
+                className="m3-btn-outlined h-9 px-3.5 text-xs whitespace-nowrap disabled:opacity-50"
               >
                 {gerandoPadrao ? (
                   <RefreshCw size={14} className="animate-spin text-amber-500" />
@@ -2717,12 +2739,19 @@ function ModelosTab({ modelos, clientes, funcionarios, vinculos, onUsar, onVincu
                 )}
                 {gerandoPadrao ? 'Gerando...' : 'Criar modelos padrão'}
               </button>
-            </div>
-          )}
+            )}
+            <button
+              type="button"
+              onClick={() => gerarBibliotecaObrigacoesPDF(modelosFiltrados, filtroDepartamentoBiblioteca)}
+              className="m3-btn-tonal h-9 px-3.5 text-xs whitespace-nowrap"
+            >
+              <Download size={14} /> Exportar PDF
+            </button>
+          </div>
         </div>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
+      <div className="m3-card overflow-hidden">
         <div className="lg:hidden">
           {modelosFiltrados.length === 0 ? (
             <div className="py-20 text-center">
@@ -3372,24 +3401,25 @@ function VinculadorTab({ modelos, clientes, obrigacoes, userData, initialKey = '
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div className="lg:col-span-2 rounded-lg border border-slate-200 bg-white p-5 md:p-6 shadow-sm">
-          <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
-            <div className="space-y-3">
-              <div className="inline-flex items-center gap-2 rounded-md border border-blue-100 bg-blue-50 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="lg:col-span-2 m3-card overflow-hidden">
+          <div className="p-5 md:p-6 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--m3-primary-container)] px-3 py-1 text-[11px] font-semibold text-[var(--m3-on-primary-container)]">
                 <Zap size={12} />
                 Vincular obrigações
               </div>
               <div>
-                <h3 className="text-xl font-bold text-slate-900">Ative modelos por competência inicial</h3>
-                <p className="mt-1 max-w-xl text-sm text-slate-500">
+                <h3 className="text-lg font-bold text-[var(--m3-on-surface)]">Ative modelos por competência inicial</h3>
+                <p className="mt-0.5 max-w-xl text-[13px] text-[var(--m3-on-surface-variant)]">
                   Selecione modelos e clientes. O sistema salva os vínculos e solicita ao backend a geração da competência inicial.
                 </p>
               </div>
               {embedded && (
                 <button
+                  type="button"
                   onClick={onBack}
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 transition-all hover:border-blue-300 hover:text-blue-700"
+                  className="m3-btn-outlined h-8 px-3.5 text-xs"
                 >
                   <ChevronLeft size={14} />
                   Voltar para configurações
@@ -3397,69 +3427,75 @@ function VinculadorTab({ modelos, clientes, obrigacoes, userData, initialKey = '
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Modelos</p>
-                <p className="mt-1 text-2xl font-bold text-slate-900">{selectedModeloIds.length}</p>
+            <div className="grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-[#eef2f6] bg-[var(--m3-surface-lowest)] xl:min-w-[460px]">
+              <div className="px-4 py-2.5">
+                <p className="text-[11px] font-medium text-[var(--m3-on-surface-variant)]">Modelos</p>
+                <p className="mt-1 text-2xl font-bold text-[var(--m3-on-surface)] tabular-nums">{selectedModeloIds.length}</p>
               </div>
-              <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Clientes</p>
-                <p className="mt-1 text-2xl font-bold text-slate-900">{selectedClienteIds.length}</p>
+              <div className="px-4 py-2.5">
+                <p className="text-[11px] font-medium text-[var(--m3-on-surface-variant)]">Clientes</p>
+                <p className="mt-1 text-2xl font-bold text-[var(--m3-on-surface)] tabular-nums">{selectedClienteIds.length}</p>
               </div>
-              <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Competência</p>
-                <p className="mt-1 text-sm font-bold text-slate-900">{dataInicio || 'Não definida'}</p>
+              <div className="px-4 py-2.5">
+                <p className="text-[11px] font-medium text-[var(--m3-on-surface-variant)]">Competência</p>
+                <p className="mt-1.5 text-sm font-semibold text-[var(--m3-on-surface)] tabular-nums">{dataInicio || 'Não definida'}</p>
               </div>
-              <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Motor</p>
-                <p className="mt-1 text-sm font-bold text-slate-900">Competência inicial</p>
+              <div className="px-4 py-2.5">
+                <p className="text-[11px] font-medium text-[var(--m3-on-surface-variant)]">Motor</p>
+                <p className="mt-1.5 text-sm font-semibold text-[var(--m3-on-surface)]">Competência inicial</p>
               </div>
             </div>
           </div>
         </div>
 
         {/* OBRIGACOES */}
-        <div className="bg-white border border-slate-200 rounded-lg flex flex-col h-[600px] min-h-0 shadow-sm">
-          <div className="p-6 border-b border-slate-100">
-            <div className="flex items-center justify-between mb-4">
+        <div className="m3-card flex flex-col h-[600px] min-h-0 overflow-hidden">
+          <div className="p-5 border-b border-[#eef2f6]">
+            <div className="flex items-center justify-between mb-3.5">
               <div>
-                <h3 className="font-bold text-slate-800 text-sm ">1. Quais obrigações vincular?</h3>
-                <p className="text-[10px] text-slate-400 font-bold mt-0.5">Escolha as regras que vão gerar as obrigações da competência</p>
+                <h3 className="font-semibold text-[var(--m3-on-surface)] text-sm">1. Quais obrigações vincular?</h3>
+                <p className="text-[11px] text-[var(--m3-on-surface-variant)] mt-0.5">Escolha as regras que vão gerar as obrigações da competência</p>
               </div>
-              <button onClick={selecionarTodosModelos} className="text-[10px] font-bold text-blue-600 hover:underline ">Selecionar Tudo</button>
+              <button type="button" onClick={selecionarTodosModelos} className="text-xs font-semibold text-[var(--m3-primary)] hover:underline">Selecionar tudo</button>
             </div>
             <div className="flex gap-2">
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+              <div className="relative flex-1 min-w-0">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" size={14} />
                 <input
                   type="text"
                   placeholder="Pesquisar obrigação..."
                   value={searchModelo}
                   onChange={e => setSearchModelo(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none focus:border-blue-500"
+                  className="m3-input-pill w-full pl-9 pr-4 py-2 text-xs"
                 />
               </div>
-              <select value={filtroDepartamentoModelo} onChange={e => setFiltroDepartamentoModelo(e.target.value)}
-                className="border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 outline-none focus:border-blue-500 bg-white min-w-[120px]">
-                <option value="">Depts...</option>
-                {departamentos.map(d => <option key={d.id} value={d.nome}>{d.nome}</option>)}
-              </select>
+              <div className="relative shrink-0">
+                <select
+                  value={filtroDepartamentoModelo}
+                  onChange={e => setFiltroDepartamentoModelo(e.target.value)}
+                  className="appearance-none rounded-full border border-transparent bg-[#F0F4F9] hover:bg-[var(--m3-surface-container)] pl-3.5 pr-8 py-2 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:bg-white focus:border-[var(--m3-primary)] transition-colors cursor-pointer min-w-[130px]"
+                >
+                  <option value="">Depts...</option>
+                  {departamentos.map(d => <option key={d.id} value={d.nome}>{d.nome}</option>)}
+                </select>
+                <ChevronDown size={13} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" />
+              </div>
             </div>
           </div>
-          <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-1 custom-scrollbar">
+          <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-1 custom-scrollbar">
             {modelosFiltrados.map(m => {
               const isSelected = selectedModeloIds.includes(m.id);
               return (
                 <div key={m.id} onClick={() => toggleModelo(m.id)}
-                  className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all border ${isSelected ? 'bg-blue-50 border-blue-200' : 'bg-white border-transparent hover:bg-slate-50'}`}>
-                  <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${isSelected ? 'bg-blue-600 border-blue-600' : 'border-slate-200 bg-white'}`}>
-                    {isSelected && <Check size={12} className="text-white" strokeWidth={4} />}
+                  className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all border ${isSelected ? 'bg-[var(--m3-primary-container)]/45 border-[var(--m3-primary)]/30' : 'bg-white border-transparent hover:bg-[var(--m3-surface-low)]'}`}>
+                  <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all shrink-0 ${isSelected ? 'bg-[var(--m3-primary)] border-[var(--m3-primary)]' : 'border-slate-300 bg-white'}`}>
+                    {isSelected && <Check size={12} className="text-white" strokeWidth={3.5} />}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className={`text-xs font-bold truncate ${isSelected ? 'text-blue-900' : 'text-slate-700'}`}>{m.titulo}</p>
-                    <p className="text-[9px] text-slate-400 font-bold ">{m.departamentoPrincipal || 'Sem departamento'}</p>
+                    <p className={`text-xs font-semibold truncate ${isSelected ? 'text-[var(--m3-on-primary-container)]' : 'text-[var(--m3-on-surface)]'}`}>{m.titulo}</p>
+                    <p className="text-[11px] text-[var(--m3-on-surface-variant)]">{m.departamentoPrincipal || 'Sem departamento'}</p>
                   </div>
-                  <span className="rounded-lg bg-slate-100 px-2 py-1 text-[9px] font-bold uppercase tracking-tight text-slate-500">
+                  <span className="rounded-full bg-[var(--m3-surface-low)] px-2.5 py-0.5 text-[10px] font-medium text-[var(--m3-on-surface-variant)]">
                     {m.recorrencia || 'mensal'}
                   </span>
                 </div>
@@ -3469,51 +3505,60 @@ function VinculadorTab({ modelos, clientes, obrigacoes, userData, initialKey = '
         </div>
 
         {/* CLIENTES */}
-        <div className="bg-white border border-slate-200 rounded-lg flex flex-col h-[600px] min-h-0 shadow-sm">
-          <div className="p-6 border-b border-slate-100">
-            <div className="flex items-center justify-between mb-4">
+        <div className="m3-card flex flex-col h-[600px] min-h-0 overflow-hidden">
+          <div className="p-5 border-b border-[#eef2f6]">
+            <div className="flex items-center justify-between mb-3.5">
               <div>
-                <h3 className="font-bold text-slate-800 text-sm ">2. Para quais clientes?</h3>
-                <p className="text-[10px] text-slate-400 font-bold mt-0.5">Monte a carteira que receberá os vínculos escolhidos</p>
+                <h3 className="font-semibold text-[var(--m3-on-surface)] text-sm">2. Para quais clientes?</h3>
+                <p className="text-[11px] text-[var(--m3-on-surface-variant)] mt-0.5">Monte a carteira que receberá os vínculos escolhidos</p>
               </div>
-              <div className="flex gap-2">
-                <button onClick={() => setSelectedClienteIds(clientesFiltrados.map(c => c.id))} className="text-[10px] font-bold text-blue-600 hover:underline ">Tudo</button>
-                <button onClick={() => setSelectedClienteIds([])} className="text-[10px] font-bold text-rose-500 hover:underline ">Limpar</button>
+              <div className="flex gap-3">
+                <button type="button" onClick={() => setSelectedClienteIds(clientesFiltrados.map(c => c.id))} className="text-xs font-semibold text-[var(--m3-primary)] hover:underline">Tudo</button>
+                <button type="button" onClick={() => setSelectedClienteIds([])} className="text-xs font-semibold text-[var(--m3-error)] hover:underline">Limpar</button>
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-1 mb-3">
-              {['Simples Nacional', 'MEI', 'Lucro Presumido', 'Lucro Real'].map(r => (
-                <button key={r} onClick={() => selecionarPorRegime(r)}
-                  className="px-2 py-1 bg-slate-100 hover:bg-blue-100 rounded-lg text-[9px] font-bold text-slate-600 transition-all border border-slate-200">
-                  {r.split(' ')[0]}
+            <div className="flex flex-wrap gap-1.5 mb-3">
+              {[
+                { value: 'Simples Nacional', label: 'Simples' },
+                { value: 'MEI', label: 'MEI' },
+                { value: 'Lucro Presumido', label: 'Presumido' },
+                { value: 'Lucro Real', label: 'Real' },
+              ].map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => selecionarPorRegime(value)}
+                  className="m3-pill text-[11px] px-3 py-1"
+                >
+                  {label}
                 </button>
               ))}
             </div>
 
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" size={14} />
               <input
                 type="text"
                 placeholder="Pesquisar cliente ou CNPJ..."
                 value={searchCliente}
                 onChange={e => setSearchCliente(e.target.value)}
-                className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none focus:border-blue-500"
+                className="m3-input-pill w-full pl-9 pr-4 py-2 text-xs"
               />
             </div>
           </div>
-          <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-1 custom-scrollbar">
+          <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-1 custom-scrollbar">
             {clientesFiltrados.map(c => {
               const isSelected = selectedClienteIds.includes(c.id);
               return (
                 <div key={c.id} onClick={() => toggleCliente(c.id)}
-                  className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all border ${isSelected ? 'bg-blue-50 border-blue-200' : 'bg-white border-transparent hover:bg-slate-50'}`}>
-                  <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${isSelected ? 'bg-blue-600 border-blue-600' : 'border-slate-200 bg-white'}`}>
-                    {isSelected && <Check size={12} className="text-white" strokeWidth={4} />}
+                  className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all border ${isSelected ? 'bg-[var(--m3-primary-container)]/45 border-[var(--m3-primary)]/30' : 'bg-white border-transparent hover:bg-[var(--m3-surface-low)]'}`}>
+                  <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all shrink-0 ${isSelected ? 'bg-[var(--m3-primary)] border-[var(--m3-primary)]' : 'border-slate-300 bg-white'}`}>
+                    {isSelected && <Check size={12} className="text-white" strokeWidth={3.5} />}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className={`text-xs font-bold truncate ${isSelected ? 'text-blue-900' : 'text-slate-700'}`}>{c.nome_empresa}</p>
-                    <p className="text-[9px] text-slate-400 font-bold ">{c.regime_tributario || 'Sem Regime'}</p>
+                    <p title={c.nome_empresa} className={`text-xs font-semibold truncate ${isSelected ? 'text-[var(--m3-on-primary-container)]' : 'text-[var(--m3-on-surface)]'}`}>{c.nome_empresa}</p>
+                    <p className="text-[11px] text-[var(--m3-on-surface-variant)]">{c.regime_tributario || 'Sem regime'}</p>
                   </div>
                 </div>
               );

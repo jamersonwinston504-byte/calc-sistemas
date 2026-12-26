@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import {
   AlertTriangle, ArrowRight, BriefcaseBusiness, CalendarClock, CalendarDays,
-  CheckCircle2, Circle, Clock3, Filter, Layers3,
+  CheckCircle2, ChevronDown, Circle, Clock3, Filter, Layers3,
   ListChecks, Search, UserRound, UsersRound,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -252,7 +252,7 @@ export default function CentralTrabalho({
 
       {/* Faixa Unificada de KPIs M3 */}
       <div className="m3-kpi-strip">
-        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--m3-outline-variant)]">
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eef2f6]">
           {[
             { label: 'Para hoje', value: resumo.hoje, sub: 'Vencem hoje', cor: 'text-[var(--m3-primary)]' },
             { label: 'Atrasados', value: resumo.atrasados, sub: 'Prioridade imediata', cor: resumo.atrasados > 0 ? 'text-[var(--m3-error)]' : 'text-[var(--m3-on-surface)]' },
@@ -270,24 +270,53 @@ export default function CentralTrabalho({
 
       {/* Filtros em Pílula M3 */}
       <div className="m3-card p-4">
-        <div className="grid gap-3 lg:grid-cols-[1fr_auto_auto_auto]">
-          <div className="relative">
-            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+        <div className="grid gap-2.5 lg:grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center">
+          <div className="relative min-w-0">
+            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" />
             <input value={busca} onChange={event => setBusca(event.target.value)} placeholder="Buscar por atividade, cliente ou responsável..." className="m3-input-pill w-full py-2 pl-10 pr-4 text-[13px]" />
           </div>
-          <select value={clienteId} onChange={event => setClienteId(event.target.value)} className="rounded-full border border-[var(--m3-outline-variant)] bg-white px-4 py-2 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:border-[var(--m3-primary)]"><option value="">Todos os clientes</option>{clientes.filter(item => item.status !== 'inativo').sort((a, b) => a.nome_empresa.localeCompare(b.nome_empresa)).map(item => <option key={item.id} value={item.id}>{item.nome_empresa}</option>)}</select>
-          <select value={responsavelId} onChange={event => setResponsavelId(event.target.value)} className="rounded-full border border-[var(--m3-outline-variant)] bg-white px-4 py-2 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:border-[var(--m3-primary)]"><option value="">Todos os responsáveis</option>{responsaveis.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}</select>
-          <button onClick={() => setMinhaFila(value => !value)} className={`m3-pill ${minhaFila ? 'm3-pill-active' : ''}`}><UserRound size={14} /> Minha fila</button>
+          <div className="relative">
+            <select
+              value={clienteId}
+              onChange={event => setClienteId(event.target.value)}
+              className="w-full lg:w-auto max-w-[230px] appearance-none rounded-full border border-transparent bg-[#F0F4F9] hover:bg-[var(--m3-surface-container)] pl-4 pr-9 py-2 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:bg-white focus:border-[var(--m3-primary)] transition-colors cursor-pointer truncate"
+            >
+              <option value="">Todos os clientes</option>
+              {clientes.filter(item => item.status !== 'inativo').sort((a, b) => a.nome_empresa.localeCompare(b.nome_empresa)).map(item => <option key={item.id} value={item.id}>{item.nome_empresa}</option>)}
+            </select>
+            <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" />
+          </div>
+          <div className="relative">
+            <select
+              value={responsavelId}
+              onChange={event => setResponsavelId(event.target.value)}
+              className="w-full lg:w-auto max-w-[220px] appearance-none rounded-full border border-transparent bg-[#F0F4F9] hover:bg-[var(--m3-surface-container)] pl-4 pr-9 py-2 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:bg-white focus:border-[var(--m3-primary)] transition-colors cursor-pointer truncate"
+            >
+              <option value="">Todos os responsáveis</option>
+              {responsaveis.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}
+            </select>
+            <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" />
+          </div>
+          <button onClick={() => setMinhaFila(value => !value)} className={`m3-pill h-9 px-4 whitespace-nowrap ${minhaFila ? 'm3-pill-active' : ''}`}>
+            <UserRound size={14} /> Minha fila
+          </button>
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--m3-surface-low)] pt-3">
-          <Filter size={14} className="text-slate-400" />
-          {(['todos', 'obrigacao', 'processo', 'tarefa'] as const).map(value => (
-            <button key={value} onClick={() => setTipo(value)} className={`m3-pill ${tipo === value ? 'm3-pill-active' : ''}`}>
-              {value === 'todos' ? 'Todos' : tipoConfig[value].label}
-            </button>
-          ))}
-          <label className="ml-auto flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-500">
-            <input type="checkbox" checked={mostrarConcluidos} onChange={event => setMostrarConcluidos(event.target.checked)} className="h-4 w-4 rounded accent-[var(--m3-primary)]" /> Mostrar concluídos
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-t border-[#eef2f6] pt-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--m3-on-surface-variant)] mr-1">
+              <Filter size={13} />
+              Tipo:
+            </span>
+            {(['todos', 'obrigacao', 'processo', 'tarefa'] as const).map(value => (
+              <button key={value} onClick={() => setTipo(value)} className={`m3-pill ${tipo === value ? 'm3-pill-active' : ''}`}>
+                {value === 'todos' ? 'Todos' : tipoConfig[value].label}
+              </button>
+            ))}
+          </div>
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-low)] transition-colors select-none">
+            <input type="checkbox" checked={mostrarConcluidos} onChange={event => setMostrarConcluidos(event.target.checked)} className="h-3.5 w-3.5 rounded accent-[var(--m3-primary)] cursor-pointer" />
+            Mostrar concluídos
           </label>
         </div>
       </div>

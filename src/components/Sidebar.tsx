@@ -425,7 +425,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Sidebar Desktop (md+) */}
       <aside
         className={`fixed left-0 top-0 h-full bg-[var(--m3-surface)] z-40 transition-all duration-200 ${
-          isSidebarOpen ? 'w-[240px]' : 'w-[72px]'
+          isSidebarOpen ? 'w-[240px] min-w-[240px]' : 'w-[72px]'
         } hidden md:flex flex-col ${className || ''}`}
       >
         {sidebarContent}

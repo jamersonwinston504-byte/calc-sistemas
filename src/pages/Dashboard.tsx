@@ -431,7 +431,7 @@ export default function Dashboard({
         <>
           {/* Faixa Unificada de KPIs — Google Material 3 */}
           <div className="m3-kpi-strip">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--m3-outline-variant)]/70">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eef2f6]">
               <div
                 onClick={() => onNavigate('financeiro')}
                 className="p-5 cursor-pointer hover:bg-[var(--m3-surface-low)]/50 transition-colors"
