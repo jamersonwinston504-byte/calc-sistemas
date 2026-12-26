@@ -276,148 +276,123 @@ export default function MonitorFiscal() {
   };
 
   return (
-    <div className="space-y-6 pb-10">
-      <section className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white px-5 py-6 shadow-sm sm:px-7">
-        <div className="absolute inset-y-0 right-0 hidden w-72 bg-gradient-to-l from-blue-50/90 to-transparent lg:block" />
-        <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
-          <div className="flex items-start gap-4">
-            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-200">
-              <ShieldCheck size={24} />
-            </div>
-            <div>
-              <div className="mb-1 flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-2"><h2 className="text-2xl font-bold tracking-tight text-slate-900">Monitor Fiscal</h2><PageHelp title="Monitor Fiscal" description="Consulta dados públicos cadastrais e o enquadramento tributário da carteira para destacar alterações que merecem análise." items={["A consulta usa os clientes já cadastrados no Calc.", "Não substitui certidões, e-CAC ou consultas de débitos.", "Atualize a carteira para verificar mudanças recentes."]} /></div>
-                <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${
-                  integracao === 'conectada'
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                    : integracao === 'erro'
-                      ? 'border-rose-200 bg-rose-50 text-rose-700'
-                      : 'border-blue-200 bg-blue-50 text-blue-700'
-                }`}>
-                  {integracao === 'conectada' ? 'API conectada' : integracao === 'erro' ? 'API indisponível' : integracao === 'conectando' ? 'Conectando' : 'Módulo visual'}
-                </span>
-              </div>
-              <p className="max-w-2xl text-sm leading-relaxed text-slate-500">
-                Acompanhamento de dados públicos cadastrais e do enquadramento tributário da carteira Calc.
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center">
-            <span className="text-[11px] font-medium text-slate-400">
-              Atualizado às {ultimaAtualizacao.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+    <div className="space-y-5 pb-10">
+      {/* Cabeçalho direto — Google Material 3 */}
+      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+        <div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Monitor Fiscal</h2>
+            <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+              integracao === 'conectada'
+                ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
+                : integracao === 'erro'
+                  ? 'bg-[var(--m3-error-container)] text-[var(--m3-error)]'
+                  : 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
+            }`}>
+              {integracao === 'erro' ? 'API indisponível' : 'CNPJ.ws'}
             </span>
-            {apiConfigurada && (
-              <button
-                type="button"
-                onClick={monitorarCarteira}
-                disabled={atualizando || Boolean(execucao && ['pendente', 'processando'].includes(execucao.status))}
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <Play size={15} />
-                {execucao && ['pendente', 'processando'].includes(execucao.status) ? 'Consultando...' : 'Consultar carteira'}
-              </button>
-            )}
+            <PageHelp title="Monitor Fiscal" description="Consulta dados públicos cadastrais e o enquadramento tributário da carteira (Simples/MEI) via fonte pública CNPJ.ws, sem certificado digital." items={["A consulta usa os clientes já cadastrados no Calc.", "Não substitui certidões, e-CAC ou consultas de débitos.", "Atualize a carteira para verificar mudanças recentes."]} />
+          </div>
+          <p className="mt-0.5 max-w-2xl text-[13px] text-slate-500">
+            Acompanhamento de dados públicos cadastrais e enquadramento tributário da carteira Calc.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="text-xs font-medium text-slate-500 tabular-nums">
+            Atualizado às {ultimaAtualizacao.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+          </span>
+          {apiConfigurada && (
             <button
               type="button"
-              onClick={atualizarPainel}
-              disabled={atualizando}
-              className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700 disabled:opacity-60"
+              onClick={monitorarCarteira}
+              disabled={atualizando || Boolean(execucao && ['pendente', 'processando'].includes(execucao.status))}
+              className="m3-btn-filled disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <RefreshCw size={15} className={atualizando ? 'animate-spin' : ''} />
-              Atualizar painel
+              <Play size={14} />
+              {execucao && ['pendente', 'processando'].includes(execucao.status) ? 'Consultando...' : 'Consultar carteira'}
             </button>
-          </div>
+          )}
+          <button
+            type="button"
+            onClick={atualizarPainel}
+            disabled={atualizando}
+            className="m3-btn-outlined disabled:opacity-60"
+          >
+            <RefreshCw size={14} className={atualizando ? 'animate-spin' : ''} />
+            Atualizar painel
+          </button>
         </div>
-      </section>
-
-      <section className="rounded-2xl border border-blue-200 bg-blue-50/70 px-5 py-4">
-        <div className="flex items-start gap-3">
-          <ShieldCheck size={19} className="mt-0.5 shrink-0 text-blue-600" />
-          <div>
-            <h3 className="text-sm font-bold text-blue-950">Escopo atual da consulta</h3>
-            <p className="mt-1 text-xs leading-relaxed text-blue-900/75">
-              Fonte pública CNPJ.ws: verifica o enquadramento no Simples Nacional ou MEI e as datas de opção e exclusão.
-            </p>
-            <div className="mt-3 grid gap-2 text-[11px] sm:grid-cols-3">
-              <div className="rounded-lg border border-blue-100 bg-white/80 px-3 py-2 text-blue-900">
-                <strong>Consultado:</strong> situação cadastral e enquadramento tributário.
-              </div>
-              <div className="rounded-lg border border-blue-100 bg-white/80 px-3 py-2 text-blue-900">
-                <strong>Não consultado:</strong> débitos, certidões, e-CAC, PGFN, SEFAZ e obrigações.
-              </div>
-              <div className="rounded-lg border border-blue-100 bg-white/80 px-3 py-2 text-blue-900">
-                <strong>Certificado digital:</strong> não utilizado nesta etapa pública.
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      </div>
 
       {erroIntegracao && (
-        <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
-          <AlertTriangle size={17} className="mt-0.5 shrink-0" />
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-[var(--m3-warning-container)] px-4 py-3 text-xs text-[var(--m3-warning)]">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" />
           <div>
-            <p className="font-bold">Integração temporariamente indisponível</p>
-            <p className="mt-0.5">{erroIntegracao} A carteira do Calc continua disponível em modo visual.</p>
+            <p className="font-semibold">Integração temporariamente indisponível</p>
+            <p className="mt-0.5">{erroIntegracao} A carteira do Calc continua disponível.</p>
           </div>
         </div>
       )}
 
       {execucao && ['pendente', 'processando'].includes(execucao.status) && (
-        <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3">
+        <div className="m3-card px-5 py-4">
           <div className="flex items-center justify-between gap-4 text-xs">
-            <span className="font-bold text-blue-800">Consulta pública em andamento</span>
-            <span className="font-bold text-blue-700">{execucao.progresso}%</span>
+            <span className="font-semibold text-[var(--m3-on-surface)]">Consulta pública em andamento</span>
+            <span className="font-semibold text-[var(--m3-primary)] tabular-nums">{execucao.progresso}%</span>
           </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-blue-100">
-            <div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${execucao.progresso}%` }} />
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--m3-surface-container)]">
+            <div className="h-full rounded-full bg-[var(--m3-primary)] transition-all" style={{ width: `${execucao.progresso}%` }} />
           </div>
-          <p className="mt-1.5 text-[10px] text-blue-700/80">{execucao.processados} de {execucao.total || clientes.length} clientes processados</p>
+          <p className="mt-1.5 text-xs text-slate-500 tabular-nums">{execucao.processados} de {execucao.total || clientes.length} clientes processados</p>
         </div>
       )}
 
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {([
-          ['regular', 'Enquadramento confirmado', totais.regular, CheckCircle2, 'text-emerald-600', 'bg-emerald-50'],
-          ['atencao', 'Requer atenção', totais.atencao, Clock3, 'text-amber-600', 'bg-amber-50'],
-          ['critico', 'Exclusão/irregular', totais.critico, AlertTriangle, 'text-rose-600', 'bg-rose-50'],
-          ['nao_monitorado', 'Ainda não consultados', totais.nao_monitorado, CircleDashed, 'text-slate-500', 'bg-slate-100'],
-        ] as const).map(([id, label, valor, Icon, cor, fundo]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setFiltro(filtro === id ? 'todos' : id)}
-            className={`rounded-xl border bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${filtro === id ? 'border-blue-400 ring-2 ring-blue-100' : 'border-slate-200'}`}
-          >
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">{label}</p>
-                <p className="mt-2 text-2xl font-bold text-slate-900">{valor}</p>
-              </div>
-              <div className={`flex size-10 items-center justify-center rounded-xl ${fundo} ${cor}`}><Icon size={19} /></div>
-            </div>
-          </button>
-        ))}
+      {/* Faixa Unificada de KPIs M3 */}
+      <section className="m3-kpi-strip">
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--m3-outline-variant)]">
+          {([
+            ['regular', 'Enquadramento confirmado', 'Simples / MEI regulares', totais.regular, 'text-[var(--m3-success)]'],
+            ['atencao', 'Requer atenção', 'Mudanças cadastrais recentes', totais.atencao, 'text-[var(--m3-warning)]'],
+            ['critico', 'Exclusão / Irregular', 'Alertas críticos na Receita', totais.critico, 'text-[var(--m3-error)]'],
+            ['nao_monitorado', 'Ainda não consultados', 'Aguardando consulta pública', totais.nao_monitorado, 'text-[var(--m3-on-surface)]'],
+          ] as const).map(([id, label, sub, valor, cor]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setFiltro(filtro === id ? 'todos' : id)}
+              className={`p-5 text-left transition-colors ${
+                filtro === id ? 'bg-[var(--m3-primary-container)]/40' : 'hover:bg-[var(--m3-surface-low)]/60'
+              }`}
+            >
+              <p className="text-xs font-medium text-slate-500">{label}</p>
+              <p className={`mt-1.5 text-[24px] font-bold tracking-tight tabular-nums ${cor}`}>{valor}</p>
+              <p className="mt-1 text-xs text-slate-500">{sub}</p>
+            </button>
+          ))}
+        </div>
       </section>
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-col gap-4 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <section className="m3-card overflow-hidden">
+        <div className="flex flex-col gap-3 border-b border-[var(--m3-surface-low)] p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">Carteira fiscal</h3>
-            <p className="mt-0.5 text-xs text-slate-400">{clientesFiltrados.length} de {clientes.length} clientes ativos</p>
+            <h3 className="text-[16px] font-semibold text-[var(--m3-on-surface)]">Carteira fiscal</h3>
+            <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+              {clientesFiltrados.length} de {clientes.length} clientes ativos · Escopo público CNPJ.ws (sem certificado digital)
+            </p>
           </div>
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-            <div className="relative min-w-0 sm:w-72">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <div className="relative min-w-0 sm:w-64">
+              <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 value={busca}
                 onChange={event => setBusca(event.target.value)}
                 placeholder="Buscar por empresa ou CNPJ"
-                className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs font-medium text-slate-700 outline-none transition focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100"
+                className="m3-input-pill h-9 w-full pl-9 pr-4 text-xs"
               />
             </div>
             <div className="relative">
-              <Filter size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Filter size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <select
                 value={filtro}
                 onChange={event => setFiltro(event.target.value as FiltroSituacao)}

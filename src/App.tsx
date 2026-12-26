@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   BarChart3, Settings, HelpCircle, LogOut, Package,
   ChevronLeft, LayoutDashboard, Calculator, FileText,
   User, Shield, DollarSign, CheckSquare, Layers,
   Menu, X, Bell, Globe, ArrowRight, Smartphone, BookOpen, Clock, Zap, Sparkles, Search, Lock,
-  Palette, Check, CreditCard, Receipt
+  Palette, Check, CreditCard, Receipt, Building2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -106,13 +106,13 @@ const PAGE_TITLES: Record<string, string> = {
 import { Toaster } from 'react-hot-toast';
 
 const APP_THEMES: { id: AppThemeId; label: string; color: string }[] = [
-  { id: 'blue', label: 'Azul', color: '#2563EB' },
-  { id: 'red', label: 'Vermelho', color: '#B63A3A' },
-  { id: 'purple', label: 'Roxo', color: '#6F42C1' },
-  { id: 'green', label: 'Verde', color: '#2F9747' },
-  { id: 'pink', label: 'Rosa', color: '#E45ABA' },
-  { id: 'orange', label: 'Laranja', color: '#F97316' },
-  { id: 'gray', label: 'Cinza', color: '#8A8A8A' },
+  { id: 'blue', label: 'Azul Google', color: '#0B57D0' },
+  { id: 'red', label: 'Vermelho', color: '#B3261E' },
+  { id: 'purple', label: 'Roxo', color: '#6750A4' },
+  { id: 'green', label: 'Verde', color: '#146C2E' },
+  { id: 'pink', label: 'Rosa', color: '#AD1457' },
+  { id: 'orange', label: 'Laranja', color: '#C2410C' },
+  { id: 'gray', label: 'Grafite', color: '#3C4043' },
 ];
 
 const APP_THEME_IDS = new Set<AppThemeId>(APP_THEMES.map(theme => theme.id));
@@ -133,6 +133,18 @@ export default function App() {
   const [history, setHistory] = useState<any[]>([]);
   const [obrigacoes, setObrigacoes] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
   const [globalSearch, setGlobalSearch] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
@@ -520,7 +532,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex font-sans text-slate-900 overflow-x-hidden">
+    <div className="min-h-screen bg-[var(--m3-surface)] flex font-sans text-[var(--m3-on-surface)] overflow-x-hidden">
       {/* Sidebar Desktop */}
       <Sidebar
         currentPage={currentPage}
@@ -532,61 +544,67 @@ export default function App() {
       />
 
       {/* Main Content Area */}
-      <main className={`flex w-full min-w-0 flex-col transition-all duration-300 md:flex-none print:ml-0 print:w-full ${
+      <main className={`flex w-full min-w-0 flex-col transition-all duration-200 md:flex-none print:ml-0 print:w-full ${
         isSidebarOpen
-          ? 'md:ml-[236px] md:w-[calc(100%-236px)]'
-          : 'md:ml-[68px] md:w-[calc(100%-68px)]'
+          ? 'md:ml-[240px] md:w-[calc(100%-240px)]'
+          : 'md:ml-[72px] md:w-[calc(100%-72px)]'
       }`}>
-        {/* Superior Header */}
-        <header className={`sticky top-0 z-30 transition-all duration-300 no-print ${isScrolled ? 'bg-white/80 backdrop-blur-md border-b border-slate-200 shadow-sm' : 'bg-transparent'}`}>
-          <div className="mx-auto flex h-12 w-full max-w-7xl min-w-0 items-center justify-between px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center gap-4">
+        {/* Superior Header — Google Workspace M3 */}
+        <header className={`sticky top-0 z-30 transition-all duration-150 no-print ${isScrolled ? 'bg-[var(--m3-surface)]/92 backdrop-blur-md border-b border-[var(--m3-outline-variant)]' : 'bg-[var(--m3-surface)]'}`}>
+          <div className="mx-auto flex h-16 w-full max-w-[1380px] min-w-0 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+            <div className="flex items-center gap-3">
               <button
+                type="button"
                 onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                className="p-2 -ml-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-all"
+                className="p-2 -ml-2 text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] rounded-full transition-colors"
+                aria-label={isSidebarOpen ? 'Recolher menu' : 'Expandir menu'}
               >
-                {isSidebarOpen ? <ChevronLeft size={20} /> : <Menu size={20} />}
+                {isSidebarOpen ? <ChevronLeft size={19} /> : <Menu size={19} />}
               </button>
-              <h1 className="text-sm font-semibold text-slate-900 hidden sm:block">
-                Olá, {(userData?.nome || currentUser.displayName || currentUser.email?.split('@')[0] || 'Usuário').split(' ')[0]}
-              </h1>
             </div>
 
-            {/* Barra de Pesquisa Fixa */}
-            <div className="hidden lg:flex flex-1 max-w-md mx-8">
+            {/* Barra de Pesquisa Global em Pílula (Google M3) */}
+            <div className="hidden md:flex flex-1 max-w-xl">
               <div className="relative w-full group">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Search size={14} className="text-slate-400 group-focus-within:text-blue-500 transition-colors" />
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                  <Search size={15} className="text-slate-500 group-focus-within:text-[var(--m3-primary)] transition-colors" />
                 </div>
                 <input
+                  ref={searchInputRef}
                   type="text"
-                  placeholder="Pesquisar no sistema..."
+                  placeholder="Pesquisar cliente, módulo, obrigação ou calculadora..."
                   value={globalSearch}
                   onChange={(e) => setGlobalSearch(e.target.value)}
                   onFocus={() => setSearchFocused(true)}
                   onBlur={() => window.setTimeout(() => setSearchFocused(false), 120)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && searchResults[0]) goToSearchResult(searchResults[0].page);
-                    if (e.key === 'Escape') setSearchFocused(false);
+                    if (e.key === 'Escape') {
+                      setSearchFocused(false);
+                      searchInputRef.current?.blur();
+                    }
                   }}
-                  className="w-full bg-slate-100/50 border-transparent border focus:bg-white focus:border-blue-200 focus:ring-4 focus:ring-blue-50/50 rounded-full py-1.5 pl-9 pr-4 text-[11px] font-medium text-slate-600 placeholder:text-slate-400 outline-none transition-all"
+                  className="w-full bg-white border border-[var(--m3-outline-variant)] focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary-container)] rounded-full py-2.5 pl-11 pr-14 text-[13px] font-normal text-[var(--m3-on-surface)] placeholder:text-slate-400 outline-none transition-all shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
                 />
+                <kbd className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 rounded-full bg-[var(--m3-surface-low)] px-2 py-0.5 text-[10.5px] font-medium text-slate-500">
+                  Ctrl K
+                </kbd>
                 {searchFocused && (
-                  <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10">
+                  <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-2xl border border-[var(--m3-outline-variant)] bg-white shadow-lg">
                     {searchResults.length > 0 ? (
                       searchResults.map(item => (
                         <button
                           key={item.page}
                           onMouseDown={(e) => e.preventDefault()}
                           onClick={() => goToSearchResult(item.page)}
-                          className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-bold text-slate-700 transition-colors hover:bg-blue-50 hover:text-blue-700"
+                          className="flex w-full items-center justify-between px-4 py-2.5 text-left text-[13px] font-medium text-[var(--m3-on-surface)] transition-colors hover:bg-[var(--m3-surface-low)] hover:text-[var(--m3-primary)]"
                         >
                           <span>{item.title}</span>
-                          <ArrowRight size={13} />
+                          <ArrowRight size={14} className="text-slate-400" />
                         </button>
                       ))
                     ) : (
-                      <div className="px-4 py-4 text-xs font-bold text-slate-400">
+                      <div className="px-4 py-4 text-xs font-medium text-slate-400">
                         Nenhum resultado encontrado.
                       </div>
                     )}
@@ -595,56 +613,73 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-4">
-              <NotificationCenter onNavigate={handleNavigate} />
+            <div className="flex items-center gap-2 sm:gap-3">
+              {(officeData?.companyName || userData?.officeData?.companyName || userData?.nomeEscritorio) && (
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('profile')}
+                  className="hidden xl:inline-flex items-center gap-2 rounded-full bg-white border border-[var(--m3-outline-variant)] px-3.5 py-1.5 text-xs font-medium text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-low)] transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.02)]"
+                >
+                  <Building2 size={14} className="text-[var(--m3-primary)]" />
+                  <span className="max-w-[160px] truncate">
+                    {officeData?.companyName || userData?.officeData?.companyName || userData?.nomeEscritorio}
+                  </span>
+                </button>
+              )}
 
-              <div className="h-6 w-[1px] bg-slate-200 mx-1 hidden sm:block" />
+              <NotificationCenter onNavigate={handleNavigate} />
 
               <div className="relative">
               <button
+                type="button"
                 onClick={() => setAccountMenuOpen(open => !open)}
-                className="flex items-center gap-2 p-1 hover:bg-slate-100 rounded-full transition-all group"
+                className="flex items-center gap-2.5 py-1 pl-1 pr-2.5 hover:bg-[var(--m3-surface-container)]/75 rounded-full transition-colors group"
                 aria-expanded={accountMenuOpen}
                 aria-haspopup="menu"
               >
-                <div className="size-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-xs font-bold shadow-sm group-hover:shadow-md transition-all">
-                  {currentUser.email?.charAt(0).toUpperCase()}
+                <div className="size-9 rounded-full bg-[var(--m3-primary)] flex items-center justify-center text-white text-xs font-bold shadow-[0_1px_2px_rgba(15,23,42,0.12)]">
+                  {(userData?.nome || currentUser.displayName || currentUser.email || 'U')
+                    .split(' ')
+                    .slice(0, 2)
+                    .map((p: string) => p.charAt(0).toUpperCase())
+                    .join('')}
                 </div>
                 <div className="hidden md:block text-left">
-                  <p className="text-[10px] font-extrabold text-slate-900 leading-tight">
-                    {userData?.nome || currentUser.email?.split('@')[0]}
+                  <p className="text-[12.5px] font-semibold text-[var(--m3-on-surface)] leading-tight">
+                    {userData?.nome || currentUser.displayName || currentUser.email?.split('@')[0]}
                   </p>
-                  <p className="text-[8px] font-medium text-slate-500 leading-tight capitalize">
+                  <p className="text-[11px] font-medium text-slate-500 leading-tight capitalize">
                     {planStatus === 'expirado' ? (
-                      <span className="text-rose-600 font-bold uppercase tracking-tighter">Expirado</span>
+                      <span className="text-[var(--m3-error)] font-semibold">Expirado</span>
                     ) : (
-                      `Plano ${planStatus === 'teste' ? 'Teste' : (planStatus || 'Básico')}`
+                      `Plano ${planStatus === 'teste' ? 'Teste' : (planStatus || 'Escritório')}`
                     )}
                   </p>
                 </div>
               </button>
 
               {accountMenuOpen && (
-                <div className="absolute right-0 top-[calc(100%+10px)] z-50 w-[calc(100vw-24px)] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10 sm:w-[310px]">
-                  <div className="flex items-start gap-3 border-b border-slate-100 px-4 py-4">
-                    <div className="size-11 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 overflow-hidden border border-slate-200">
+                <div className="absolute right-0 top-[calc(100%+10px)] z-50 w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-[var(--m3-outline-variant)] bg-white shadow-xl sm:w-[310px]">
+                  <div className="flex items-start gap-3 border-b border-[var(--m3-outline-variant)]/70 px-4 py-4">
+                    <div className="size-11 rounded-full bg-[var(--m3-surface-low)] flex items-center justify-center text-slate-500 overflow-hidden border border-[var(--m3-outline-variant)]">
                       {userPhoto ? (
                         <img src={userPhoto} alt="Perfil" className="h-full w-full object-cover" />
                       ) : (
-                        <User size={24} />
+                        <User size={22} />
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-extrabold uppercase leading-tight text-slate-800">
+                      <p className="truncate text-[13px] font-semibold leading-tight text-[var(--m3-on-surface)]">
                         {userData?.nome || currentUser.displayName || currentUser.email?.split('@')[0] || 'Usuário'}
                       </p>
-                      <p className="mt-1 truncate text-[11px] font-medium text-slate-500">
+                      <p className="mt-1 truncate text-xs font-normal text-slate-500">
                         {currentUser.email}
                       </p>
                     </div>
                     <button
+                      type="button"
                       onClick={() => setAccountMenuOpen(false)}
-                      className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                      className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-[var(--m3-surface-low)] hover:text-slate-700"
                       aria-label="Fechar menu"
                     >
                       <X size={16} />

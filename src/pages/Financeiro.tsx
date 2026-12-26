@@ -777,25 +777,27 @@ export default function Financeiro({ onNavigate }: FinanceiroProps) {
 
   return (
     <div className="space-y-5">
-      {/* Header */}
+      {/* Cabeçalho — Google Material 3 */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <div className="flex items-center gap-2"><h2 className="text-2xl font-bold text-slate-800 tracking-tight">Financeiro</h2><PageHelp title="Financeiro" description="Controle as receitas, despesas, contas e movimentações financeiras do escritório." items={["Acompanhe saldos e resultados por período.", "Cadastre contas e classifique cada movimentação.", "Use os gráficos e filtros para analisar o fluxo financeiro."]} /></div>
-          <p className="text-xs text-slate-500 mt-0.5 font-medium">Controle de caixa e fluxo financeiro</p>
+          <div className="flex items-center gap-2">
+            <h2 className="text-[22px] font-bold text-[var(--m3-on-surface)] tracking-tight">Financeiro</h2>
+            <PageHelp title="Financeiro" description="Controle as receitas, despesas, contas e movimentações financeiras do escritório." items={["Acompanhe saldos e resultados por período.", "Cadastre contas e classifique cada movimentação.", "Use os gráficos e filtros para analisar o fluxo financeiro."]} />
+          </div>
+          <p className="text-[13px] text-slate-500 mt-0.5">Controle de caixa e fluxo financeiro</p>
         </div>
-        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
           {abaPrincipal === 'dashboard' && (
             <>
-              <button onClick={gerarPDF}
-                className="flex w-full sm:w-auto items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-xs font-bold px-4 py-2 rounded-xl transition-all shadow-sm shadow-blue-100 active:scale-95 sm:ml-auto">
+              <button type="button" onClick={gerarPDF} className="m3-btn-outlined">
                 <FileText size={14} /> Exportar PDF
               </button>
-              <button onClick={() => abrirFormMov('despesa')}
-                className="flex w-full sm:w-auto items-center justify-center gap-1.5 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs px-3 py-2 rounded-xl transition-colors">
+              <button type="button" onClick={() => abrirFormMov('despesa')}
+                className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--m3-error-container)] hover:brightness-95 text-[var(--m3-error)] font-semibold text-xs px-4 py-2 transition-all">
                 <TrendingDown size={14} /> Nova despesa
               </button>
-              <button onClick={() => abrirFormMov('receita')}
-                className="flex w-full sm:w-auto items-center justify-center gap-1.5 bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs px-3 py-2 rounded-xl transition-colors">
+              <button type="button" onClick={() => abrirFormMov('receita')}
+                className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--m3-success)] hover:brightness-95 text-white font-semibold text-xs px-4 py-2 transition-all">
                 <TrendingUp size={14} /> Nova receita
               </button>
             </>
@@ -803,22 +805,23 @@ export default function Financeiro({ onNavigate }: FinanceiroProps) {
         </div>
       </div>
 
-      {/* Abas principais */}
+      {/* Abas principais M3 */}
       <div className="w-full sm:w-auto overflow-x-auto">
-      <div className="inline-flex min-w-max gap-0.5 bg-slate-100 rounded-lg p-1">
-        <button onClick={() => setAbaPrincipal('dashboard')}
-          className={`flex items-center gap-1.5 text-xs font-bold px-4 py-2 rounded-md transition-all ${abaPrincipal === 'dashboard' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
+      <div className="inline-flex min-w-max gap-1 bg-[var(--m3-surface-low)] border border-[var(--m3-outline-variant)] rounded-full p-1">
+        <button type="button" onClick={() => setAbaPrincipal('dashboard')}
+          className={`flex items-center gap-1.5 text-xs font-semibold px-4 py-1.5 rounded-full transition-colors ${abaPrincipal === 'dashboard' ? 'bg-white text-[var(--m3-primary)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]' : 'text-slate-500 hover:text-[var(--m3-on-surface)]'}`}>
           <BarChart3 size={13} /> Dashboard
         </button>
         <button
+          type="button"
           onClick={() => dreBloqueado ? null : setAbaPrincipal('dre')}
           title={dreBloqueado ? 'DRE Gerencial disponível exclusivamente no Plano Escritório' : undefined}
-          className={`flex items-center gap-1.5 text-xs font-bold px-4 py-2 rounded-md transition-all ${abaPrincipal === 'dre' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'} ${dreBloqueado ? 'opacity-50 cursor-not-allowed' : ''}`}>
+          className={`flex items-center gap-1.5 text-xs font-semibold px-4 py-1.5 rounded-full transition-colors ${abaPrincipal === 'dre' ? 'bg-white text-[var(--m3-primary)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]' : 'text-slate-500 hover:text-[var(--m3-on-surface)]'} ${dreBloqueado ? 'opacity-50 cursor-not-allowed' : ''}`}>
           <FileBarChart2 size={13} /> DRE / Resultado
           {dreBloqueado && <Lock size={10} className="text-slate-400 shrink-0" />}
         </button>
-        <button onClick={() => setAbaPrincipal('settings')}
-          className={`flex items-center gap-1.5 text-xs font-bold px-4 py-2 rounded-md transition-all ${abaPrincipal === 'settings' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
+        <button type="button" onClick={() => setAbaPrincipal('settings')}
+          className={`flex items-center gap-1.5 text-xs font-semibold px-4 py-1.5 rounded-full transition-colors ${abaPrincipal === 'settings' ? 'bg-white text-[var(--m3-primary)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]' : 'text-slate-500 hover:text-[var(--m3-on-surface)]'}`}>
           <Settings2 size={13} /> Configurações
         </button>
       </div>

@@ -644,52 +644,54 @@ export default function RoboObrigacoesView({
         </div>
       </div>
 
-      {/* Resumo e Ações em Lote */}
+      {/* Resumo e Ações em Lote — Google Material 3 */}
       {itens.length > 0 && (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {[
-              { id: 'todos', label: 'Na fila', valor: resumo.total, cor: 'text-slate-800' },
-              { id: 'prontos', label: 'Prontos para enviar', valor: resumo.prontos, cor: 'text-emerald-600' },
-              { id: 'pendentes', label: 'Pendentes / Revisar', valor: resumo.pendentes, cor: 'text-amber-600' },
-              { id: 'enviados', label: 'Concluídos', valor: resumo.enviados, cor: 'text-blue-600' },
-            ].map(card => (
-              <button
-                key={card.id}
-                type="button"
-                onClick={() => setFiltroFila(card.id as any)}
-                className={`rounded-xl border p-4 text-left transition-all bg-white ${
-                  filtroFila === card.id
-                    ? 'border-blue-500 ring-4 ring-blue-50 shadow-sm'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <p className="text-[11px] font-semibold text-slate-500">{card.label}</p>
-                <p className={`mt-1 text-2xl font-bold ${card.cor}`}>{card.valor}</p>
-              </button>
-            ))}
+          <div className="m3-kpi-strip">
+            <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--m3-outline-variant)]">
+              {[
+                { id: 'todos', label: 'Na fila', valor: resumo.total, cor: 'text-[var(--m3-on-surface)]' },
+                { id: 'prontos', label: 'Prontos para enviar', valor: resumo.prontos, cor: 'text-[var(--m3-success)]' },
+                { id: 'pendentes', label: 'Pendentes / Revisar', valor: resumo.pendentes, cor: 'text-[var(--m3-warning)]' },
+                { id: 'enviados', label: 'Concluídos', valor: resumo.enviados, cor: 'text-[var(--m3-primary)]' },
+              ].map(card => (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={() => setFiltroFila(card.id as any)}
+                  className={`p-5 text-left transition-colors ${
+                    filtroFila === card.id
+                      ? 'bg-[var(--m3-primary-container)]/40'
+                      : 'hover:bg-[var(--m3-surface-low)]/60'
+                  }`}
+                >
+                  <p className="text-xs font-medium text-slate-500">{card.label}</p>
+                  <p className={`mt-1.5 text-[24px] font-bold tabular-nums ${card.cor}`}>{card.valor}</p>
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="m3-card flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-4">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={marcarTodosProntos}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 hover:border-blue-300 hover:text-blue-600 transition-all"
+                className="m3-pill"
               >
                 Selecionar prontos
               </button>
               <button
                 type="button"
                 onClick={() => definirDestinoEmLote(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:border-blue-300 hover:text-blue-600 transition-all"
+                className="m3-btn-outlined !py-1.5 !px-3.5 !text-xs"
               >
                 <Globe size={13} /> Todos → Portal
               </button>
               <button
                 type="button"
                 onClick={() => definirDestinoEmLote(false)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:border-slate-400 hover:text-slate-800 transition-all"
+                className="m3-btn-outlined !py-1.5 !px-3.5 !text-xs"
               >
                 <Lock size={13} /> Todos → Só sistema
               </button>
@@ -697,7 +699,7 @@ export default function RoboObrigacoesView({
                 <button
                   type="button"
                   onClick={() => setItens(prev => prev.filter(item => item.statusEnvio !== 'enviado'))}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-500 hover:border-rose-200 hover:text-rose-600 transition-all"
+                  className="m3-btn-outlined !py-1.5 !px-3.5 !text-xs hover:!text-[var(--m3-error)]"
                 >
                   Limpar concluídos
                 </button>
@@ -708,7 +710,7 @@ export default function RoboObrigacoesView({
               type="button"
               disabled={enviandoLote || resumo.selecionadosProntos === 0}
               onClick={() => void handleEnviarSelecionados()}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 transition-all"
+              className="m3-btn-filled disabled:cursor-not-allowed disabled:opacity-50"
             >
               {enviandoLote ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
               Validar e Enviar ({resumo.selecionadosProntos})

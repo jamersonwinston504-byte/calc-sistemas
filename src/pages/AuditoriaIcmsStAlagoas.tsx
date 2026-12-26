@@ -320,11 +320,11 @@ export default function AuditoriaIcmsStAlagoas() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+    <div className="space-y-5">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900">Auditoria Tributária de Entradas - Alagoas</h2>
+            <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Auditoria Tributária — Alagoas</h2>
             <PageHelp
               title="Auditoria Tributária de Entradas - Alagoas"
               description="Classifica e recalcula automaticamente ICMS-ST, ICMS Antecipado, DIFAL e FECOEP a partir dos XMLs, confrontando os valores com a cobrança da SEFAZ/AL."
@@ -337,22 +337,22 @@ export default function AuditoriaIcmsStAlagoas() {
               ]}
             />
           </div>
-          <p className="mt-1 text-sm font-medium text-slate-500">Conferência técnica entre NF-e, cálculo legal e cobrança estadual.</p>
+          <p className="mt-0.5 text-[13px] text-slate-500">Conferência técnica entre NF-e, cálculo legal e cobrança estadual.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 self-start">
-          <button type="button" onClick={clearAudit} disabled={loadingXml || loadingReport} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-bold text-slate-700 shadow-sm transition hover:border-rose-300 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-40"><XCircle size={14} /> Limpar auditoria</button>
-          <button type="button" onClick={exportPdf} disabled={!results.length} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-bold text-slate-700 shadow-sm transition hover:border-blue-300 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40"><Download size={14} /> Exportar PDF</button>
-          <button type="button" onClick={exportExcel} disabled={!results.length} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-bold text-slate-700 shadow-sm transition hover:border-emerald-300 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"><FileSpreadsheet size={14} /> Exportar Excel</button>
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[10px] font-bold text-emerald-700"><ShieldCheck size={14} /> Processamento local e privado</div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={clearAudit} disabled={loadingXml || loadingReport} className="m3-btn-outlined !py-2 !px-3.5 !text-xs hover:!text-[var(--m3-error)] disabled:opacity-40"><XCircle size={14} /> Limpar</button>
+          <button type="button" onClick={exportPdf} disabled={!results.length} className="m3-btn-outlined !py-2 !px-3.5 !text-xs disabled:opacity-40"><Download size={14} /> Exportar PDF</button>
+          <button type="button" onClick={exportExcel} disabled={!results.length} className="m3-btn-outlined !py-2 !px-3.5 !text-xs disabled:opacity-40"><FileSpreadsheet size={14} /> Exportar Excel</button>
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--m3-success-container)] px-3 py-1.5 text-xs font-semibold text-[var(--m3-success)]"><ShieldCheck size={14} /> Processamento local</div>
         </div>
       </div>
 
-      <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-4">
+      <div className="rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-low)] px-5 py-3.5">
         <div className="flex items-start gap-3">
-          <Scale size={19} className="mt-0.5 shrink-0 text-blue-600" />
+          <Scale size={17} className="mt-0.5 shrink-0 text-[var(--m3-primary)]" />
           <div>
-            <p className="text-xs font-bold text-blue-900">Enquadramento legal automático</p>
-            <p className="mt-1 text-[11px] leading-relaxed text-blue-800/80">ST: Decreto nº 90.309/2023 e Convênio ICMS 142/2018. Antecipado: Lei nº 6.474/2004, arts. 591-A a 591-G do RICMS/AL e Comunicado SURE nº 3/2026. DIFAL: Lei nº 5.900/1996, LC nº 190/2022, Lei nº 7.734/2015 e Decreto nº 46.723/2016. O diferimento de ativo para atacadista credenciado observa o Decreto nº 106.261/2026.</p>
+            <p className="text-xs font-semibold text-[var(--m3-on-surface)]">Enquadramento legal automático</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-slate-600">ST: Decreto nº 90.309/2023 e Convênio ICMS 142/2018. Antecipado: Lei nº 6.474/2004, arts. 591-A a 591-G do RICMS/AL e Comunicado SURE nº 3/2026. DIFAL: Lei nº 5.900/1996, LC nº 190/2022, Lei nº 7.734/2015 e Decreto nº 46.723/2016. O diferimento de ativo para atacadista credenciado observa o Decreto nº 106.261/2026.</p>
           </div>
         </div>
       </div>
@@ -362,34 +362,41 @@ export default function AuditoriaIcmsStAlagoas() {
         <UploadCard title="2. Carregar relatórios da SEFAZ" description="Selecione juntos os PDFs de Antecipado, ST e DIFAL da mesma competência." accept=".pdf,application/pdf" multiple fileLabel={sefazReport ? `${sefazReports.length} relatório(s) - total ${currency(sefazReport.totalGeral)}` : undefined} loading={loadingReport} onFiles={loadReport} />
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="mb-4 flex items-center gap-2"><FileSearch size={18} className="text-blue-600" /><div><h3 className="text-sm font-bold text-slate-900">3. Parâmetros para itens sem tributação completa no XML</h3><p className="mt-0.5 text-[10px] text-slate-400">A alíquota interestadual e a MVA são identificadas automaticamente quando houver regra cadastrada. Estes valores funcionam como fallback.</p></div></div>
+      <div className="m3-card p-5">
+        <div className="mb-4 flex items-center gap-2"><FileSearch size={17} className="text-[var(--m3-primary)]" /><div><h3 className="text-[14px] font-semibold text-[var(--m3-on-surface)]">3. Parâmetros para itens sem tributação completa no XML</h3><p className="mt-0.5 text-xs text-slate-500">A alíquota interestadual e a MVA são identificadas automaticamente quando houver regra cadastrada. Estes valores funcionam como fallback.</p></div></div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-8">
           {[
             ['MVA original (%)', mvaOriginal, setMvaOriginal],
             ['Alíquota interestadual (%)', aliquotaInterestadual, setAliquotaInterestadual],
             ['Alíquota interna AL (%)', aliquotaInterna, setAliquotaInterna],
             ['FECOEP (%)', aliquotaFecoep, setAliquotaFecoep],
-          ].map(([label, value, setter]) => <label key={String(label)} className="block"><span className="mb-1.5 block text-[10px] font-bold text-slate-500">{String(label)}</span><input type="number" min="0" step="0.01" value={Number(value)} onChange={event => (setter as (value: number) => void)(numberValue(event.target.value))} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-800 outline-none focus:border-blue-400 focus:bg-white" /></label>)}
-          <label className="block"><span className="mb-1.5 block text-[10px] font-bold text-slate-500">Finalidade da entrada</span><select value={finalidadeEntrada} onChange={event => setFinalidadeEntrada(event.target.value as typeof finalidadeEntrada)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-400 focus:bg-white"><option value="auto">Automática / presumir revenda</option><option value="revenda">Revenda</option><option value="uso-consumo">Uso ou consumo</option><option value="ativo-imobilizado">Ativo imobilizado</option><option value="industrializacao">Industrialização</option></select></label>
-          <label className="block"><span className="mb-1.5 block text-[10px] font-bold text-slate-500">Segmento da empresa</span><select value={segmentoEmpresa} onChange={event => setSegmentoEmpresa(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-400 focus:bg-white">{ICMS_ST_BUSINESS_SEGMENTS.map(segment => <option key={segment.value || 'none'} value={segment.value}>{segment.label}</option>)}</select><span className="mt-1 block text-[8px] leading-relaxed text-slate-400">Sem segmento, a entrada é presumida como revenda. Com segmento selecionado, item identificado fora dele será tratado como uso e consumo.</span></label>
-          <label className="block"><span className="mb-1.5 block text-[10px] font-bold text-slate-500">Redução do Antecipado (%)</span><input type="number" min="0" max="100" step="0.01" value={reducaoBaseAntecipado} onChange={event => setReducaoBaseAntecipado(numberValue(event.target.value))} placeholder="Ex.: 29,41" className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-800 outline-none focus:border-blue-400 focus:bg-white" /><span className="mt-1 block text-[8px] text-slate-400">Comunicado SURE 3/2026</span></label>
-          <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-3"><input type="checkbox" checked={usarMva2} onChange={event => setUsarMva2(event.target.checked)} className="h-4 w-4 accent-blue-600" /><span><span className="block text-[10px] font-bold text-slate-700">Aplicar MVA 2</span><span className="text-[9px] leading-relaxed text-slate-400">Use somente quando a condição especial da tabela for atendida.</span></span></label>
-          <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-3"><input type="checkbox" checked={remetenteSimples} onChange={event => setRemetenteSimples(event.target.checked)} className="h-4 w-4 accent-blue-600" /><span><span className="block text-[10px] font-bold text-slate-700">Remetente do Simples</span><span className="text-[9px] text-slate-400">Não ajusta a MVA original</span></span></label>
+          ].map(([label, value, setter]) => <label key={String(label)} className="block"><span className="mb-1.5 block text-xs font-medium text-slate-600">{String(label)}</span><input type="number" min="0" step="0.01" value={Number(value)} onChange={event => (setter as (value: number) => void)(numberValue(event.target.value))} className="form-input tabular-nums font-semibold" /></label>)}
+          <label className="block"><span className="mb-1.5 block text-xs font-medium text-slate-600">Finalidade da entrada</span><select value={finalidadeEntrada} onChange={event => setFinalidadeEntrada(event.target.value as typeof finalidadeEntrada)} className="form-input text-xs font-medium"><option value="auto">Automática / presumir revenda</option><option value="revenda">Revenda</option><option value="uso-consumo">Uso ou consumo</option><option value="ativo-imobilizado">Ativo imobilizado</option><option value="industrializacao">Industrialização</option></select></label>
+          <label className="block"><span className="mb-1.5 block text-xs font-medium text-slate-600">Segmento da empresa</span><select value={segmentoEmpresa} onChange={event => setSegmentoEmpresa(event.target.value)} className="form-input text-xs font-medium">{ICMS_ST_BUSINESS_SEGMENTS.map(segment => <option key={segment.value || 'none'} value={segment.value}>{segment.label}</option>)}</select><span className="mt-1 block text-[11px] leading-relaxed text-slate-400">Sem segmento, presume revenda.</span></label>
+          <label className="block"><span className="mb-1.5 block text-xs font-medium text-slate-600">Redução do Antecipado (%)</span><input type="number" min="0" max="100" step="0.01" value={reducaoBaseAntecipado} onChange={event => setReducaoBaseAntecipado(numberValue(event.target.value))} placeholder="Ex.: 29,41" className="form-input tabular-nums font-semibold" /><span className="mt-1 block text-[11px] text-slate-400">Comunicado SURE 3/2026</span></label>
+          <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-low)] px-3 py-2.5"><input type="checkbox" checked={usarMva2} onChange={event => setUsarMva2(event.target.checked)} className="h-4 w-4 accent-[var(--m3-primary)]" /><span><span className="block text-xs font-semibold text-[var(--m3-on-surface)]">Aplicar MVA 2</span><span className="text-[11px] text-slate-500">Condição especial</span></span></label>
+          <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-low)] px-3 py-2.5"><input type="checkbox" checked={remetenteSimples} onChange={event => setRemetenteSimples(event.target.checked)} className="h-4 w-4 accent-[var(--m3-primary)]" /><span><span className="block text-xs font-semibold text-[var(--m3-on-surface)]">Remetente Simples</span><span className="text-[11px] text-slate-500">Mantém MVA original</span></span></label>
         </div>
-        {finalidadeEntrada === 'ativo-imobilizado' && <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3"><input type="checkbox" checked={diferimentoAtivoAtacadista} onChange={event => setDiferimentoAtivoAtacadista(event.target.checked)} className="mt-0.5 h-4 w-4 accent-amber-600" /><span><span className="block text-[10px] font-bold text-amber-900">Aplicar diferimento do Decreto nº 106.261/2026</span><span className="mt-1 block text-[9px] leading-relaxed text-amber-700">Marque somente se o estabelecimento atacadista estiver especificamente credenciado no Decreto nº 20.747/2012, cumprir as metas de faturamento e o incremento mínimo de ICMS.</span></span></label>}
+        {finalidadeEntrada === 'ativo-imobilizado' && <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-amber-200 bg-[var(--m3-warning-container)] px-4 py-3"><input type="checkbox" checked={diferimentoAtivoAtacadista} onChange={event => setDiferimentoAtivoAtacadista(event.target.checked)} className="mt-0.5 h-4 w-4 accent-amber-600" /><span><span className="block text-xs font-semibold text-[var(--m3-warning)]">Aplicar diferimento do Decreto nº 106.261/2026</span><span className="mt-1 block text-xs leading-relaxed text-amber-800">Marque somente se o estabelecimento atacadista estiver credenciado no Decreto nº 20.747/2012.</span></span></label>}
       </div>
 
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-7">
-        {[
-          { label: 'ICMS-ST', value: currency(totals.st), color: 'text-blue-700', bg: 'bg-blue-50' },
-          { label: 'ICMS Antecipado', value: currency(totals.antecipado), color: 'text-amber-700', bg: 'bg-amber-50' },
-          { label: 'DIFAL', value: currency(totals.difal), color: 'text-violet-700', bg: 'bg-violet-50' },
-          { label: 'ICMS diferido', value: currency(totals.diferido), color: 'text-cyan-700', bg: 'bg-cyan-50' },
-          { label: 'Total da auditoria', value: currency(calculatedTotal), color: 'text-slate-900', bg: 'bg-slate-100' },
-          { label: 'Total relatório SEFAZ', value: sefazReport ? currency(sefazReport.totalGeral) : 'Aguardando PDF', color: 'text-amber-700', bg: 'bg-amber-50' },
-          { label: 'Diferença auditoria x SEFAZ', value: sefazReport ? currency(sefazDifference) : '—', color: Math.abs(sefazDifference) <= 0.05 ? 'text-emerald-700' : 'text-rose-700', bg: Math.abs(sefazDifference) <= 0.05 ? 'bg-emerald-50' : 'bg-rose-50' },
-        ].map(card => <div key={card.label} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-[9px] font-bold text-slate-400">{card.label}</p><p className={`mt-2 text-lg font-bold ${card.color}`}>{card.value}</p><div className={`mt-3 h-1 rounded-full ${card.bg}`} /></div>)}
+      <div className="m3-kpi-strip">
+        <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 divide-y md:divide-y-0 md:divide-x divide-[var(--m3-outline-variant)]">
+          {[
+            { label: 'ICMS-ST', value: currency(totals.st), color: 'text-[var(--m3-primary)]' },
+            { label: 'Antecipado', value: currency(totals.antecipado), color: 'text-[var(--m3-warning)]' },
+            { label: 'DIFAL', value: currency(totals.difal), color: 'text-violet-700' },
+            { label: 'ICMS diferido', value: currency(totals.diferido), color: 'text-cyan-700' },
+            { label: 'Total auditoria', value: currency(calculatedTotal), color: 'text-[var(--m3-on-surface)]' },
+            { label: 'Total SEFAZ', value: sefazReport ? currency(sefazReport.totalGeral) : 'Aguardando PDF', color: 'text-[var(--m3-warning)]' },
+            { label: 'Diferença', value: sefazReport ? currency(sefazDifference) : '—', color: Math.abs(sefazDifference) <= 0.05 ? 'text-[var(--m3-success)]' : 'text-[var(--m3-error)]' },
+          ].map(card => (
+            <div key={card.label} className="p-4">
+              <p className="text-[11px] font-medium text-slate-500">{card.label}</p>
+              <p className={`mt-1.5 text-base font-bold tabular-nums ${card.color}`}>{card.value}</p>
+            </div>
+          ))}
+        </div>
       </div>
 
       {sefazReport && (

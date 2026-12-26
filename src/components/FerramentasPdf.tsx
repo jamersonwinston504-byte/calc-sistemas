@@ -634,30 +634,30 @@ export function FerramentasPdf({ onNavigate }: FerramentasPdfProps) {
   return (
     <div className="max-w-5xl mx-auto pb-10">
       {/* Header */}
-      <div className="flex items-center gap-4 mb-2">
+      <div className="flex items-center gap-3 mb-1.5">
         <button
           onClick={() => (activeTool ? handleToolSelect(null) : onNavigate('dashboard'))}
-          className="p-2 hover:bg-slate-200 rounded-xl transition-colors"
+          className="p-2 hover:bg-[var(--m3-surface-container)] rounded-full transition-colors border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-lowest)]"
         >
-          <ArrowLeft size={20} className="text-slate-600" />
+          <ArrowLeft size={18} className="text-[var(--m3-on-surface-variant)]" />
         </button>
         <div>
-          <div className="flex items-center gap-2"><h2 className="text-2xl font-bold text-slate-800 flex items-center gap-3">
+          <div className="flex items-center gap-2"><h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)] flex items-center gap-2">
             Utilitários de Escritório
             {activeTool && (
-              <span className="text-slate-400 font-medium">
+              <span className="text-[var(--m3-on-surface-variant)] font-medium text-base">
                 / {UI_TOOLS.find((t) => t.id === activeTool)?.title}
               </span>
             )}
           </h2><PageHelp title="Utilitários de Escritório" description="Ferramentas para tratar PDFs, XMLs e outros arquivos da rotina contábil diretamente no navegador." items={["Escolha a ferramenta conforme o tipo de arquivo.", "Os processamentos locais preservam a privacidade dos documentos.", "Confira o arquivo gerado antes de compartilhar ou arquivar."]} /></div>
         </div>
       </div>
-      <p className="text-slate-500 text-sm ml-14 mb-6">
+      <p className="text-[var(--m3-on-surface-variant)] text-[13px] ml-12 mb-5">
         Central de ferramentas para rotina contábil, fiscal e DP rodando localmente no navegador com total privacidade.
       </p>
 
       {!activeTool ? (
-        <div className="space-y-6">
+        <div className="space-y-5">
           {/* Filtros de Categoria */}
           <div className="flex flex-wrap items-center gap-2">
             {CATEGORIES.map((category) => {
@@ -667,11 +667,7 @@ export function FerramentasPdf({ onNavigate }: FerramentasPdfProps) {
                   key={category.id}
                   type="button"
                   onClick={() => setSelectedCategory(category.id)}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all ${
-                    active
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                      : 'bg-white text-slate-600 border-slate-200 hover:border-blue-300 hover:text-blue-600'
-                  }`}
+                  className={active ? 'm3-pill-active text-xs px-4 py-1.5' : 'm3-pill text-xs px-4 py-1.5'}
                 >
                   {category.label}
                 </button>
@@ -679,26 +675,26 @@ export function FerramentasPdf({ onNavigate }: FerramentasPdfProps) {
             })}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {visibleTools.map((tool) => (
               <div
                 key={tool.id}
                 onClick={() => handleToolSelect(tool.id as ToolType)}
-                className="relative bg-white border text-center border-slate-200 p-8 rounded-xl shadow-sm hover:shadow-md hover:border-blue-300 transition-all cursor-pointer group flex flex-col items-center"
+                className="relative m3-card text-center p-6 hover:border-[var(--m3-primary)]/50 transition-all cursor-pointer group flex flex-col items-center"
               >
                 {tool.badge && (
-                  <span className="absolute top-4 right-4 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-50 text-blue-600 border border-blue-100">
+                  <span className="absolute top-4 right-4 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]">
                     {tool.badge}
                   </span>
                 )}
-                <div className="w-16 h-16 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 mb-5 group-hover:scale-110 transition-transform">
-                  <tool.icon size={32} />
+                <div className="w-14 h-14 rounded-2xl bg-[var(--m3-primary-container)] flex items-center justify-center text-[var(--m3-on-primary-container)] mb-4 group-hover:scale-105 transition-transform">
+                  <tool.icon size={28} />
                 </div>
-                <h3 className="text-lg font-bold text-slate-800">{tool.title}</h3>
-                <p className="text-xs text-slate-500 mt-2 mb-6 min-h-[2rem] flex items-center justify-center">
+                <h3 className="text-base font-semibold text-[var(--m3-on-surface)]">{tool.title}</h3>
+                <p className="text-xs text-[var(--m3-on-surface-variant)] mt-1.5 mb-5 min-h-[2rem] flex items-center justify-center">
                   {tool.desc}
                 </p>
-                <button className="w-full mt-auto bg-slate-50 text-slate-700 font-bold py-2 rounded-xl border border-slate-200 group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600 transition-colors">
+                <button className="w-full mt-auto m3-btn-tonal h-9 text-xs group-hover:bg-[var(--m3-primary)] group-hover:text-[var(--m3-on-primary)]">
                   Começar
                 </button>
               </div>
@@ -706,7 +702,7 @@ export function FerramentasPdf({ onNavigate }: FerramentasPdfProps) {
           </div>
         </div>
       ) : (
-        <div className="bg-white border border-slate-200 p-8 rounded-xl shadow-sm">
+        <div className="m3-card p-6 md:p-8">
           <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 flex items-start gap-3 mb-8">
             <Lock size={18} className="text-emerald-600 mt-0.5 shrink-0" />
             <div>

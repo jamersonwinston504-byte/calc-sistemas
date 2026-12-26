@@ -123,7 +123,7 @@ export default function MySubscriptionPage({ onNavigate }: { onNavigate: (page: 
       : 'A próxima cobrança aparecerá quando a assinatura concluir a sincronização';
 
   const descricaoCobrancaExibida = proximaCobrancaEstimada && !proximaCobranca && !isTrial
-    ? 'Data estimada enquanto a assinatura conclui a sincronizaÃ§Ã£o'
+    ? 'Data estimada enquanto a assinatura conclui a sincronização'
     : descricaoCobranca;
 
   const statusAtivo = isPremium;
@@ -141,37 +141,37 @@ export default function MySubscriptionPage({ onNavigate }: { onNavigate: (page: 
             : 'Inativa';
 
   return (
-    <div className="max-w-5xl mx-auto pb-20 animate-in fade-in duration-500">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
-        <div className="flex items-center gap-5">
+    <div className="max-w-5xl mx-auto pb-20">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+        <div className="flex items-center gap-3">
           <button
             onClick={() => onNavigate('dashboard')}
-            className="group p-3 bg-white border border-slate-200 hover:border-blue-600 rounded-lg transition-all shadow-sm active:scale-95"
+            className="group p-2.5 bg-[var(--m3-surface-lowest)] border border-[var(--m3-outline-variant)] hover:bg-[var(--m3-surface-container)] rounded-full transition-colors"
           >
-            <ArrowLeft size={18} className="text-slate-400 group-hover:text-blue-600 transition-colors" />
+            <ArrowLeft size={18} className="text-[var(--m3-on-surface-variant)] group-hover:text-[var(--m3-on-surface)] transition-colors" />
           </button>
           <div>
-            <div className="flex items-center gap-2"><h1 className="text-2xl font-bold text-slate-900">Minha Assinatura</h1><PageHelp title="Minha Assinatura" description="Consulte o plano contratado, os recursos disponíveis e as informações de cobrança da conta Calc." items={["Veja o plano ativo e seus limites.", "Acesse as opções de alteração ou gerenciamento da assinatura.", "Recursos bloqueados dependem da disponibilidade do plano."]} /></div>
+            <div className="flex items-center gap-2"><h1 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Minha Assinatura</h1><PageHelp title="Minha Assinatura" description="Consulte o plano contratado, os recursos disponíveis e as informações de cobrança da conta Calc." items={["Veja o plano ativo e seus limites.", "Acesse as opções de alteração ou gerenciamento da assinatura.", "Recursos bloqueados dependem da disponibilidade do plano."]} /></div>
           </div>
         </div>
 
-        <div className={`flex items-center gap-2.5 px-4 py-2 rounded-lg border ${isCanceling
-          ? 'bg-amber-50 border-amber-100 text-amber-700'
+        <div className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full border ${isCanceling
+          ? 'bg-[var(--m3-warning-container)] border-amber-200 text-[var(--m3-warning)]'
           : statusAtivo
-            ? 'bg-emerald-50 border-emerald-100 text-emerald-700'
-            : 'bg-slate-50 border-slate-100 text-slate-600'
+            ? 'bg-[var(--m3-success-container)] border-emerald-200 text-[var(--m3-success)]'
+            : 'bg-[var(--m3-surface-container)] border-[var(--m3-outline-variant)] text-[var(--m3-on-surface-variant)]'
           }`}
         >
           <div className={`size-2 rounded-full ${isCanceling ? 'bg-amber-500 animate-pulse' : statusAtivo ? 'bg-emerald-500' : 'bg-slate-400'}`} />
-          <span className="text-[10px] font-bold">{statusLabel}</span>
+          <span className="text-xs font-semibold">{statusLabel}</span>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div className="bg-white border border-slate-200 rounded-lg overflow-hidden flex flex-col">
-          <div className="p-8 md:p-10 flex-1">
-            <div className="flex items-center justify-between mb-8">
-              <span className="text-[10px] font-bold text-slate-500">Plano atual</span>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="m3-card overflow-hidden flex flex-col">
+          <div className="p-7 md:p-8 flex-1">
+            <div className="flex items-center justify-between mb-6">
+              <span className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">Plano atual</span>
               {plan?.badge && (
                 <span className={`px-3 py-1 text-[10px] font-bold rounded-md ${plan.bg} ${plan.color} border ${plan.border}`}>
                   {plan.badge}

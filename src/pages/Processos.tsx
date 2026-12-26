@@ -285,84 +285,98 @@ export default function Processos({ onNavigate, initialAction }: ProcessosPagePr
   const filaEtapas = useMemo(() => processos.filter(p => !p.arquivado && p.status !== 'concluido').flatMap(p => (p.etapas || []).filter((e: any) => !e.concluido).map((etapa: any) => ({ processo: p, etapa, cliente: clientes.find(c => c.id === p.clienteId) }))).sort((a: any, b: any) => String(prazoEtapa(a.etapa, a.processo.dataEntregaEstimada) || '9999-12-31').localeCompare(String(prazoEtapa(b.etapa, b.processo.dataEntregaEstimada) || '9999-12-31'))), [processos, clientes]);
 
   return (
-  <div className="space-y-6 pb-20 p-2 md:p-0">
+  <div className="space-y-5 pb-20">
   <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
   <div>
   <div className="flex items-center gap-2">
-  <h2 className="text-2xl font-bold text-slate-900">
+  <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">
   Fluxo de processos
   </h2>
   <PageHelp title="Fluxo de processos" description="Use para serviços que passam por várias etapas até a entrega, normalmente vinculados a um cliente." items={["Cada processo segue um modelo de etapas e checklist.", "Permite controlar responsável, prazo, impedimentos e progresso.", "O cliente pode acompanhar o andamento quando essa opção estiver habilitada."]} />
   </div>
-  <p className="text-sm font-medium text-slate-500 mt-1">Controle de jornadas e checklists inteligentes</p>
+  <p className="text-[13px] text-slate-500 mt-0.5">Controle de jornadas e checklists inteligentes</p>
   </div>
 
-  <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full md:w-auto">
+  <div className="flex flex-wrap items-center gap-2">
   <button
+  type="button"
   onClick={() => setShowTemplates(true)}
-  className="flex w-full sm:w-auto items-center justify-center gap-2 bg-white border border-slate-200 text-slate-600 font-semibold px-4 py-2.5 rounded-lg hover:bg-slate-50 transition-all text-xs"
+  className="m3-btn-outlined"
   >
-  <Settings2 size={16} />
+  <Settings2 size={15} />
   Modelos
   </button>
 
-  <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-  <button onClick={() => gerarRelatorioListaProcessosPDF(processos, clientes)}
-  className="flex w-full sm:w-auto items-center justify-center gap-1.5 text-[11px] font-bold text-slate-500 hover:text-blue-600 border border-slate-200 hover:border-blue-300 rounded-lg px-3 py-1.5 transition-colors bg-white">
+  <button
+  type="button"
+  onClick={() => gerarRelatorioListaProcessosPDF(processos, clientes)}
+  className="m3-btn-outlined"
+  >
   <FileText size={14} /> Gerar Relatório PDF
   </button>
+
   <button
+  type="button"
   onClick={() => { setEditando(null); setShowModal(true); }}
-  className="flex w-full sm:w-auto items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2.5 rounded-lg transition-all text-xs shadow-sm shadow-blue-500/10"
+  className="m3-btn-filled"
   >
-  <Plus size={16} />
+  <Plus size={15} />
   Novo Processo
   </button>
   </div>
-  </div>
   </header>
 
-  {/* KPI Cards */}
-  <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+  {/* Faixa Unificada de KPIs M3 */}
+  <div className="m3-kpi-strip">
+  <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--m3-outline-variant)]">
   {[
-  { label: 'Fluxos Ativos', val: ativos, color: 'text-blue-600', sub: 'Processos em andamento' },
-  { label: 'Concluídos/Mês', val: concluidosEsteMes, color: 'text-emerald-600', sub: 'Total de entregas no período' },
-  { label: 'Tempo Médio (Dias)', val: slaMedio, color: 'text-slate-600', sub: 'Média de execução das etapas' },
-  { label: 'Clientes em Fila', val: clientesUnicos, color: 'text-orange-600', sub: 'Empresas com processos ativos' }
+  { label: 'Fluxos Ativos', val: ativos, color: 'text-[var(--m3-primary)]', sub: 'Processos em andamento' },
+  { label: 'Concluídos / Mês', val: concluidosEsteMes, color: 'text-[var(--m3-success)]', sub: 'Total de entregas no período' },
+  { label: 'Tempo Médio (Dias)', val: slaMedio, color: 'text-[var(--m3-on-surface)]', sub: 'Média de execução das etapas' },
+  { label: 'Clientes em Fila', val: clientesUnicos, color: 'text-[var(--m3-warning)]', sub: 'Empresas com processos ativos' }
   ].map((kpi, i) => (
-  <div key={i} className="bg-white border border-slate-200 p-5 rounded-xl shadow-sm hover:shadow-md transition-shadow">
-  <p className="text-xs font-bold text-slate-500 mb-1">{kpi.label}</p>
-  <h4 className={`text-2xl font-bold ${kpi.color}`}>{kpi.val}</h4>
-  <p className="text-[10px] font-medium text-slate-400 mt-1">{kpi.sub}</p>
+  <div key={i} className="p-5">
+  <p className="text-xs font-medium text-slate-500">{kpi.label}</p>
+  <h4 className={`mt-1.5 text-[24px] font-bold tracking-tight tabular-nums ${kpi.color}`}>{kpi.val}</h4>
+  <p className="text-xs text-slate-500 mt-1">{kpi.sub}</p>
   </div>
   ))}
   </div>
+  </div>
 
   {filaEtapas.length > 0 && (
-  <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
-  <div className="flex items-center justify-between mb-4"><div><h3 className="text-sm font-bold text-slate-900">Fila operacional de etapas</h3><p className="text-[10px] text-slate-400 font-medium">Pendências ordenadas pelo prazo mais próximo</p></div><span className="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg">{filaEtapas.length} etapas</span></div>
+  <div className="m3-card p-5">
+  <div className="flex items-center justify-between mb-4">
+  <div>
+  <h3 className="text-[15px] font-semibold text-[var(--m3-on-surface)]">Fila operacional de etapas</h3>
+  <p className="text-xs text-slate-500">Pendências ordenadas pelo prazo mais próximo</p>
+  </div>
+  <span className="rounded-full bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] text-xs font-semibold px-3 py-1 tabular-nums">{filaEtapas.length} etapas</span>
+  </div>
   <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-  {filaEtapas.slice(0, 9).map(({ processo, etapa, cliente }: any) => { const prazo = prazoEtapa(etapa, processo.dataEntregaEstimada); const alerta = statusPrazo(prazo, etapa.diasEstimados); const responsavel = funcionarios.find((f: any) => f.id === etapa.responsavelId || f.uid === etapa.responsavelId)?.nome || 'Sem responsável'; return <button key={`${processo.id}-${etapa.id}`} onClick={() => { setEditando(processo); setShowModal(true); }} className="text-left p-3 rounded-lg border border-slate-100 hover:border-blue-200 hover:bg-blue-50/30 transition-all"><p className="text-[11px] font-bold text-slate-800 truncate">{etapa.titulo}</p><p className="text-[9px] text-slate-400 truncate">{processo.titulo} · {cliente?.nome_empresa || 'Cliente'}</p><div className="mt-2 flex items-center justify-between gap-2"><span className="text-[9px] font-bold text-slate-500">{responsavel}</span>{prazo && <span className={`text-[8px] font-bold px-1.5 py-0.5 rounded border ${alerta?.className || 'bg-slate-50 text-slate-500 border-slate-100'}`}>{alerta?.label || formatProcessDate(prazo)}</span>}</div></button> })}
+  {filaEtapas.slice(0, 9).map(({ processo, etapa, cliente }: any) => { const prazo = prazoEtapa(etapa, processo.dataEntregaEstimada); const alerta = statusPrazo(prazo, etapa.diasEstimados); const responsavel = funcionarios.find((f: any) => f.id === etapa.responsavelId || f.uid === etapa.responsavelId)?.nome || 'Sem responsável'; return <button key={`${processo.id}-${etapa.id}`} onClick={() => { setEditando(processo); setShowModal(true); }} className="text-left p-3.5 rounded-2xl border border-[var(--m3-outline-variant)] hover:bg-[var(--m3-surface-low)]/70 transition-colors"><p className="text-[13px] font-semibold text-[var(--m3-on-surface)] truncate">{etapa.titulo}</p><p className="text-xs text-slate-500 truncate mt-0.5">{processo.titulo} · {cliente?.nome_empresa || 'Cliente'}</p><div className="mt-2.5 flex items-center justify-between gap-2"><span className="text-xs font-medium text-slate-500">{responsavel}</span>{prazo && <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${alerta?.className || 'bg-[var(--m3-surface-low)] text-slate-600 border-transparent'}`}>{alerta?.label || formatProcessDate(prazo)}</span>}</div></button> })}
   </div>
   </div>
   )}
 
-  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-  <div className="flex flex-col sm:flex-row flex-1 gap-3">
-  <div className="relative flex-1 max-w-md">
-  <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+  {/* Barra de Filtros M3 */}
+  <div className="m3-card p-4 space-y-3">
+  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+  <div className="flex flex-col sm:flex-row flex-1 items-stretch sm:items-center gap-2.5">
+  <div className="relative flex-1 max-w-sm">
+  <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
   <input
   type="text" value={busca} onChange={e => setBusca(e.target.value)}
   placeholder="Buscar por cliente ou título do processo..."
-  className="w-full pl-9 pr-4 py-2.5 border border-slate-200 rounded-lg text-sm text-slate-700 font-medium outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50 transition-all bg-white shadow-sm shadow-slate-200/50"
+  className="m3-input-pill w-full pl-10 pr-4 py-2 text-[13px]"
   />
   </div>
 
-  <div className="flex flex-wrap gap-2">
+  <div className="flex flex-wrap gap-1.5">
   {[...['todos', 'em_andamento', 'suspenso', 'concluido'], ...(isAdminUser ? ['arquivados'] : [])].map(id => (
   <button
-  key={id} onClick={() => setFiltroStatus(id)}
-  className={`px-4 py-2 rounded-lg text-xs font-semibold transition-all shadow-sm ${filtroStatus === id ? 'bg-blue-600 text-white' : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-50'}`}
+  key={id} type="button" onClick={() => setFiltroStatus(id)}
+  className={`m3-pill ${filtroStatus === id ? 'm3-pill-active' : ''}`}
   >
   {id === 'todos' ? 'Todos' : id === 'em_andamento' ? 'Em andamento' : id === 'suspenso' ? 'Impedidos' : id === 'arquivados' ? 'Arquivados' : 'Concluídos'}
   </button>
@@ -370,14 +384,14 @@ export default function Processos({ onNavigate, initialAction }: ProcessosPagePr
   </div>
   </div>
 
-  <div className="bg-slate-100/80 p-1 rounded-lg flex items-center border border-slate-200/50 self-start lg:self-auto w-full sm:w-auto overflow-x-auto">
+  <div className="bg-[var(--m3-surface-low)] p-1 rounded-full flex items-center border border-[var(--m3-outline-variant)] self-start lg:self-auto">
   {[
   { id: 'lista', label: 'Lista', icon: <List size={14} /> },
   { id: 'pipeline', label: 'Funil', icon: <Kanban size={14} /> },
   ].map(v => (
   <button
-  key={v.id} onClick={() => setViewMode(v.id as any)}
-  className={`px-4 py-1.5 rounded-lg transition-all flex items-center gap-2 text-xs font-semibold ${viewMode === v.id ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+  key={v.id} type="button" onClick={() => setViewMode(v.id as any)}
+  className={`px-3.5 py-1.5 rounded-full transition-colors flex items-center gap-1.5 text-xs font-semibold ${viewMode === v.id ? 'bg-white text-[var(--m3-primary)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]' : 'text-slate-500 hover:text-[var(--m3-on-surface)]'}`}
   >
   {v.icon} {v.label}
   </button>
@@ -385,15 +399,16 @@ export default function Processos({ onNavigate, initialAction }: ProcessosPagePr
   </div>
   </div>
 
-  <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
-     <span className="text-xs font-bold text-slate-500 flex items-center mr-2">Filtrar por Departamento:</span>
-     <button onClick={() => setFiltroDepartamento('todos')} className={`px-3 py-1 rounded-lg text-[10px] font-semibold border ${filtroDepartamento === 'todos' ? 'bg-slate-800 text-white border-slate-800 shadow-sm' : 'bg-white text-slate-400 border-slate-200 shadow-sm'}`}>Todos</button>
+  <div className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-[var(--m3-surface-low)]">
+     <span className="text-xs font-medium text-slate-500 mr-1.5">Departamento:</span>
+     <button type="button" onClick={() => setFiltroDepartamento('todos')} className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${filtroDepartamento === 'todos' ? 'bg-[#1F1F1F] text-white' : 'bg-[var(--m3-surface-low)] text-slate-600 hover:bg-[var(--m3-surface-container)]'}`}>Todos</button>
      
      {/* Botão Geral fixo para Admin/Manager */}
      {(isAdminUser || userData?.role === 'manager') && (
-       <button 
-         onClick={() => setFiltroDepartamento('Geral')} 
-         className={`px-3 py-1 rounded-lg text-[10px] font-semibold border transition-all ${filtroDepartamento === 'Geral' ? 'bg-slate-600 text-white border-slate-600 shadow-sm' : 'bg-white text-slate-400 border-slate-200 shadow-sm'}`}
+       <button
+         type="button"
+         onClick={() => setFiltroDepartamento('Geral')}
+         className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${filtroDepartamento === 'Geral' ? 'bg-[#1F1F1F] text-white' : 'bg-[var(--m3-surface-low)] text-slate-600 hover:bg-[var(--m3-surface-container)]'}`}
        >
          Geral
        </button>
@@ -407,26 +422,26 @@ export default function Processos({ onNavigate, initialAction }: ProcessosPagePr
          return d.id === userData?.departmentId;
        }
        if (userData?.role === 'staff') {
-         // Staff talvez não devesse ver filtros de depto se só vê as suas, 
-         // mas vamos deixar ver o seu depto se quiser filtrar.
          return d.id === userData?.departmentId;
        }
-       return true; // Admin vê todos
+       return true;
      })
      .map(d => {
   const active = filtroDepartamento === d.nome;
-  const color = d.cor || '#2563eb';
+  const color = d.cor || '#0B57D0';
   return (
   <button
   key={d.id}
+  type="button"
   onClick={() => setFiltroDepartamento(d.nome)}
-  style={active ? { backgroundColor: color, borderColor: color, color: '#fff' } : { borderColor: `${color}55`, color }}
-  className="px-3 py-1 rounded-lg text-[10px] font-semibold border bg-white shadow-sm transition-all"
+  style={active ? { backgroundColor: color, color: '#fff' } : { backgroundColor: `${color}18`, color }}
+  className="px-3 py-1 rounded-full text-xs font-semibold transition-all hover:opacity-90"
   >
   {d.nome}
   </button>
   );
   })}
+  </div>
   </div>
 
   <AnimatePresence mode="wait">

@@ -46,56 +46,56 @@ export default function SolicitacoesDocumentos({ onNavigate }: Props) {
   }, [cliente, currentUser]);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-20">
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-col gap-5 border-b border-slate-100 px-6 py-6 md:flex-row md:items-center md:justify-between md:px-8">
-          <div className="flex items-start gap-4">
-            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-200">
-              <FileUp size={23} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2"><h1 className="text-xl font-bold text-slate-900">Solicitações de documentos</h1><PageHelp title="Solicitações de documentos" description="Envie pedidos de arquivos ao portal do cliente e acompanhe as respostas em um só lugar." items={["Crie solicitações pontuais ou recorrentes.", "O cliente pode anexar arquivos ou informar que não houve movimento.", "Acompanhe pendências, respostas e documentos recebidos."]} /></div>
-              <p className="mt-1 max-w-2xl text-sm text-slate-500">
-                Solicite arquivos aos clientes e acompanhe o recebimento diretamente pelo Portal do Cliente.
-              </p>
-            </div>
+    <div className="mx-auto max-w-7xl space-y-5 pb-20">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Solicitações de documentos</h1>
+            <PageHelp title="Solicitações de documentos" description="Envie pedidos de arquivos ao portal do cliente e acompanhe as respostas em um só lugar." items={["Crie solicitações pontuais ou recorrentes.", "O cliente pode anexar arquivos ou informar que não houve movimento.", "Acompanhe pendências, respostas e documentos recebidos."]} />
           </div>
-          <div className="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-700">
-            <ShieldCheck size={14} /> Envio protegido pelo acesso do cliente
-          </div>
+          <p className="mt-0.5 max-w-2xl text-[13px] text-slate-500">
+            Solicite arquivos aos clientes e acompanhe o recebimento diretamente pelo Portal do Cliente.
+          </p>
         </div>
+        <div className="inline-flex w-fit items-center gap-2 rounded-full bg-[var(--m3-success-container)] px-3.5 py-1.5 text-xs font-semibold text-[var(--m3-success)]">
+          <ShieldCheck size={14} /> Envio protegido pelo portal
+        </div>
+      </div>
 
-        <div className="grid gap-3 bg-slate-50/60 px-6 py-4 md:grid-cols-3 md:px-8">
+      <section className="m3-card p-5 space-y-4">
+        <div className="grid gap-3 md:grid-cols-3 pb-4 border-b border-[var(--m3-surface-low)]">
           {[
             ['1', 'Selecione o cliente'],
             ['2', 'Crie a solicitação'],
             ['3', 'Receba e conclua'],
           ].map(([numero, texto]) => (
-            <div key={numero} className="flex items-center gap-3 text-xs font-semibold text-slate-600">
-              <span className="flex size-6 items-center justify-center rounded-full bg-blue-100 text-[10px] font-bold text-blue-700">{numero}</span>
+            <div key={numero} className="flex items-center gap-2.5 text-xs font-medium text-slate-600">
+              <span className="flex size-6 items-center justify-center rounded-full bg-[var(--m3-primary-container)] text-[11px] font-bold text-[var(--m3-on-primary-container)]">{numero}</span>
               {texto}
             </div>
           ))}
         </div>
-      </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
-        <div className="mb-5 flex items-center gap-2">
-          <Building2 size={17} className="text-blue-600" />
-          <h2 className="text-sm font-bold text-slate-800">Cliente</h2>
+        <div>
+          <div className="mb-3 flex items-center gap-2">
+            <Building2 size={16} className="text-[var(--m3-primary)]" />
+            <h2 className="text-[14px] font-semibold text-[var(--m3-on-surface)]">Cliente</h2>
+          </div>
+          <ClienteSelector
+            clienteSelecionado={cliente}
+            onClienteSelect={setCliente}
+            label="Selecione a empresa que deverá enviar o documento"
+          />
         </div>
-        <ClienteSelector
-          clienteSelecionado={cliente}
-          onClienteSelect={setCliente}
-          label="Selecione a empresa que deverá enviar o documento"
-        />
       </section>
 
       {!cliente && (
-        <section className="rounded-2xl border-2 border-dashed border-slate-200 bg-white px-6 py-16 text-center">
-          <FileUp className="mx-auto text-slate-200" size={42} />
-          <p className="mt-4 text-sm font-bold text-slate-700">Selecione um cliente para começar</p>
-          <p className="mt-1 text-xs text-slate-400">As solicitações e os arquivos recebidos serão exibidos aqui.</p>
+        <section className="m3-card border-dashed px-6 py-16 text-center">
+          <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-[var(--m3-surface-low)] text-slate-400">
+            <FileUp size={22} />
+          </div>
+          <p className="mt-3.5 text-[15px] font-semibold text-[var(--m3-on-surface)]">Selecione um cliente para começar</p>
+          <p className="mt-1 text-xs text-slate-500">As solicitações e os arquivos recebidos serão exibidos aqui.</p>
         </section>
       )}
 

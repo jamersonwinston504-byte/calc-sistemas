@@ -23,13 +23,14 @@ import {
   ClipboardList,
   ScanSearch,
   Building,
+  Plus,
 } from 'lucide-react';
 import { Page } from '../types';
 import { useAuth } from '../contexts/AuthContext';
 
 interface SidebarProps {
   currentPage: Page;
-  onNavigate: (page: Page) => void;
+  onNavigate: (page: Page, data?: any) => void;
   isSidebarOpen: boolean;
   setIsSidebarOpen: (open: boolean) => void;
   planStatus: string;
@@ -129,8 +130,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
   // Dados do Escritório - Restringe a logo se o módulo 'branding' estiver bloqueado
   const isBrandingBlocked = isModuloBloqueado('branding');
   const officeLogo = !isBrandingBlocked ? userData?.officeLogo : null;
-  const officeName = userData?.officeData?.companyName || userData?.nomeEscritorio || 'Calc.';
+  const officeName = userData?.officeData?.companyName || userData?.nomeEscritorio || 'Calc Sistemas';
   const officeLabel = userData?.officeData?.companyName ? 'Escritório ativo' : 'Portal do contador';
+
+  // Botão FAB contextual estilo Google Material 3
+  const quickAction = (() => {
+    if (currentPage === 'obrigacoes') {
+      return { label: 'Nova obrigação', onClick: () => onNavigate('obrigacoes', { action: 'new' }) };
+    }
+    if (currentPage === 'tarefas-escritorio') {
+      return { label: 'Nova tarefa', onClick: () => onNavigate('tarefas-escritorio', { action: 'new' }) };
+    }
+    if (currentPage === 'monitor-fiscal') {
+      return { label: 'Nova consulta', onClick: () => onNavigate('monitor-fiscal') };
+    }
+    return { label: 'Novo processo', onClick: () => onNavigate('processos', { action: 'new' }) };
+  })();
 
   const menuSections: MenuSection[] = [
     {
@@ -218,36 +233,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onNavigate(item.id as Page);
             }
           }}
-          className={`w-full flex items-center rounded-md transition-colors duration-150 group relative
-            ${!isSidebarOpen ? 'justify-center p-2' : `gap-2.5 px-3 py-1.5 ${isChild ? 'pl-9' : ''}`}
+          className={`w-full flex items-center rounded-full transition-colors duration-100 group relative
+            ${!isSidebarOpen ? 'justify-center p-2.5' : `gap-3 px-3.5 py-2 ${isChild ? 'pl-10 py-1.5' : ''}`}
             ${
               isActive && !hasChildren
-                ? 'bg-blue-50 text-blue-700 font-semibold'
+                ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
                 : isChildActive
-                  ? 'bg-slate-100/80 text-slate-900 font-semibold'
+                  ? 'bg-[var(--m3-surface-container)]/80 text-[var(--m3-on-surface)] font-semibold'
                   : isBlocked
-                    ? 'text-slate-400 cursor-not-allowed opacity-80 font-medium'
-                    : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 font-medium'
+                    ? 'text-slate-400 cursor-not-allowed opacity-75 font-medium'
+                    : 'text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)]/70 hover:text-[var(--m3-on-surface)] font-medium'
             }
           `}
         >
-          {/* Indicador lateral sutil para item ativo */}
-          {isActive && !hasChildren && isSidebarOpen && (
-            <span className="absolute left-0 top-1 bottom-1 w-[3px] rounded-r bg-blue-600" />
-          )}
-
           <div className="relative shrink-0">
             <Icon
-              size={isChild ? 14 : 15}
-              strokeWidth={isActive ? 2 : 1.75}
+              size={isChild ? 14 : 16}
+              strokeWidth={isActive ? 2.1 : 1.75}
               className={
                 isActive && !hasChildren
-                  ? 'text-blue-600'
+                  ? 'text-[var(--m3-on-primary-container)]'
                   : isChildActive
-                    ? 'text-slate-700'
+                    ? 'text-[var(--m3-on-surface)]'
                     : isBlocked
                       ? 'text-slate-300'
-                      : 'text-slate-400 group-hover:text-slate-600'
+                      : 'text-[var(--m3-on-surface-variant)] group-hover:text-[var(--m3-on-surface)]'
               }
             />
             {isBlocked && (
@@ -260,7 +270,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {isSidebarOpen && (
             <div className="flex-1 flex items-center justify-between overflow-hidden">
               <span
-                className={`truncate ${isChild ? 'text-[12px]' : 'text-[13px]'} ${
+                className={`truncate ${isChild ? 'text-[12.5px]' : 'text-[13px]'} ${
                   isBlocked ? 'text-slate-400 italic' : ''
                 }`}
               >
@@ -278,7 +288,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )}
 
           {!isSidebarOpen && (
-            <div className="absolute left-full ml-3 px-2.5 py-1.5 bg-slate-900 text-white text-xs font-medium rounded-md opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 shadow-lg">
+            <div className="absolute left-full ml-3 px-3 py-1.5 bg-[#303030] text-white text-xs font-medium rounded-full opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 shadow-md">
               {item.label}
             </div>
           )}
@@ -297,10 +307,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const sidebarContent = (
     <>
-      {/* Cabeçalho do Escritório */}
+      {/* Cabeçalho da Marca / Escritório */}
       <div
-        className={`h-14 flex items-center border-b border-slate-200/80 shrink-0 ${
-          !isSidebarOpen ? 'justify-center w-[68px]' : 'px-4'
+        className={`h-16 flex items-center shrink-0 ${
+          !isSidebarOpen ? 'justify-center w-[72px]' : 'px-4'
         }`}
       >
         <div
@@ -308,7 +318,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             isSidebarOpen ? 'gap-2.5' : 'justify-center'
           } overflow-hidden`}
         >
-          <div className="size-8 rounded-lg flex items-center justify-center shrink-0 overflow-hidden bg-white border border-slate-200/80 p-1">
+          <div className="size-9 rounded-xl flex items-center justify-center shrink-0 overflow-hidden bg-white border border-[var(--m3-outline-variant)] p-1 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             {officeLogo ? (
               <img
                 src={officeLogo}
@@ -325,7 +335,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
           {isSidebarOpen && (
             <div className="flex flex-col min-w-0">
-              <span className="text-[13px] font-semibold text-slate-900 leading-tight truncate">
+              <span className="text-[13.5px] font-bold text-[var(--m3-on-surface)] leading-tight truncate">
                 {officeName}
               </span>
               <span className="text-[11px] font-medium text-slate-500 leading-tight truncate">
@@ -336,48 +346,67 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       </div>
 
-      {/* Navegação Enxuta em 3 Grupos */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-3 space-y-4 custom-scrollbar">
+      {/* Botão FAB Tonal estilo Google Workspace */}
+      <div className={`pb-2 shrink-0 ${!isSidebarOpen ? 'px-3 flex justify-center' : 'px-3'}`}>
+        <button
+          type="button"
+          onClick={quickAction.onClick}
+          title={quickAction.label}
+          className={`m3-btn-tonal shadow-[0_1px_3px_rgba(15,23,42,0.08)] ${
+            !isSidebarOpen ? '!p-0 size-11 rounded-2xl' : 'w-full justify-start px-4 py-2.5 text-[13px]'
+          }`}
+        >
+          <Plus size={17} strokeWidth={2.2} className="shrink-0" />
+          {isSidebarOpen && <span className="truncate">{quickAction.label}</span>}
+        </button>
+      </div>
+
+      {/* Navegação Enxuta em 3 Grupos (M3 Pílulas) */}
+      <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-2 space-y-4 custom-scrollbar">
         {menuSections.map((section, idx) => (
           <div key={section.id}>
             {isSidebarOpen ? (
-              <div className="px-3 mb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="px-3.5 mb-1 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500/80">
                 {section.title}
               </div>
             ) : (
-              idx > 0 && <div className="h-px bg-slate-200/80 mx-1.5 mb-2" />
+              idx > 0 && <div className="h-px bg-[var(--m3-outline-variant)] mx-2 mb-2.5" />
             )}
             <div className="space-y-0.5">{section.items.map(item => renderMenuItem(item))}</div>
           </div>
         ))}
       </div>
 
-      {/* Rodapé mínimo: apenas atalho discreto de Ajuda (Assinatura e Sair ficam no avatar do topo) */}
+      {/* Rodapé mínimo: Ajuda e Suporte (Assinatura e Sair ficam no avatar do topo) */}
       <div
-        className={`px-3 py-2 border-t border-slate-200/80 shrink-0 ${
-          !isSidebarOpen ? 'w-[68px] flex justify-center' : ''
+        className={`px-3 py-2.5 border-t border-[var(--m3-outline-variant)]/70 shrink-0 ${
+          !isSidebarOpen ? 'w-[72px] flex justify-center' : ''
         }`}
       >
         <button
           type="button"
           onClick={() => onNavigate('central-ajuda')}
-          className={`w-full flex items-center rounded-md transition-colors duration-150 group relative
-            ${!isSidebarOpen ? 'justify-center p-2' : 'gap-2.5 px-3 py-1.5'}
+          className={`w-full flex items-center rounded-full transition-colors duration-100 group relative
+            ${!isSidebarOpen ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2'}
             ${
               isSupportActive
-                ? 'bg-blue-50 text-blue-700 font-semibold'
-                : 'text-slate-500 hover:bg-slate-100/80 hover:text-slate-900 font-medium'
+                ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
+                : 'text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)]/70 hover:text-[var(--m3-on-surface)] font-medium'
             }
           `}
         >
           <HelpCircle
-            size={15}
+            size={16}
             strokeWidth={1.75}
-            className={isSupportActive ? 'text-blue-600' : 'text-slate-400 group-hover:text-slate-600'}
+            className={
+              isSupportActive
+                ? 'text-[var(--m3-on-primary-container)]'
+                : 'text-[var(--m3-on-surface-variant)] group-hover:text-[var(--m3-on-surface)]'
+            }
           />
-          {isSidebarOpen && <span className="text-[12.5px]">Ajuda e Suporte</span>}
+          {isSidebarOpen && <span className="text-[13px]">Ajuda e Suporte</span>}
           {!isSidebarOpen && (
-            <div className="absolute left-full ml-3 px-2.5 py-1.5 bg-slate-900 text-white text-xs font-medium rounded-md opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 shadow-lg">
+            <div className="absolute left-full ml-3 px-3 py-1.5 bg-[#303030] text-white text-xs font-medium rounded-full opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 shadow-md">
               Ajuda e Suporte
             </div>
           )}
@@ -390,8 +419,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <>
       {/* Sidebar Desktop (md+) */}
       <aside
-        className={`fixed left-0 top-0 h-full bg-[#FBFBFB] border-r border-slate-200/90 z-40 transition-all duration-300 ${
-          isSidebarOpen ? 'w-[236px]' : 'w-[68px]'
+        className={`fixed left-0 top-0 h-full bg-[var(--m3-surface)] z-40 transition-all duration-200 ${
+          isSidebarOpen ? 'w-[240px]' : 'w-[72px]'
         } hidden md:flex flex-col ${className || ''}`}
       >
         {sidebarContent}
@@ -400,14 +429,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Overlay Mobile */}
       {isSidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/40 z-40 md:hidden"
+          className="fixed inset-0 bg-black/35 backdrop-blur-[1px] z-40 md:hidden"
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
 
       {/* Sidebar Mobile Drawer */}
       <aside
-        className={`fixed left-0 top-0 h-full bg-[#FBFBFB] border-r border-slate-200/90 z-50 flex flex-col md:hidden transition-transform duration-300 w-[252px] ${
+        className={`fixed left-0 top-0 h-full bg-[var(--m3-surface)] border-r border-[var(--m3-outline-variant)] z-50 flex flex-col md:hidden transition-transform duration-200 w-[264px] shadow-xl ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         } ${className || ''}`}
       >

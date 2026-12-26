@@ -1383,161 +1383,150 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
 
 
   return (
-    <div className="max-w-full space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="max-w-full space-y-5">
 
-      {/* Cabeçalho Unificado */}
-      <div className="py-1">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-          <div className="space-y-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-2xl font-bold text-slate-900">{viewMeta[view].title}</h2>
-                <PageHelp
-                  title={viewMeta[view].title}
-                  description={view === 'fluxo'
-                    ? 'Controle aqui as obrigações contábeis, fiscais e trabalhistas geradas para cada cliente e competência.'
-                    : view === 'matriz'
-                      ? 'Use esta visão para comparar clientes e obrigações, identificando rapidamente volume, pendências e atrasos.'
-                      : view === 'robo'
-                        ? 'Envie várias guias, recibos, declarações e certidões em lote. O sistema extrai os dados automaticamente, deixa pendente o que precisar de ajuste e protocola tudo em 1 clique.'
-                        : 'Defina os modelos, vínculos e regras que determinam quais obrigações serão geradas para cada cliente.'}
-                  items={view === 'fluxo'
-                    ? ['Acompanhe vencimento, responsável e situação.', 'Registre andamento, conclusão, protocolo e documentos.', 'Obrigações recorrentes são geradas pelos vínculos configurados.']
-                    : view === 'robo'
-                      ? ['Arraste vários PDFs de uma vez (DAS, DARF, FGTS, DCTFWeb, PGDAS, Certidões, Folha e Recibos).', 'Revise empresa, obrigação, valor e escolha se envia ao Portal do Cliente ou salva só no sistema.', 'Valide e protocole tudo em lote com 1 clique.']
-                      : []}
-                />
-              </div>
-              <p className="mt-1 max-w-2xl text-sm font-medium text-slate-500">{viewMeta[view].description}</p>
-            </div>
-
+      {/* Cabeçalho Unificado — Google Material 3 */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <div className="flex items-center gap-2">
+            <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">{viewMeta[view].title}</h2>
+            <PageHelp
+              title={viewMeta[view].title}
+              description={view === 'fluxo'
+                ? 'Controle aqui as obrigações contábeis, fiscais e trabalhistas geradas para cada cliente e competência.'
+                : view === 'matriz'
+                  ? 'Use esta visão para comparar clientes e obrigações, identificando rapidamente volume, pendências e atrasos.'
+                  : view === 'robo'
+                    ? 'Envie várias guias, recibos, declarações e certidões em lote. O sistema extrai os dados automaticamente, deixa pendente o que precisar de ajuste e protocola tudo em 1 clique.'
+                    : 'Defina os modelos, vínculos e regras que determinam quais obrigações serão geradas para cada cliente.'}
+              items={view === 'fluxo'
+                ? ['Acompanhe vencimento, responsável e situação.', 'Registre andamento, conclusão, protocolo e documentos.', 'Obrigações recorrentes são geradas pelos vínculos configurados.']
+                : view === 'robo'
+                  ? ['Arraste vários PDFs de uma vez (DAS, DARF, FGTS, DCTFWeb, PGDAS, Certidões, Folha e Recibos).', 'Revise empresa, obrigação, valor e escolha se envia ao Portal do Cliente ou salva só no sistema.', 'Valide e protocole tudo em lote com 1 clique.']
+                  : []}
+            />
           </div>
+          <p className="mt-0.5 max-w-2xl text-[13px] text-slate-500">{viewMeta[view].description}</p>
+        </div>
 
-          <div className="flex w-full flex-col gap-3 lg:w-auto">
-            <div className="w-full overflow-x-auto">
-              <div className="flex min-w-max flex-col gap-2 sm:flex-row sm:items-center">
-                  {([
-                    { id: 'fluxo', label: 'Painel', Icon: List, locked: false },
-                    { id: 'matriz', label: 'Matriz', Icon: Layers, locked: matrizBloqueada },
-                    { id: 'robo', label: 'Robô de Guias', Icon: Zap, locked: false },
-                    { id: 'configuracoes', label: 'Configurações', Icon: Settings, locked: false },
-                  ] as const).map(({ id, label, Icon, locked }) => (
-                    <button
-                      key={id}
-                      onClick={() => locked ? null : switchView(id)}
-                      title={locked ? 'Disponível no Plano Escritório' : undefined}
-                      className={`flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold transition-all sm:w-auto ${view === id
-                        ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/10 hover:bg-blue-700'
-                        : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                        } ${locked ? 'cursor-not-allowed opacity-50' : ''}`}
-                    >
-                      <Icon size={16} />
-                      {label}
-                      {locked && <Lock size={11} className="shrink-0" />}
-                    </button>
-                  ))}
-              </div>
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {([
+            { id: 'fluxo', label: 'Painel', Icon: List, locked: false },
+            { id: 'matriz', label: 'Matriz', Icon: Layers, locked: matrizBloqueada },
+            { id: 'robo', label: 'Robô de Guias', Icon: Zap, locked: false },
+            { id: 'configuracoes', label: 'Configurações', Icon: Settings, locked: false },
+          ] as const).map(({ id, label, Icon, locked }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => locked ? null : switchView(id)}
+              title={locked ? 'Disponível no Plano Escritório' : undefined}
+              className={`inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-xs transition-colors ${view === id
+                ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
+                : 'border border-[var(--m3-outline-variant)] bg-white text-slate-600 font-medium hover:bg-[var(--m3-surface-low)]'
+                } ${locked ? 'cursor-not-allowed opacity-50' : ''}`}
+            >
+              <Icon size={15} />
+              {label}
+              {locked && <Lock size={11} className="shrink-0" />}
+            </button>
+          ))}
+
+          {isPainelOperacional && (
+            <button
+              type="button"
+              onClick={handleExportarPendenciasPDF}
+              className="m3-btn-outlined !py-2 !px-3.5 !text-xs"
+            >
+              <Download size={14} />
+              Exportar pendentes
+            </button>
+          )}
+
+          {view === 'configuracoes' && (
+            <button
+              type="button"
+              onClick={() => setShowImportacaoCadastro(true)}
+              className="m3-btn-outlined !py-2 !px-3.5 !text-xs"
+            >
+              <Upload size={14} />
+              Importar cadastro XLSX
+            </button>
+          )}
         </div>
       </div>
 
+      {/* Faixa Unificada de KPIs M3 */}
       {isPainelOperacional && (
-        <div className="flex justify-end">
-          <button
-            onClick={handleExportarPendenciasPDF}
-            className="flex w-full sm:w-auto items-center justify-center gap-2 px-4 py-2 bg-white border border-slate-200 text-slate-600 rounded-xl hover:border-blue-300 hover:text-blue-600 hover:bg-blue-50/40 transition-all text-xs font-bold shadow-sm active:scale-95"
-          >
-            <Download size={15} />
-            Exportar obrigações pendentes
-          </button>
-        </div>
-      )}
-
-      {view === 'configuracoes' && (
-        <div className="flex justify-end">
-          <button
-            onClick={() => setShowImportacaoCadastro(true)}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 shadow-sm transition-all hover:border-blue-300 hover:bg-blue-50/40 hover:text-blue-600 sm:w-auto"
-          >
-            <Upload size={15} />
-            Importar cadastro XLSX
-          </button>
-        </div>
-      )}
-
-      {/* Cards de resumo */}
-      {isPainelOperacional && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {[
-            { id: 'hoje', label: 'Vencem hoje', value: qtdHoje, color: 'text-orange-500', barCol: 'bg-orange-500' },
-            { id: 'vencidas', label: 'Vencidas', value: qtdAtrasadas, color: 'text-rose-500', barCol: 'bg-rose-500' },
-            { id: 'pendentes', label: 'Pendentes', value: qtdPendentes, color: 'text-amber-500', barCol: 'bg-amber-500' },
-            { id: 'concluidas', label: 'Concluídas', value: qtdConcluidas, color: 'text-blue-500', barCol: 'bg-blue-500' },
-          ].map(({ id, label, value, color, barCol }) => {
-            const active = filtroRapido === id;
-            return (
-              <motion.div
-                key={id}
-                whileHover={{ y: -2 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => setFiltroRapido(active ? null : id)}
-                className={`bg-white border rounded-lg p-4 transition-all cursor-pointer select-none relative group overflow-hidden ${active
-                  ? 'border-blue-500 ring-4 ring-blue-50 shadow-sm'
-                  : 'border-slate-200 hover:border-slate-300'
+        <div className="m3-kpi-strip">
+          <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--m3-outline-variant)]">
+            {[
+              { id: 'hoje', label: 'Vencem hoje', sub: 'Prioridade do dia', value: qtdHoje, color: 'text-[var(--m3-warning)]' },
+              { id: 'vencidas', label: 'Atrasadas', sub: 'Prioridade imediata', value: qtdAtrasadas, color: 'text-[var(--m3-error)]' },
+              { id: 'pendentes', label: 'Pendentes no período', sub: `Competência ${formatCompetenciaMesAno(competenciaPainel)}`, value: qtdPendentes, color: 'text-[var(--m3-on-surface)]' },
+              { id: 'concluidas', label: 'Entregues no período', sub: 'Concluídas', value: qtdConcluidas, color: 'text-[var(--m3-success)]' },
+            ].map(({ id, label, sub, value, color }) => {
+              const active = filtroRapido === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setFiltroRapido(active ? null : id)}
+                  className={`p-5 text-left transition-colors relative ${
+                    active ? 'bg-[var(--m3-primary-container)]/40' : 'hover:bg-[var(--m3-surface-low)]/60'
                   }`}
-              >
-                {/* Indicador de cor lateral sutil */}
-                <div className={`absolute top-0 left-0 bottom-0 w-1 ${barCol} opacity-50`} />
-
-                <div className="flex flex-col relative z-10">
-                  <span className="text-[11px] font-semibold text-slate-500 leading-none mb-2">{label}</span>
-                  <div className="flex items-baseline gap-1.5">
-                    <h4 className={`text-2xl font-bold ${color}`}>{value}</h4>
-                    <span className="text-[10px] text-slate-400 font-bold ">Itens</span>
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-slate-500">{label}</span>
+                    {active && (
+                      <span className="rounded-full bg-[var(--m3-primary)] px-2 py-0.5 text-[10px] font-semibold text-white">
+                        Filtro ativo
+                      </span>
+                    )}
                   </div>
-                </div>
-                {active && <div className="absolute top-2 right-2 px-1.5 py-0.5 bg-blue-500 rounded text-[8px] font-bold text-white ">Ativo</div>}
-              </motion.div>
-            );
-          })}
+                  <p className={`mt-1.5 text-[24px] font-bold tracking-tight tabular-nums ${color}`}>{value}</p>
+                  <p className="mt-1 text-xs text-slate-500 truncate">{sub}</p>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
       {/* Content Layout with Sidebar */}
-      <div className="flex flex-col lg:flex-row gap-6">
+      <div className="flex flex-col lg:flex-row gap-5">
         {/* Sidebar Lateral (Desktop) */}
         {isPainelOperacional && (
-          <div className="hidden lg:flex w-80 flex-col gap-6 shrink-0">
+          <div className="hidden lg:flex w-80 flex-col gap-5 shrink-0">
             {/* Bloco Agenda / Mini Calendário */}
-            <div className="bg-white border border-slate-200 rounded-lg p-5 shadow-sm">
-              <div className="flex items-center justify-between mb-3 px-1">
-                <h4 className="text-xs font-bold text-slate-800">Agenda</h4>
-                <span className="text-[10px] font-semibold text-blue-600">
+            <div className="m3-card p-5">
+              <div className="flex items-center justify-between mb-3 px-0.5">
+                <h4 className="text-[13.5px] font-semibold text-[var(--m3-on-surface)]">Agenda</h4>
+                <span className="text-[11px] font-semibold text-[var(--m3-primary)]">
                   {modoPeriodo === 'competencia' ? 'Por competência' : 'Por vencimento'}
                 </span>
               </div>
 
-              <div className="flex bg-slate-100 p-1 rounded-lg mb-3 border border-slate-200">
+              <div className="flex bg-[var(--m3-surface-low)] p-1 rounded-full mb-3 border border-[var(--m3-outline-variant)]">
                 <button
                   type="button"
                   onClick={() => handleModoPeriodoChange('vencimento')}
-                  className={`flex-1 py-1.5 rounded-md text-[11px] font-bold transition-all ${modoPeriodo === 'vencimento' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                  className={`flex-1 py-1.5 rounded-full text-[11.5px] font-semibold transition-colors ${modoPeriodo === 'vencimento' ? 'bg-white text-[var(--m3-primary)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]' : 'text-slate-500 hover:text-[var(--m3-on-surface)]'}`}
                 >
                   Por vencimento
                 </button>
                 <button
                   type="button"
                   onClick={() => handleModoPeriodoChange('competencia')}
-                  className={`flex-1 py-1.5 rounded-md text-[11px] font-bold transition-all ${modoPeriodo === 'competencia' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                  className={`flex-1 py-1.5 rounded-full text-[11.5px] font-semibold transition-colors ${modoPeriodo === 'competencia' ? 'bg-white text-[var(--m3-primary)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]' : 'text-slate-500 hover:text-[var(--m3-on-surface)]'}`}
                 >
                   Por competência
                 </button>
               </div>
 
               {modoPeriodo === 'competencia' && (
-                <p className="text-[10px] text-slate-500 bg-blue-50/70 border border-blue-100 rounded-lg px-2.5 py-2 mb-3 leading-relaxed">
-                  Mostrando todas as obrigações da competência <strong className="text-slate-700">{formatCompetenciaMesAno(competenciaPainel)}</strong>, mesmo quando o vencimento cai em outro mês.
+                <p className="text-[11px] text-slate-600 bg-[var(--m3-surface-low)] border border-[var(--m3-outline-variant)] rounded-xl px-3 py-2 mb-3 leading-relaxed">
+                  Mostrando todas as obrigações da competência <strong className="text-[var(--m3-on-surface)]">{formatCompetenciaMesAno(competenciaPainel)}</strong>, mesmo quando o vencimento cai em outro mês.
                 </p>
               )}
 
