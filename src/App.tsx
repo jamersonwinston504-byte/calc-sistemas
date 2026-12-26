@@ -4,7 +4,7 @@ import {
   ChevronLeft, LayoutDashboard, Calculator, FileText,
   User, Shield, DollarSign, CheckSquare, Layers,
   Menu, X, Bell, Globe, ArrowRight, Smartphone, BookOpen, Clock, Zap, Sparkles, Search, Lock,
-  Palette, Check
+  Palette, Check, CreditCard, Receipt
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -656,17 +656,58 @@ export default function App() {
                   <div className="border-b border-slate-100 py-2">
                     <button
                       onClick={() => handleNavigate('profile')}
-                      className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+                      className="flex w-full items-center gap-3 px-4 py-2 text-left text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
                     >
-                      <Settings size={17} className="text-slate-500" />
-                      Configurações
+                      <Settings size={16} className="text-slate-400" />
+                      Configurações do Escritório
                     </button>
-                    <div className="px-4 py-2.5">
-                      <div className="mb-3 flex items-center gap-3 text-xs font-semibold text-slate-600">
-                        <Palette size={17} className="text-slate-500" />
+                    <button
+                      onClick={() => handleNavigate('minha-assinatura')}
+                      className="flex w-full items-center gap-3 px-4 py-2 text-left text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+                    >
+                      <Receipt size={16} className="text-slate-400" />
+                      Minha Assinatura
+                    </button>
+                    <button
+                      onClick={() => handleNavigate('pricing')}
+                      className="flex w-full items-center gap-3 px-4 py-2 text-left text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+                    >
+                      <CreditCard size={16} className="text-slate-400" />
+                      Planos
+                    </button>
+                  </div>
+
+                  <div className="border-b border-slate-100 py-2">
+                    <button
+                      onClick={() => handleNavigate('central-ajuda')}
+                      className="flex w-full items-center gap-3 px-4 py-2 text-left text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+                    >
+                      <HelpCircle size={16} className="text-slate-400" />
+                      Central de Ajuda
+                    </button>
+                    <button
+                      onClick={() => handleNavigate('base-juridica')}
+                      className="flex w-full items-center gap-3 px-4 py-2 text-left text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+                    >
+                      <FileText size={16} className="text-slate-400" />
+                      Base Jurídica
+                    </button>
+                    <button
+                      onClick={() => handleNavigate('guias-manuais')}
+                      className="flex w-full items-center gap-3 px-4 py-2 text-left text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+                    >
+                      <BookOpen size={16} className="text-slate-400" />
+                      Guias e Manuais
+                    </button>
+                  </div>
+
+                  <div className="border-b border-slate-100 py-2">
+                    <div className="px-4 py-2">
+                      <div className="mb-2.5 flex items-center gap-3 text-xs font-semibold text-slate-600">
+                        <Palette size={16} className="text-slate-400" />
                         Temas
                       </div>
-                      <div className="flex items-center gap-3 pl-8">
+                      <div className="flex items-center gap-3 pl-7">
                         {APP_THEMES.map(theme => {
                           const isSelected = appTheme === theme.id;
                           return (
