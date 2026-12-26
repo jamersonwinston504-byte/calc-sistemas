@@ -23,7 +23,20 @@ export interface ResultadoVinculoRobo {
   obrigacaoId: string;
   confianca: StatusConfiancaRobo;
   motivo: string;
+  obrigacaoJaEnviada: boolean;
   candidatasObrigacao: Array<{ id: string; titulo: string; score: number }>;
+}
+
+export function obrigacaoJaFoiEnviada(
+  obrigacao: Pick<Obrigacao, 'status' | 'linkDocumento' | 'idProtocolo' | 'historicoGuias' | 'guiasComplementares'>,
+): boolean {
+  return Boolean(
+    obrigacao.status === 'concluido' ||
+    obrigacao.linkDocumento ||
+    obrigacao.idProtocolo ||
+    (Array.isArray(obrigacao.historicoGuias) && obrigacao.historicoGuias.length > 0) ||
+    (Array.isArray(obrigacao.guiasComplementares) && obrigacao.guiasComplementares.length > 0),
+  );
 }
 
 const MESES_PT: Record<string, string> = {
@@ -110,12 +123,13 @@ const REGRAS_DOCUMENTOS: RegraClassificacao[] = [
     categoria: 'PGDAS-D',
     tipoDocumento: 'declaracao',
     padroesTexto: [
-      /programa\s+gerador\s+do\s+documento\s+de\s+arrecadacao.*extrato/i,
+      /programa\s+gerador\s+do\s+documento\s+de\s+arrecadacao.*(extrato|declaracao|recibo)/i,
       /recibo\s+de\s+entrega\s+da\s+declaracao.*pgdas/i,
-      /declaracao\s+mensal.*pgdas-d/i,
-      /\bpgdas-d\b.*(recibo|extrato|declaracao)/i,
+      /declaracao\s+(mensal|original|retificadora).*pgdas/i,
+      /\bpgdas-?d\b.*(recibo|extrato|declaracao)/i,
+      /extrato\s+do\s+simples\s+nacional/i,
     ],
-    padroesNomeArquivo: [/pgdas/i, /extrato[\s_-]*simples/i],
+    padroesNomeArquivo: [/pgdas-?d[\s_-]*(declaracao|recibo|extrato)/i, /pgdas/i, /extrato[\s_-]*simples/i],
     palavrasMatch: ['pgdas-d', 'pgdas', 'simples nacional'],
   },
   {
@@ -354,6 +368,12 @@ function extrairCompetencia(texto: string, nomeArquivo: string): string | null {
     return `${fileBr[2]}-${fileBr[1]}`;
   }
 
+  // 4) Padrão oficial PGDASD-DECLARACAO-<8digitosCNPJ><YYYYMM><seq>.pdf
+  const pgdasFile = nomeArquivo.match(/pgdas-?d[^\d]{1,20}\d{8}(20\d{2})(0[1-9]|1[0-2])/i);
+  if (pgdasFile) {
+    return `${pgdasFile[1]}-${pgdasFile[2]}`;
+  }
+
   return null;
 }
 
@@ -404,6 +424,16 @@ function classificarDocumento(texto: string, nomeArquivo: string): {
   const textoNorm = normalizarTextoComparacao(texto);
   const arquivoNorm = normalizarTextoComparacao(nomeArquivo);
 
+  // Arquivos explicitamente nomeados como PGDASD Declaração/Recibo/Extrato não devem cair como guia DAS
+  if (/pgdas-?d[\s_-]*(declaracao|recibo|extrato)/i.test(arquivoNorm)) {
+    const isRecibo = /recibo/i.test(arquivoNorm);
+    return {
+      categoria: 'PGDAS-D',
+      tipoDocumento: isRecibo ? 'recibo' : 'declaracao',
+      palavrasChave: ['pgdas-d', 'pgdas', 'simples nacional'],
+    };
+  }
+
   for (const regra of REGRAS_DOCUMENTOS) {
     if (regra.padroesTexto.some(rx => rx.test(textoNorm))) {
       return {
@@ -451,7 +481,9 @@ export function analisarTextoDocumentoContabil(
   const cpf = cnpj ? null : extrairCpf(textoLimpo, nomeArquivo);
   const competencia = extrairCompetencia(textoLimpo, nomeArquivo);
   const dataVencimento = extrairDataVencimento(textoLimpo);
-  const valor = classificacao.tipoDocumento === 'outros' ? null : extrairValor(textoLimpo);
+  const valor = classificacao.tipoDocumento === 'guia' || classificacao.tipoDocumento === 'folha'
+    ? extrairValor(textoLimpo)
+    : null;
 
   return {
     cnpj,
@@ -517,7 +549,8 @@ function encontrarCliente(
 
 /**
  * Cruza os dados extraídos do documento com clientes e obrigações do escritório.
- * Quando não há match seguro, retorna status 'revisar' ou 'pendente' para preenchimento manual.
+ * Também detecta se a obrigação correspondente já foi enviada anteriormente para
+ * exigir decisão entre substituição ou complemento.
  */
 export function vincularDocumentoNaCarteira(
   extracao: DocumentoExtraidoRobo,
@@ -533,6 +566,7 @@ export function vincularDocumentoNaCarteira(
       clienteId: '',
       obrigacaoId: '',
       confianca: 'pendente',
+      obrigacaoJaEnviada: false,
       motivo: extracao.pdfSemTexto
         ? 'PDF sem texto selecionável (escaneado/imagem). Selecione a empresa e a obrigação.'
         : extracao.cnpj
@@ -543,28 +577,32 @@ export function vincularDocumentoNaCarteira(
   }
 
   const obrigacoesCliente = obrigacoes.filter(o => o.clienteId === cliente.id);
-  const obrigacoesAbertas = obrigacoesCliente.filter(o => o.status !== 'concluido');
 
-  if (obrigacoesAbertas.length === 0) {
+  if (obrigacoesCliente.length === 0) {
     return {
       clienteId: cliente.id,
       obrigacaoId: '',
       confianca: 'revisar',
-      motivo: 'Empresa identificada, mas não há obrigações abertas para ela. Selecione uma obrigação manualmente se desejar.',
+      obrigacaoJaEnviada: false,
+      motivo: 'Empresa identificada, mas não há obrigações cadastradas para ela.',
       candidatasObrigacao: [],
     };
   }
 
   const arquivoNorm = normalizarTextoComparacao(nomeArquivo);
-  const pontuadas = obrigacoesAbertas.map(obrigacao => {
+  const pontuadas = obrigacoesCliente.map(obrigacao => {
     const tituloNorm = normalizarTextoComparacao(`${obrigacao.titulo || ''} ${obrigacao.apelido || ''}`);
+    const jaEnviada = obrigacaoJaFoiEnviada(obrigacao);
     let score = 0;
 
-    // 1) Correspondência pelo tipo/categoria detectada
-    for (const kw of extracao.palavrasChave) {
-      const kwNorm = normalizarTextoComparacao(kw);
-      if (kwNorm && tituloNorm.includes(kwNorm)) {
-        score += kwNorm.includes(' ') ? 50 : 35;
+    // 1) Correspondência pelo tipo/categoria detectada (prioriza palavras-chave mais específicas no início da lista)
+    for (let idx = 0; idx < extracao.palavrasChave.length; idx += 1) {
+      const kwNorm = normalizarTextoComparacao(extracao.palavrasChave[idx]);
+      if (!kwNorm) continue;
+      const escaped = kwNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const kwRegex = new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`);
+      if (kwRegex.test(tituloNorm)) {
+        score += idx === 0 ? 55 : idx === 1 ? 45 : 30;
         break;
       }
     }
@@ -593,7 +631,12 @@ export function vincularDocumentoNaCarteira(
       }
     }
 
-    return { obrigacao, score };
+    // 5) Desempate leve favorecendo obrigações ainda em aberto quando não há competência exata
+    if (!jaEnviada) {
+      score += 8;
+    }
+
+    return { obrigacao, score, jaEnviada };
   }).sort((a, b) => b.score - a.score);
 
   const candidatas = pontuadas
@@ -609,12 +652,26 @@ export function vincularDocumentoNaCarteira(
       clienteId: cliente.id,
       obrigacaoId: '',
       confianca: 'revisar',
+      obrigacaoJaEnviada: false,
       motivo: `Empresa identificada (${porDocumento ? 'CNPJ/CPF' : 'nome'}). Selecione qual obrigação corresponde a este arquivo.`,
       candidatasObrigacao: candidatas,
     };
   }
 
-  const empate = Boolean(segundo && melhor.score - segundo.score < 15);
+  // Se a obrigação correspondente já foi enviada antes, trava em 'revisar' para o usuário decidir
+  // se o novo arquivo é substituição ou complemento.
+  if (melhor.jaEnviada) {
+    return {
+      clienteId: cliente.id,
+      obrigacaoId: melhor.obrigacao.id,
+      confianca: 'revisar',
+      obrigacaoJaEnviada: true,
+      motivo: 'Esta obrigação já possui envio anterior no sistema. Escolha abaixo se este arquivo é uma substituição ou um complemento.',
+      candidatasObrigacao: candidatas,
+    };
+  }
+
+  const empate = Boolean(segundo && !segundo.jaEnviada && melhor.score - segundo.score < 15);
   const guiaSemValor = extracao.tipoDocumento === 'guia' && extracao.valor === null;
 
   if (empate || melhor.score < 55 || guiaSemValor) {
@@ -622,6 +679,7 @@ export function vincularDocumentoNaCarteira(
       clienteId: cliente.id,
       obrigacaoId: melhor.obrigacao.id,
       confianca: 'revisar',
+      obrigacaoJaEnviada: false,
       motivo: empate
         ? 'Mais de uma obrigação aberta parecida. Confira se a obrigação sugerida está correta.'
         : guiaSemValor
@@ -635,6 +693,7 @@ export function vincularDocumentoNaCarteira(
     clienteId: cliente.id,
     obrigacaoId: melhor.obrigacao.id,
     confianca: 'pronto',
+    obrigacaoJaEnviada: false,
     motivo: `Identificado automaticamente (${porDocumento ? 'CNPJ/CPF' : 'nome'} + ${extracao.categoriaDetectada || 'título'}${extracao.competencia ? ` · ${extracao.competencia}` : ''}).`,
     candidatasObrigacao: candidatas,
   };
