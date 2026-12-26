@@ -536,7 +536,7 @@ export default function App() {
       {/* Main Content Area */}
       <main className={`flex w-full min-w-0 flex-col transition-all duration-300 md:flex-none print:ml-0 print:w-full ${
         isSidebarOpen
-          ? 'md:ml-[190px] md:w-[calc(100%-190px)]'
+          ? 'md:ml-[236px] md:w-[calc(100%-236px)]'
           : 'md:ml-[68px] md:w-[calc(100%-68px)]'
       }`}>
         {/* Superior Header */}
