@@ -292,18 +292,18 @@ export default function ClientesPage({ onNavigate }: ClientesPageProps) {
       {/* conteúdo */}
       {loading ? (
         <div className="flex justify-center items-center py-24">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--m3-primary)]" />
         </div>
       ) : clientesFiltrados.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-24 gap-4 text-center">
-          <div className="w-16 h-16 rounded-lg bg-slate-100 flex items-center justify-center">
-            <Users size={28} className="text-slate-300" />
+        <div className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl flex flex-col items-center justify-center py-20 px-6 gap-4 text-center">
+          <div className="w-16 h-16 rounded-2xl bg-[#F0F4F9] flex items-center justify-center">
+            <Users size={28} className="text-[var(--m3-on-surface-variant)]" />
           </div>
           <div>
-            <p className="font-bold text-slate-600">
+            <p className="font-semibold text-[var(--m3-on-surface)]">
               {busca || filtroRegime ? 'Nenhum cliente encontrado' : 'Nenhum cliente cadastrado ainda'}
             </p>
-            <p className="text-sm text-slate-400 mt-1">
+            <p className="text-xs text-[var(--m3-on-surface-variant)] mt-1">
               {busca || filtroRegime
                 ? 'Tente outros termos de busca'
                 : 'Cadastre seu primeiro cliente para começar'}
@@ -311,10 +311,11 @@ export default function ClientesPage({ onNavigate }: ClientesPageProps) {
           </div>
           {!busca && !filtroRegime && (
             <button
+              type="button"
               onClick={handleNovoCliente}
-              className="mt-2 flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 py-2.5 rounded-md transition-all text-sm"
+              className="mt-2 m3-btn-tonal px-5 py-2.5 text-xs"
             >
-              <UserPlus size={16} />
+              <UserPlus size={15} />
               Cadastrar primeiro cliente
             </button>
           )}
@@ -329,39 +330,47 @@ export default function ClientesPage({ onNavigate }: ClientesPageProps) {
                 initial={{ opacity: 0, scale: 0.97 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.97 }}
-                className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4 shadow-sm hover:shadow-md hover:border-blue-200 transition-all group"
+                className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:shadow-[0_4px_12px_rgba(15,23,42,0.07)] rounded-2xl p-5 flex flex-col gap-3.5 transition-all group"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-lg bg-blue-600 text-white flex items-center justify-center text-sm font-bold shrink-0">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                    <div className="w-9 h-9 rounded-full bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
                       {(c.nome_empresa || '??').slice(0, 2).toUpperCase()}
                     </div>
-                    <div className="min-w-0">
-                      <p className="font-bold text-slate-900 truncate text-sm leading-tight">{c.nome_empresa}</p>
+                    <div className="min-w-0 flex-1">
+                      <p
+                        title={c.nome_empresa}
+                        className="font-semibold text-[var(--m3-on-surface)] text-[13.5px] leading-snug line-clamp-2 break-words"
+                      >
+                        {c.nome_empresa}
+                      </p>
                       {(c.cnpj || c.cpf) && (
-                        <p className="text-[10px] text-slate-400 font-mono mt-0.5">{c.cpf || c.cnpj}</p>
+                        <p className="text-[11px] text-[var(--m3-on-surface-variant)] font-mono mt-0.5 tabular-nums">{c.cpf || c.cnpj}</p>
                       )}
                     </div>
                   </div>
-                  {/* ações (visíveis no hover) */}
-                  <div className="flex items-center gap-1 shrink-0">
+                  {/* ações */}
+                  <div className="flex items-center gap-0.5 shrink-0">
                     <button
+                      type="button"
                       onClick={() => setClientePortal(c)}
-                      className="p-1.5 rounded-lg hover:bg-blue-50 text-slate-400 hover:text-blue-600 transition-colors"
+                      className="p-1.5 rounded-full hover:bg-[var(--m3-primary-container)]/60 text-slate-400 hover:text-[var(--m3-primary)] transition-colors"
                       title="Portal do cliente"
                     >
                       <Globe size={14} />
                     </button>
                     <button
+                      type="button"
                       onClick={() => handleEditar(c)}
-                      className="p-1.5 rounded-lg hover:bg-blue-50 text-slate-400 hover:text-blue-600 transition-colors"
+                      className="p-1.5 rounded-full hover:bg-[var(--m3-primary-container)]/60 text-slate-400 hover:text-[var(--m3-primary)] transition-colors"
                       title="Editar"
                     >
                       <Edit2 size={14} />
                     </button>
                     <button
+                      type="button"
                       onClick={() => setConfirmDelete(c)}
-                      className="p-1.5 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-colors"
+                      className="p-1.5 rounded-full hover:bg-[#FCE8E6] text-slate-400 hover:text-[#B3261E] transition-colors"
                       title="Excluir"
                     >
                       <Trash2 size={14} />
@@ -373,35 +382,35 @@ export default function ClientesPage({ onNavigate }: ClientesPageProps) {
                 <div className="flex flex-wrap gap-1.5">
                   {renderRegimeBadge(c.regime_tributario)}
                   {c.atividade && (
-                    <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-blue-50 text-blue-700 border border-blue-100">
+                    <span className="px-2.5 py-0.5 text-[10.5px] font-medium rounded-full bg-[var(--m3-primary-container)]/50 text-[var(--m3-on-primary-container)]">
                       {c.atividade}
                     </span>
                   )}
                   {c.estado && (
-                    <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                    <span className="px-2.5 py-0.5 text-[10.5px] font-medium rounded-full bg-[#F0F4F9] text-[var(--m3-on-surface-variant)]">
                       {c.estado}
                     </span>
                   )}
                 </div>
 
                 {/* dados de contato */}
-                <div className="space-y-1.5 text-xs text-slate-500">
+                <div className="space-y-1.5 text-xs text-[var(--m3-on-surface-variant)]">
                   {c.email && (
                     <div className="flex items-center gap-2">
                       <Mail size={12} className="text-slate-400 shrink-0" />
-                      <span className="truncate">{c.email}</span>
+                      <span className="truncate" title={c.email}>{c.email}</span>
                     </div>
                   )}
                   {c.telefone && (
                     <div className="flex items-center gap-2">
                       <Phone size={12} className="text-slate-400 shrink-0" />
-                      <span>{c.telefone}</span>
+                      <span className="tabular-nums">{c.telefone}</span>
                     </div>
                   )}
                   {c.observacoes && (
                     <div className="flex items-start gap-2">
                       <FileText size={12} className="text-slate-400 shrink-0 mt-0.5" />
-                      <span className="truncate text-slate-400 italic">{c.observacoes}</span>
+                      <span className="truncate text-slate-400 italic" title={c.observacoes}>{c.observacoes}</span>
                     </div>
                   )}
                 </div>

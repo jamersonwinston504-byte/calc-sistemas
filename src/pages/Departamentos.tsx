@@ -199,7 +199,7 @@ export default function DepartamentosPage({ onNavigate }: DepartamentosPageProps
       </div>
 
       {/* Filtro e Buscador */}
-      <div className="m3-card p-3.5">
+      <div className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl p-4">
         <div className="relative flex-1 group">
           <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" />
           <input
@@ -218,8 +218,8 @@ export default function DepartamentosPage({ onNavigate }: DepartamentosPageProps
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--m3-primary)]" />
         </div>
       ) : filtrados.length === 0 ? (
-        <div className="m3-card border-dashed p-16 flex flex-col items-center justify-center text-center gap-5">
-          <div className="w-16 h-16 rounded-2xl bg-[var(--m3-surface-low)] flex items-center justify-center">
+        <div className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl p-16 flex flex-col items-center justify-center text-center gap-5">
+          <div className="w-16 h-16 rounded-2xl bg-[#F0F4F9] flex items-center justify-center">
             <Layers size={28} className="text-[var(--m3-on-surface-variant)]" />
           </div>
           <div className="max-w-xs">
@@ -252,7 +252,7 @@ export default function DepartamentosPage({ onNavigate }: DepartamentosPageProps
                   initial={{ opacity: 0, scale: 0.97 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.97 }}
-                  className="m3-card p-5 flex flex-col gap-4 hover:border-[var(--m3-primary)]/40 transition-all group"
+                  className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:shadow-[0_4px_12px_rgba(15,23,42,0.07)] rounded-2xl p-5 flex flex-col gap-4 transition-all group"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">

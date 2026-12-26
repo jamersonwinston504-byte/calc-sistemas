@@ -849,39 +849,55 @@ export default function Financeiro({ onNavigate }: FinanceiroProps) {
 
         {/* Contas Bancárias */}
         <div>
-          <div className="flex items-center justify-between mb-2">
-            <p className="text-[10px] font-bold text-slate-400">Contas e caixas</p>
-            <button onClick={() => { setEditandoConta(undefined); setShowFormConta(true); }}
-              className="flex items-center gap-1 text-[10px] font-bold text-blue-600 hover:text-blue-700">
-              <Plus size={11} /> Nova conta
+          <div className="flex items-center justify-between mb-2.5">
+            <p className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">Contas e caixas</p>
+            <button
+              type="button"
+              onClick={() => { setEditandoConta(undefined); setShowFormConta(true); }}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--m3-primary)] hover:underline"
+            >
+              <Plus size={13} /> Nova conta
             </button>
           </div>
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            <button onClick={() => setFiltroContaId('todas')}
-              className={`shrink-0 rounded-lg px-4 py-3 border transition-all text-left min-w-[140px] ${filtroContaId === 'todas' ? 'bg-slate-800 border-slate-800 text-white' : 'bg-white border-slate-100 hover:border-slate-200 text-slate-700'}`}>
-              <p className={`text-[9px] font-bold mb-1 ${filtroContaId === 'todas' ? 'text-slate-300' : 'text-slate-400'}`}>Todas</p>
-              <p className="text-base font-bold">{fmt(saldoTotal)}</p>
+          <div className="flex gap-3 overflow-x-auto pb-1.5">
+            <button
+              type="button"
+              onClick={() => setFiltroContaId('todas')}
+              className={`shrink-0 rounded-2xl px-4 py-3.5 transition-all text-left min-w-[155px] ${
+                filtroContaId === 'todas'
+                  ? 'bg-[var(--m3-on-surface)] text-white shadow-[0_2px_8px_rgba(15,23,42,0.12)]'
+                  : 'bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:shadow-[0_4px_10px_rgba(15,23,42,0.06)] text-[var(--m3-on-surface)]'
+              }`}
+            >
+              <p className={`text-[11px] font-medium mb-1 ${filtroContaId === 'todas' ? 'text-slate-300' : 'text-[var(--m3-on-surface-variant)]'}`}>Todas</p>
+              <p className="text-base font-bold tabular-nums">{fmt(saldoTotal)}</p>
             </button>
 
             {contas.map(conta => (
-              <div key={conta.id}
-                className={`shrink-0 rounded-lg border transition-all min-w-[160px] relative group ${filtroContaId === conta.id ? 'border-2' : 'bg-white border-slate-100 hover:border-slate-200'}`}
-                style={filtroContaId === conta.id ? { borderColor: conta.cor, backgroundColor: `${conta.cor}10` } : {}}>
-                <button onClick={() => setFiltroContaId(conta.id)} className="w-full text-left px-4 py-3">
+              <div
+                key={conta.id}
+                className={`shrink-0 rounded-2xl border-0 transition-all min-w-[175px] relative group ${
+                  filtroContaId === conta.id
+                    ? 'shadow-[0_2px_8px_rgba(15,23,42,0.08)] ring-2'
+                    : 'bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:shadow-[0_4px_10px_rgba(15,23,42,0.06)]'
+                }`}
+                style={filtroContaId === conta.id ? { ['--tw-ring-color' as any]: conta.cor, backgroundColor: `${conta.cor}12` } : {}}
+              >
+                <button type="button" onClick={() => setFiltroContaId(conta.id)} className="w-full text-left px-4 py-3.5">
                   <div className="flex items-center gap-1.5 mb-1">
-                    <IconeConta tipo={conta.tipo} cor={filtroContaId === conta.id ? conta.cor : '#94a3b8'} size={11} />
-                    <p className="text-[9px] font-bold text-slate-400 truncate">{conta.nome}</p>
+                    <IconeConta tipo={conta.tipo} cor={filtroContaId === conta.id ? conta.cor : '#94a3b8'} size={12} />
+                    <p className="text-[11px] font-medium text-[var(--m3-on-surface-variant)] truncate">{conta.nome}</p>
                   </div>
-                  <p className="text-base font-bold text-slate-800">{fmt(saldoPorConta[conta.id] ?? conta.saldoInicial)}</p>
-                  <p className="text-[9px] text-slate-400 mt-0.5">{TIPO_CONTA_LABEL[conta.tipo]}</p>
+                  <p className="text-base font-bold text-[var(--m3-on-surface)] tabular-nums">{fmt(saldoPorConta[conta.id] ?? conta.saldoInicial)}</p>
+                  <p className="text-[10px] text-slate-400 mt-0.5">{TIPO_CONTA_LABEL[conta.tipo]}</p>
                 </button>
-                <div className="absolute top-2 right-2 hidden group-hover:flex gap-0.5">
-                  <button onClick={() => { setEditandoConta(conta); setShowFormConta(true); }}
-                    className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600">
+                <div className="absolute top-2.5 right-2.5 hidden group-hover:flex gap-0.5">
+                  <button type="button" onClick={() => { setEditandoConta(conta); setShowFormConta(true); }}
+                    className="p-1.5 rounded-full hover:bg-[var(--m3-surface-low)] text-slate-400 hover:text-slate-600 transition-colors">
                     <Pencil size={11} />
                   </button>
-                  <button onClick={() => handleExcluirConta(conta.id)} disabled={excluindoConta === conta.id}
-                    className="p-1 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-500 disabled:opacity-50">
+                  <button type="button" onClick={() => handleExcluirConta(conta.id)} disabled={excluindoConta === conta.id}
+                    className="p-1.5 rounded-full hover:bg-red-50 text-slate-400 hover:text-red-500 disabled:opacity-50 transition-colors">
                     {excluindoConta === conta.id
                       ? <div className="size-3 rounded-full border border-red-300 border-t-red-500 animate-spin" />
                       : <Trash2 size={11} />}
@@ -891,10 +907,13 @@ export default function Financeiro({ onNavigate }: FinanceiroProps) {
             ))}
 
             {contas.length === 0 && (
-              <button onClick={() => { setEditandoConta(undefined); setShowFormConta(true); }}
-                className="shrink-0 rounded-lg border-2 border-dashed border-slate-200 hover:border-blue-300 hover:bg-blue-50 transition-all px-6 py-3 flex items-center gap-2 text-slate-400 hover:text-blue-500 min-w-[160px]">
+              <button
+                type="button"
+                onClick={() => { setEditandoConta(undefined); setShowFormConta(true); }}
+                className="shrink-0 rounded-2xl border border-dashed border-[#C4C7C5] bg-white hover:border-[var(--m3-primary)] hover:bg-[var(--m3-primary-container)]/30 transition-all px-6 py-3.5 flex items-center gap-2 text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-primary)] min-w-[170px]"
+              >
                 <Plus size={14} />
-                <span className="text-xs font-bold">Adicionar conta</span>
+                <span className="text-xs font-semibold">Adicionar conta</span>
               </button>
             )}
           </div>
@@ -904,13 +923,13 @@ export default function Financeiro({ onNavigate }: FinanceiroProps) {
         {(vencidos.length > 0 || venceHoje.length > 0) && (
           <div className="flex gap-2 flex-wrap">
             {vencidos.length > 0 && (
-              <div className="flex items-center gap-2 bg-red-50 border border-red-100 rounded-xl px-3 py-2 text-xs text-red-700 font-bold">
+              <div className="flex items-center gap-2 bg-[#FCE8E6] rounded-full px-4 py-1.5 text-xs text-[#B3261E] font-semibold tabular-nums">
                 <AlertTriangle size={13} />
                 {vencidos.length} lançamento{vencidos.length > 1 ? 's' : ''} vencido{vencidos.length > 1 ? 's' : ''}
               </div>
             )}
             {venceHoje.length > 0 && (
-              <div className="flex items-center gap-2 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2 text-xs text-amber-700 font-bold">
+              <div className="flex items-center gap-2 bg-[#FEF7E0] rounded-full px-4 py-1.5 text-xs text-[#7A4100] font-semibold tabular-nums">
                 <Clock size={13} />
                 {venceHoje.length} lançamento{venceHoje.length > 1 ? 's' : ''} vencem hoje
               </div>
@@ -918,108 +937,122 @@ export default function Financeiro({ onNavigate }: FinanceiroProps) {
           </div>
         )}
 
-        {/* Cards de Resumo */}
-        <div className="grid grid-cols-3 gap-4">
-          {periodoAtivo ? (<>
-            <div className="bg-white border border-slate-200 rounded-lg p-5 shadow-sm hover:shadow-md transition-shadow">
-              <p className="text-[10px] font-bold text-slate-400 mb-1">Receitas</p>
-              <p className="text-xl font-bold text-emerald-600">{fmt(totalReceitasFiltradas)}</p>
-              <p className="text-[10px] text-slate-400 mt-1">no período selecionado</p>
+        {/* Faixa Unificada de KPIs (superfície branca única com divisórias verticais sutis #eef2f6) */}
+        <div className="rounded-2xl bg-white p-6 border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          {periodoAtivo ? (
+            <div className="flex flex-col md:flex-row md:items-stretch gap-5 md:gap-0">
+              <div className="flex-1 md:pr-6">
+                <p className="text-xs font-medium text-[var(--m3-on-surface-variant)]">Receitas</p>
+                <p className="mt-1.5 text-[24px] font-bold tracking-tight text-emerald-600 tabular-nums">{fmt(totalReceitasFiltradas)}</p>
+                <p className="mt-1 text-xs text-slate-400">no período selecionado</p>
+              </div>
+              <div className="h-px w-full md:h-auto md:w-px md:my-2 bg-[#eef2f6] shrink-0" />
+              <div className="flex-1 md:px-6">
+                <p className="text-xs font-medium text-[var(--m3-on-surface-variant)]">Despesas</p>
+                <p className="mt-1.5 text-[24px] font-bold tracking-tight text-[#B3261E] tabular-nums">{fmt(totalDespesasFiltradas)}</p>
+                <p className="mt-1 text-xs text-slate-400">no período selecionado</p>
+              </div>
+              <div className="h-px w-full md:h-auto md:w-px md:my-2 bg-[#eef2f6] shrink-0" />
+              <div className="flex-1 md:pl-6">
+                <p className="text-xs font-medium text-[var(--m3-on-surface-variant)]">Resultado líquido</p>
+                <p className={`mt-1.5 text-[24px] font-bold tracking-tight tabular-nums ${resultadoFiltrado >= 0 ? 'text-[var(--m3-primary)]' : 'text-orange-600'}`}>{fmt(resultadoFiltrado)}</p>
+                <p className="mt-1 text-xs text-slate-400">{resultadoFiltrado >= 0 ? 'superávit' : 'déficit'} do período</p>
+              </div>
             </div>
-            <div className="bg-white border border-slate-200 rounded-lg p-5 shadow-sm hover:shadow-md transition-shadow">
-              <p className="text-[10px] font-bold text-slate-400 mb-1">Despesas</p>
-              <p className="text-xl font-bold text-red-600">{fmt(totalDespesasFiltradas)}</p>
-              <p className="text-[10px] text-slate-400 mt-1">no período selecionado</p>
+          ) : (
+            <div className="flex flex-col md:flex-row md:items-stretch gap-5 md:gap-0">
+              <div className="flex-1 md:pr-6">
+                <p className="text-xs font-medium text-[var(--m3-on-surface-variant)]">A Receber</p>
+                <p className="mt-1.5 text-[24px] font-bold tracking-tight text-emerald-600 tabular-nums">{fmt(aReceber)}</p>
+                <p className="mt-1 text-xs text-slate-400">Vencimento até hoje</p>
+              </div>
+              <div className="h-px w-full md:h-auto md:w-px md:my-2 bg-[#eef2f6] shrink-0" />
+              <div className="flex-1 md:px-6">
+                <p className="text-xs font-medium text-[var(--m3-on-surface-variant)]">A Pagar</p>
+                <p className="mt-1.5 text-[24px] font-bold tracking-tight text-[#B3261E] tabular-nums">{fmt(aPagar)}</p>
+                <p className="mt-1 text-xs text-slate-400">Vencimento até hoje</p>
+              </div>
+              <div className="h-px w-full md:h-auto md:w-px md:my-2 bg-[#eef2f6] shrink-0" />
+              <div className="flex-1 md:pl-6">
+                <p className="text-xs font-medium text-[var(--m3-on-surface-variant)]">Saldo Atual (+ Pend.)</p>
+                <p className={`mt-1.5 text-[24px] font-bold tracking-tight tabular-nums ${saldoProjetado >= 0 ? 'text-[var(--m3-primary)]' : 'text-orange-600'}`}>{fmt(saldoProjetado)}</p>
+                <p className="mt-1 text-xs text-slate-400">Disponível se tudo fosse liquidado hoje</p>
+              </div>
             </div>
-            <div className="bg-white border border-slate-200 rounded-lg p-5 shadow-sm hover:shadow-md transition-shadow">
-              <p className="text-[10px] font-bold text-slate-400 mb-1">Resultado líquido</p>
-              <p className={`text-xl font-bold ${resultadoFiltrado >= 0 ? 'text-blue-600' : 'text-orange-600'}`}>{fmt(resultadoFiltrado)}</p>
-              <p className="text-[10px] text-slate-400 mt-1">{resultadoFiltrado >= 0 ? 'superávit' : 'déficit'} do período</p>
-            </div>
-          </>) : (<>
-            <div className="bg-white border border-slate-200 rounded-lg p-5 shadow-sm hover:shadow-md transition-shadow">
-              <p className="text-[10px] font-bold text-slate-400 mb-1">A Receber</p>
-              <p className="text-xl font-bold text-emerald-600">{fmt(aReceber)}</p>
-              <p className="text-[10px] text-slate-400 mt-1">Vencimento até hoje</p>
-            </div>
-            <div className="bg-white border border-slate-200 rounded-lg p-5 shadow-sm hover:shadow-md transition-shadow">
-              <p className="text-[10px] font-bold text-slate-400 mb-1">A Pagar</p>
-              <p className="text-xl font-bold text-red-600">{fmt(aPagar)}</p>
-              <p className="text-[10px] text-slate-400 mt-1">Vencimento até hoje</p>
-            </div>
-            <div className="bg-white border border-slate-200 rounded-lg p-5 shadow-sm hover:shadow-md transition-shadow">
-              <p className="text-[10px] font-bold text-slate-400 mb-1">Saldo Atual (+ Pend.)</p>
-              <p className={`text-xl font-bold ${saldoProjetado >= 0 ? 'text-blue-600' : 'text-orange-600'}`}>{fmt(saldoProjetado)}</p>
-              <p className="text-[10px] text-slate-400 mt-1">Disponível se tudo fosse liquidado hoje</p>
-            </div>
-          </>)}
+          )}
         </div>
 
         {/* Gráficos */}
-        <div className="bg-white border border-slate-100 rounded-lg p-4">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-bold text-slate-700 ">Visão Gráfica</h2>
-            <div className="flex gap-0.5 bg-slate-100 rounded-lg p-0.5">
-              <button onClick={() => setAbaGrafico('fluxo')}
-                className={`flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-md transition-all ${abaGrafico === 'fluxo' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500'}`}>
-                <LineChart size={12} /> Previsão de Saldo
+        <div className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl p-5 md:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h2 className="text-[15px] font-semibold text-[var(--m3-on-surface)]">Visão Gráfica</h2>
+            <div className="flex gap-1 bg-[#F0F4F9] rounded-full p-1">
+              <button
+                type="button"
+                onClick={() => setAbaGrafico('fluxo')}
+                className={`flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-full transition-colors ${abaGrafico === 'fluxo' ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]' : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)]'}`}
+              >
+                <LineChart size={13} /> Previsão de Saldo
               </button>
-              <button onClick={() => setAbaGrafico('bar')}
-                className={`flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-md transition-all ${abaGrafico === 'bar' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500'}`}>
-                <BarChart3 size={12} /> Receitas vs Despesas
+              <button
+                type="button"
+                onClick={() => setAbaGrafico('bar')}
+                className={`flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-full transition-colors ${abaGrafico === 'bar' ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]' : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)]'}`}
+              >
+                <BarChart3 size={13} /> Receitas vs Despesas
               </button>
             </div>
           </div>
           {abaGrafico === 'fluxo' ? (
-            <>
-              <p className="text-[10px] text-slate-400 mb-2">
-                Projetação dos próximos 30 dias (base: vencimento){filtroContaId !== 'todas' ? ` · ${contas.find(c => c.id === filtroContaId)?.nome}` : ''}
+            <div className="tabular-nums">
+              <p className="text-xs text-[var(--m3-on-surface-variant)] mb-3">
+                Projeção dos próximos 30 dias (base: vencimento){filtroContaId !== 'todas' ? ` · ${contas.find(c => c.id === filtroContaId)?.nome}` : ''}
               </p>
               <FluxoCaixaChart movs={movsParaGrafico} saldoBase={saldoBase} />
-            </>
+            </div>
           ) : (
-            <>
-              <p className="text-[10px] text-slate-400 mb-2">Receitas e despesas dos últimos 12 meses (base: {regimeRelatorio === 'caixa' ? 'pagamento' : 'vencimento'})</p>
+            <div className="tabular-nums">
+              <p className="text-xs text-[var(--m3-on-surface-variant)] mb-3">Receitas e despesas dos últimos 12 meses (base: {regimeRelatorio === 'caixa' ? 'pagamento' : 'vencimento'})</p>
               <ReceitasDespesasChart movs={regimeRelatorio === 'caixa' ? movsParaGrafico.filter(m => m.status === 'pago' && m.dataPagamento) : movsParaGrafico} />
-            </>
+            </div>
           )}
         </div>
 
         {/* Lista */}
-        <div className="bg-white border border-slate-100 rounded-lg p-4">
-          <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
-            <h2 className="text-sm font-bold text-slate-700 ">Movimentações</h2>
+        <div className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl p-5 md:p-6">
+          <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
+            <h2 className="text-[15px] font-semibold text-[var(--m3-on-surface)]">Movimentações</h2>
             <div className="flex gap-2 items-center flex-wrap">
               <select value={filtroStatus} onChange={e => setFiltroStatus(e.target.value as any)}
-                className="text-xs border border-slate-200 rounded-lg px-2 py-1.5 outline-none text-slate-600 bg-white">
+                className="text-xs border-0 bg-[#F0F4F9] rounded-full px-3.5 py-2 outline-none text-[var(--m3-on-surface)] font-medium cursor-pointer">
                 <option value="todos">Todos</option>
                 <option value="pendente">Pendentes</option>
                 <option value="pago">Recebidos/Pagos</option>
               </select>
               <select value={filtroCategoria} onChange={e => setFiltroCategoria(e.target.value)}
-                className="text-xs border border-slate-200 rounded-lg px-2 py-1.5 outline-none text-slate-600 bg-white">
+                className="text-xs border-0 bg-[#F0F4F9] rounded-full px-3.5 py-2 outline-none text-[var(--m3-on-surface)] font-medium cursor-pointer">
                 <option value="todas">Todas categorias</option>
                 {todasCategorias.map(c => <option key={c} value={c}>{c}</option>)}
               </select>
               {/* Date range picker */}
-              <div className={`flex items-center gap-1.5 rounded-lg px-2 py-1.5 border transition-colors ${periodoAtivo ? 'bg-blue-50 border-blue-200' : 'bg-white border-slate-200'}`}>
-                <Calendar size={12} className={periodoAtivo ? 'text-blue-500' : 'text-slate-400'} />
+              <div className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 transition-colors tabular-nums ${periodoAtivo ? 'bg-[var(--m3-primary-container)]/60' : 'bg-[#F0F4F9]'}`}>
+                <Calendar size={12} className={periodoAtivo ? 'text-[var(--m3-primary)]' : 'text-[var(--m3-on-surface-variant)]'} />
                 <input type="date" value={filtroInicio} onChange={e => setFiltroInicio(e.target.value)}
-                  className="text-xs outline-none bg-transparent text-slate-600 w-[108px]" />
-                <span className="text-[10px] text-slate-300 font-bold">→</span>
+                  className="text-xs outline-none bg-transparent text-[var(--m3-on-surface)] w-[108px] tabular-nums" />
+                <span className="text-[10px] text-slate-400 font-bold">→</span>
                 <input type="date" value={filtroFim} onChange={e => setFiltroFim(e.target.value)}
-                  className="text-xs outline-none bg-transparent text-slate-600 w-[108px]" />
+                  className="text-xs outline-none bg-transparent text-[var(--m3-on-surface)] w-[108px] tabular-nums" />
                 {periodoAtivo && (
-                  <button onClick={() => { setFiltroInicio(''); setFiltroFim(''); }}
-                    className="text-slate-400 hover:text-slate-600 ml-0.5">
+                  <button type="button" onClick={() => { setFiltroInicio(''); setFiltroFim(''); }}
+                    className="text-slate-500 hover:text-slate-700 ml-0.5">
                     <X size={12} />
                   </button>
                 )}
               </div>
               {/* Atalhos rápidos */}
               {(['7d', '15d', 'mes-ant'] as const).map(p => (
-                <button key={p} onClick={() => setPreset(p)}
-                  className="text-[10px] font-bold text-slate-500 hover:text-blue-600 border border-slate-200 hover:border-blue-300 rounded-lg px-2 py-1.5 transition-colors bg-white whitespace-nowrap">
+                <button key={p} type="button" onClick={() => setPreset(p)}
+                  className="m3-pill text-[11px] px-3 py-1.5 whitespace-nowrap">
                   {p === '7d' ? '7D' : p === '15d' ? '15D' : 'Mês Ant.'}
                 </button>
               ))}
@@ -1027,13 +1060,13 @@ export default function Financeiro({ onNavigate }: FinanceiroProps) {
           </div>
 
           {filtradas.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-10 text-slate-400">
-              <Wallet size={32} strokeWidth={1.5} className="mb-2" />
-              <p className="text-sm font-medium">Nenhuma movimentação encontrada</p>
-              <p className="text-xs mt-0.5">Adicione receitas ou despesas para começar</p>
+            <div className="flex flex-col items-center justify-center py-12 text-slate-400">
+              <Wallet size={30} strokeWidth={1.5} className="mb-2.5" />
+              <p className="text-sm font-semibold text-[var(--m3-on-surface)]">Nenhuma movimentação encontrada</p>
+              <p className="text-xs mt-1 text-[var(--m3-on-surface-variant)]">Adicione receitas ou despesas para começar</p>
             </div>
           ) : (
-            <div className="space-y-1.5">
+            <div className="divide-y divide-[#f1f5f9]">
               {filtradas.map(m => {
                 const vencido = m.status === 'pendente' && m.dataVencimento < hoje;
                 const ehHoje = m.dataVencimento === hoje;
@@ -1041,63 +1074,63 @@ export default function Financeiro({ onNavigate }: FinanceiroProps) {
                 const contaDaMov = contas.find(c => c.id === m.contaId);
                 return (
                   <div key={m.id}
-                    className={`flex items-center gap-3 rounded-xl px-3 py-2.5 border transition-colors ${selecionados.includes(m.id) ? 'bg-blue-50 border-blue-200' : m.status === 'pago' ? 'bg-slate-50 border-slate-100' : vencido ? 'bg-red-50 border-red-100' : ehHoje ? 'bg-amber-50 border-amber-100' : 'bg-white border-slate-100 hover:border-slate-200'}`}>
-                    <button onClick={() => setSelecionados(prev => prev.includes(m.id) ? prev.filter(id => id !== m.id) : [...prev, m.id])}
-                      className="shrink-0 text-slate-300 hover:text-blue-500 transition-colors">
+                    className={`relative flex items-center gap-3 px-3 py-3 transition-colors rounded-xl ${selecionados.includes(m.id) ? 'bg-[var(--m3-primary-container)]/35' : m.status === 'pago' ? 'hover:bg-[#F8FAFD]' : vencido ? 'bg-[#FCE8E6]/35 hover:bg-[#FCE8E6]/55' : ehHoje ? 'bg-[#FEF7E0]/45 hover:bg-[#FEF7E0]/70' : 'hover:bg-[#F8FAFD]'}`}>
+                    <button type="button" onClick={() => setSelecionados(prev => prev.includes(m.id) ? prev.filter(id => id !== m.id) : [...prev, m.id])}
+                      className="shrink-0 text-slate-300 hover:text-[var(--m3-primary)] transition-colors">
                       {selecionados.includes(m.id)
-                        ? <CheckSquare size={15} className="text-blue-500" />
+                        ? <CheckSquare size={15} className="text-[var(--m3-primary)]" />
                         : <Square size={15} />}
                     </button>
-                    <div className={`size-7 rounded-full flex items-center justify-center shrink-0 ${m.tipo === 'receita' ? 'bg-emerald-100' : 'bg-red-100'}`}>
-                      {m.tipo === 'receita' ? <TrendingUp size={13} className="text-emerald-600" /> : <TrendingDown size={13} className="text-red-600" />}
+                    <div className={`size-8 rounded-full flex items-center justify-center shrink-0 ${m.tipo === 'receita' ? 'bg-emerald-50' : 'bg-[#FCE8E6]'}`}>
+                      {m.tipo === 'receita' ? <TrendingUp size={14} className="text-emerald-600" /> : <TrendingDown size={14} className="text-[#B3261E]" />}
                     </div>
                     {m.isRecorrente && (
-                      <div className="absolute -top-1 -left-1 bg-blue-600 text-white rounded-full p-0.5 border border-white" title={`Recorrência: Parcela ${m.parcela}/${m.totalParcelas}`}>
+                      <div className="absolute top-1.5 left-1 bg-[var(--m3-primary)] text-white rounded-full p-0.5 border border-white" title={`Recorrência: Parcela ${m.parcela}/${m.totalParcelas}`}>
                         <RefreshCw size={8} />
                       </div>
                     )}
                     <div className="flex-1 min-w-0">
-                      <p className={`text-sm font-bold truncate ${m.status === 'pago' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{m.descricao}</p>
+                      <p className={`text-[13.5px] font-semibold truncate ${m.status === 'pago' ? 'text-slate-400 line-through' : 'text-[var(--m3-on-surface)]'}`}>{m.descricao}</p>
                       <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                        <span className="text-[10px] text-slate-400">{m.categoria}</span>
+                        <span className="text-[11px] text-[var(--m3-on-surface-variant)]">{m.categoria}</span>
                         {contaDaMov && (
                           <>
-                            <span className="text-[10px] text-slate-300">·</span>
-                            <span className="flex items-center gap-0.5 text-[10px] font-semibold" style={{ color: contaDaMov.cor }}>
-                              <IconeConta tipo={contaDaMov.tipo} cor={contaDaMov.cor} size={9} />
+                            <span className="text-[11px] text-slate-300">·</span>
+                            <span className="flex items-center gap-0.5 text-[11px] font-medium" style={{ color: contaDaMov.cor }}>
+                              <IconeConta tipo={contaDaMov.tipo} cor={contaDaMov.cor} size={10} />
                               {contaDaMov.nome}
                             </span>
                           </>
                         )}
-                        <span className="text-[10px] text-slate-300">·</span>
-                        <span className={`text-[10px] font-semibold ${vencido && m.status === 'pendente' ? 'text-red-500' : ehHoje && m.status === 'pendente' ? 'text-amber-600' : 'text-slate-400'}`}>
+                        <span className="text-[11px] text-slate-300">·</span>
+                        <span className={`text-[11px] font-medium tabular-nums ${vencido && m.status === 'pendente' ? 'text-[#B3261E]' : ehHoje && m.status === 'pendente' ? 'text-[#B06000]' : 'text-[var(--m3-on-surface-variant)]'}`}>
                           {m.status === 'pago' ? `${m.tipo === 'receita' ? 'Recebido' : 'Pago'} em ${new Date(m.dataPagamento + 'T00:00:00').toLocaleDateString('pt-BR')}` : `Vence em ${dataFmt}`}{vencido && m.status === 'pendente' && ' · Vencido'}{ehHoje && m.status === 'pendente' && ' · Hoje'}
                         </span>
                         {m.centroCusto && (
                           <>
-                            <span className="text-[10px] text-slate-300">·</span>
-                            <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded ">{m.centroCusto}</span>
+                            <span className="text-[11px] text-slate-300">·</span>
+                            <span className="text-[10px] font-semibold text-slate-500 bg-[#F0F4F9] px-2 py-0.5 rounded-full">{m.centroCusto}</span>
                           </>
                         )}
                       </div>
                     </div>
-                    <p className={`text-sm font-bold shrink-0 ${m.status === 'pago' ? 'text-slate-400' : m.tipo === 'receita' ? 'text-emerald-600' : 'text-red-600'}`}>
+                    <p className={`text-sm font-bold shrink-0 tabular-nums ${m.status === 'pago' ? 'text-slate-400' : m.tipo === 'receita' ? 'text-emerald-600' : 'text-[#B3261E]'}`}>
                       {m.tipo === 'receita' ? '+' : '-'}{fmt(m.valor)}
                     </p>
-                    <span className={`text-[9px] font-bold border rounded-full px-2 py-0.5 shrink-0 ${m.status === 'pago' ? 'text-emerald-600 bg-emerald-50 border-emerald-100' : vencido ? 'text-red-600 bg-red-50 border-red-100' : 'text-amber-600 bg-amber-50 border-amber-100'}`}>
+                    <span className={`text-[10px] font-semibold rounded-full px-2.5 py-0.5 shrink-0 ${m.status === 'pago' ? 'text-[var(--m3-success)] bg-[var(--m3-success-container)]' : vencido ? 'text-[#B3261E] bg-[#FCE8E6]' : 'text-[#7A4100] bg-[#FEF7E0]'}`}>
                       {m.status === 'pago' ? (m.tipo === 'receita' ? 'Recebido' : 'Pago') : vencido ? 'Vencido' : 'Pendente'}
                     </span>
                     <div className="flex items-center gap-0.5 shrink-0">
-                      <button onClick={() => handleTogglePago(m)} title={m.status === 'pago' ? 'Marcar pendente' : m.tipo === 'receita' ? 'Marcar recebido' : 'Marcar pago'}
-                        className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-emerald-600 transition-colors">
+                      <button type="button" onClick={() => handleTogglePago(m)} title={m.status === 'pago' ? 'Marcar pendente' : m.tipo === 'receita' ? 'Marcar recebido' : 'Marcar pago'}
+                        className="p-1.5 rounded-full hover:bg-[var(--m3-surface-low)] text-slate-400 hover:text-emerald-600 transition-colors">
                         <CheckCircle2 size={14} />
                       </button>
-                      <button onClick={() => abrirFormMov(m.tipo, m)}
-                        className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors">
+                      <button type="button" onClick={() => abrirFormMov(m.tipo, m)}
+                        className="p-1.5 rounded-full hover:bg-[var(--m3-surface-low)] text-slate-400 hover:text-slate-700 transition-colors">
                         <Pencil size={14} />
                       </button>
-                      <button onClick={() => handleExcluirMov(m.id)} disabled={excluindo === m.id}
-                        className="p-1.5 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-500 transition-colors disabled:opacity-50">
+                      <button type="button" onClick={() => handleExcluirMov(m.id)} disabled={excluindo === m.id}
+                        className="p-1.5 rounded-full hover:bg-red-50 text-slate-400 hover:text-red-500 transition-colors disabled:opacity-50">
                         {excluindo === m.id
                           ? <div className="size-3.5 rounded-full border-2 border-red-200 border-t-red-500 animate-spin" />
                           : <Trash2 size={14} />}
@@ -1110,13 +1143,13 @@ export default function Financeiro({ onNavigate }: FinanceiroProps) {
           )}
 
           {selecionados.length > 0 && (
-            <div className="flex items-center gap-3 mt-3 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2">
-              <span className="text-xs font-bold text-blue-700">
+            <div className="flex items-center gap-3 mt-4 bg-[var(--m3-primary-container)]/60 rounded-2xl px-4 py-2.5">
+              <span className="text-xs font-semibold text-[var(--m3-on-primary-container)] tabular-nums">
                 {selecionados.length} selecionado{selecionados.length > 1 ? 's' : ''}
               </span>
-              <button onClick={handleBaixarSelecionados}
-                className="flex items-center gap-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-xl transition-colors">
-                <CheckCircle2 size={12} /> Baixar Selecionados
+              <button type="button" onClick={handleBaixarSelecionados}
+                className="m3-btn-filled h-8 px-4 text-xs">
+                <CheckCircle2 size={13} /> Baixar selecionados
               </button>
               <button onClick={() => setSelecionados([])}
                 className="text-xs text-blue-500 hover:text-blue-700 font-medium">
