@@ -450,9 +450,20 @@ export default function Processos({ onNavigate, initialAction }: ProcessosPagePr
   {loading ? (
   <div className="py-20 flex justify-center"><div className="animate-spin size-8 border-2 border-blue-600 border-t-transparent rounded-full" /></div>
   ) : processosFiltrados.length === 0 ? (
-  <div className="p-20 text-center bg-white border border-dashed border-slate-200 rounded-lg shadow-sm">
-  <div className="size-20 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6 text-slate-300"><Briefcase size={40} /></div>
-  <h3 className="text-xl font-bold text-slate-900 leading-tight">Nenhum processo por aqui</h3>
+  <div className="m3-card py-16 px-6 text-center flex flex-col items-center justify-center">
+  <div className="size-16 bg-[#F0F4F9] rounded-2xl flex items-center justify-center mx-auto mb-4 text-[var(--m3-on-surface-variant)]"><Briefcase size={30} /></div>
+  <h3 className="text-lg font-bold text-[var(--m3-on-surface)] leading-tight">Nenhum processo por aqui</h3>
+  <p className="text-xs text-[var(--m3-on-surface-variant)] mt-1.5 max-w-sm">
+    Inicie um fluxo para organizar etapas, prazos em dias úteis e acompanhar entregas com o cliente.
+  </p>
+  <button
+    type="button"
+    onClick={() => { setEditando(null); setShowModal(true); }}
+    className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 bg-[#D3E3FD] hover:bg-[#c2d9fc] text-[#041E49] rounded-full text-xs font-semibold transition-colors"
+  >
+    <Plus size={15} />
+    Criar primeiro processo
+  </button>
   </div>
   ) : (
   processosFiltrados.map(p => (
@@ -626,62 +637,62 @@ function ProcessoViewModal({ processo, templates, clientes, funcionarios = [], d
   const progress = form.etapas?.length ? Math.round((form.etapas.filter(e => e.concluido).length / form.etapas.length) * 100) : 0;
 
   return (
-  <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-0 md:p-6 overflow-hidden">
-  <motion.div initial={{ y: 50, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="bg-white md:rounded-lg w-full max-w-5xl h-full md:h-[90vh] flex flex-col overflow-hidden relative border border-slate-200 shadow-2xl">
+  <div className="fixed inset-0 bg-slate-900/55 backdrop-blur-sm z-50 flex items-center justify-center p-0 md:p-6 overflow-hidden">
+  <motion.div initial={{ y: 36, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="bg-white md:rounded-2xl w-full max-w-5xl h-full md:h-[90vh] flex flex-col overflow-hidden relative shadow-2xl">
 
-  <div className="p-5 md:p-6 border-b border-slate-100 bg-white shrink-0">
+  <div className="px-6 py-5 border-b border-[#eef2f6] bg-white shrink-0">
   <div className="flex items-start justify-between mb-4">
-  <div className="flex items-center gap-4">
-  <div className="size-14 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600 shadow-inner"><Building2 size={24} /></div>
-  <div>
-  <h3 className="text-xl md:text-2xl font-bold text-slate-900 ">{form.titulo || 'Novo Processo'}</h3>
-  <div className="flex items-center gap-2 mt-1">
-  <span className="text-xs font-bold text-slate-500">{clienteSelecionado?.nome_empresa || 'Selecionar Cliente'}</span>
-  <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-100">{form.etapas?.filter(e => !e.concluido).length} Pendentes</span>
+  <div className="flex items-center gap-3.5 min-w-0">
+  <div className="size-12 bg-[var(--m3-primary-container)] rounded-2xl flex items-center justify-center text-[var(--m3-on-primary-container)] shrink-0"><Building2 size={22} /></div>
+  <div className="min-w-0">
+  <h3 className="text-lg md:text-xl font-bold text-[var(--m3-on-surface)] truncate">{form.titulo || 'Novo Processo'}</h3>
+  <div className="flex flex-wrap items-center gap-2 mt-1">
+  <span className="text-xs font-medium text-[var(--m3-on-surface-variant)] truncate">{clienteSelecionado?.nome_empresa || 'Selecionar cliente'}</span>
+  <span className="text-[11px] font-semibold text-[var(--m3-success)] bg-[var(--m3-success-container)] px-2.5 py-0.5 rounded-full tabular-nums">{form.etapas?.filter(e => !e.concluido).length} pendentes</span>
   </div>
   </div>
   </div>
-  <button onClick={onClose} className="p-3 bg-slate-50 hover:bg-slate-100 rounded-lg text-slate-400 transition-all"><X size={20} /></button>
+  <button type="button" onClick={onClose} className="p-2 hover:bg-[var(--m3-surface-low)] rounded-full text-[var(--m3-on-surface-variant)] transition-colors"><X size={20} /></button>
   </div>
-  <div className="space-y-2">
+  <div className="space-y-1.5">
   <div className="flex justify-between items-end">
-  <span className="text-[10px] font-bold text-slate-400">Progresso Geral</span>
-  <span className="text-sm font-bold text-blue-600">{progress}%</span>
+  <span className="text-[11px] font-medium text-[var(--m3-on-surface-variant)]">Progresso geral</span>
+  <span className="text-xs font-bold text-[var(--m3-primary)] tabular-nums">{progress}%</span>
   </div>
-  <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
-  <motion.div initial={{ width: 0 }} animate={{ width: `${progress}%` }} className="h-full bg-blue-600 rounded-full" />
+  <div className="h-2 w-full bg-[#F0F4F9] rounded-full overflow-hidden">
+  <motion.div initial={{ width: 0 }} animate={{ width: `${progress}%` }} className="h-full bg-[var(--m3-primary)] rounded-full" />
   </div>
   </div>
   </div>
 
   <div className="flex-1 flex flex-col md:flex-row min-h-0">
-  <div className="flex-1 overflow-y-auto p-5 md:p-8 space-y-6 bg-slate-50/30">
+  <div className="flex-1 overflow-y-auto p-5 md:p-7 space-y-6 bg-white custom-scrollbar">
   {step === 1 ? (
-  <div className="space-y-8 py-10">
+  <div className="space-y-7 py-4">
   <div className="text-center">
-  <h4 className="text-2xl font-bold text-slate-900 mb-2 leading-tight">Qual jornada vamos iniciar?</h4>
-  <p className="text-sm text-slate-500 font-medium">Selecione um cliente e aplique um modelo técnico.</p>
+  <h4 className="text-xl font-bold text-[var(--m3-on-surface)] mb-1.5 leading-tight">Qual jornada vamos iniciar?</h4>
+  <p className="text-xs text-[var(--m3-on-surface-variant)]">Selecione o cliente alvo e aplique um modelo técnico.</p>
   </div>
   <div className="max-w-xl mx-auto space-y-6">
   <div>
-  <label className="text-xs font-bold text-slate-600 mb-2 block">Cliente Alvo</label>
+  <label className="text-xs font-semibold text-[var(--m3-on-surface-variant)] mb-2 block">Cliente Alvo</label>
   <select
   value={form.clienteId} onChange={e => setForm({ ...form, clienteId: e.target.value })}
-  className="w-full p-4 bg-white border border-slate-200 rounded-md shadow-sm text-sm font-bold outline-none focus:border-blue-600 transition-all"
+  className="w-full px-4 py-3 bg-[#F0F4F9] border border-transparent rounded-xl text-sm font-semibold text-[var(--m3-on-surface)] outline-none focus:bg-white focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary-container)] transition-all"
   >
   <option value="">Selecione um cliente...</option>
   {clientes.map(c => <option key={c.id} value={c.id}>{c.nome_empresa || c.nome}</option>)}
   </select>
   </div>
-  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
   {templates.map(t => (
   <button
-  key={t.id} onClick={() => handleApplyTemplate(t)}
-  className="p-6 bg-white border border-slate-200 rounded-lg text-left hover:border-blue-600 transition-all group"
+  key={t.id} type="button" onClick={() => handleApplyTemplate(t)}
+  className="p-5 bg-[#F8FAFD] hover:bg-[var(--m3-primary-container)]/35 border border-[#eef2f6] hover:border-[var(--m3-primary)]/40 rounded-2xl text-left transition-all group"
   >
-  <div className="size-10 bg-slate-50 rounded-md flex items-center justify-center text-slate-400 mb-4 group-hover:bg-blue-50 group-hover:text-blue-600 transition-all"><Layers size={20} /></div>
-  <h4 className="font-bold text-slate-900 text-sm ">{t.titulo}</h4>
-  <p className="text-[10px] font-semibold text-slate-400 mt-1">{t.etapasPadrao?.length} Etapas • {t.categoria}</p>
+  <div className="size-10 bg-white rounded-xl flex items-center justify-center text-[var(--m3-on-surface-variant)] mb-3.5 group-hover:bg-[var(--m3-primary-container)] group-hover:text-[var(--m3-on-primary-container)] transition-colors"><Layers size={19} /></div>
+  <h4 className="font-semibold text-[var(--m3-on-surface)] text-sm">{t.titulo}</h4>
+  <p className="text-[11px] font-medium text-[var(--m3-on-surface-variant)] mt-1 tabular-nums">{t.etapasPadrao?.length} etapas • {t.categoria}</p>
   </button>
   ))}
   </div>
@@ -689,6 +700,35 @@ function ProcessoViewModal({ processo, templates, clientes, funcionarios = [], d
   </div>
   ) : (
   <div className="space-y-4 max-w-2xl mx-auto">
+  {/* Seletor único de Cliente + Departamento na coluna principal */}
+  <div className="p-4 bg-[#F8FAFD] rounded-2xl grid grid-cols-1 sm:grid-cols-2 gap-4">
+  <div>
+  <label className="text-xs font-medium text-[var(--m3-on-surface-variant)] mb-1.5 block">Cliente Alvo</label>
+  <select
+    value={form.clienteId || ''}
+    onChange={e => setForm({ ...form, clienteId: e.target.value })}
+    className="w-full px-3.5 py-2.5 bg-white border border-[#e5eaf2] rounded-xl text-xs font-semibold text-[var(--m3-on-surface)] outline-none focus:border-[var(--m3-primary)] transition-all"
+  >
+    <option value="">Selecione um cliente...</option>
+    {clientes.map((cliente: any) => <option key={cliente.id} value={cliente.id}>{cliente.nome_empresa || cliente.nome}</option>)}
+  </select>
+  {processo && processo.clienteId !== form.clienteId && <p className="mt-1 text-[10px] font-medium text-amber-600">A troca será confirmada ao salvar e registrada no histórico.</p>}
+  </div>
+  <div>
+  <label className="text-xs font-medium text-[var(--m3-on-surface-variant)] mb-1.5 block">Departamento do Processo</label>
+  <select
+    value={form.categoria}
+    onChange={e => setForm({ ...form, categoria: e.target.value })}
+    className="w-full px-3.5 py-2.5 bg-white border border-[#e5eaf2] rounded-xl text-xs font-semibold text-[var(--m3-on-surface)] outline-none focus:border-[var(--m3-primary)] transition-all"
+  >
+    <option value="Geral">Geral (Global)</option>
+    {departamentos.map((d: any) => (
+      <option key={d.id} value={d.nome}>{d.nome}</option>
+    ))}
+  </select>
+  </div>
+  </div>
+
   {[...(form.etapas || [])].sort((a: any, b: any) => (a.ordem || 0) - (b.ordem || 0)).map((etapa: any) => {
   const prazo = prazoEtapa(etapa, form.dataEntregaEstimada);
   const alerta = statusPrazo(prazo, etapa.diasEstimados, etapa.concluido);
@@ -696,29 +736,43 @@ function ProcessoViewModal({ processo, templates, clientes, funcionarios = [], d
   const checklistPendente = (etapa.checklist || []).some((item: any) => !item.concluido);
   const bloqueada = !etapa.concluido && ((dependencia && !dependencia.concluido) || checklistPendente);
   return (
-  <div key={etapa.id} className={`p-6 bg-white border rounded-lg transition-all ${etapa.concluido ? 'border-slate-100 opacity-60' : 'border-slate-200 shadow-sm shadow-slate-100'}`}>
-  <div className="flex items-center gap-4">
+  <div key={etapa.id} className={`p-5 bg-white border rounded-2xl transition-all ${etapa.concluido ? 'border-[#eef2f6] opacity-65' : 'border-[#e5eaf2]'}`}>
+  <div className="flex items-start gap-3.5">
   <button
+  type="button"
   onClick={() => {
   if (bloqueada) return alert(dependencia && !dependencia.concluido ? `Conclua primeiro a etapa “${dependencia.titulo}”.` : 'Conclua todos os itens do checklist antes de finalizar esta etapa.');
   const updated = (form.etapas || []).map((item: any) => item.id === etapa.id ? { ...item, concluido: !item.concluido } : item);
   setForm({ ...form, etapas: updated });
   }}
-  className={`size-6 rounded-md flex items-center justify-center transition-all ${etapa.concluido ? 'bg-emerald-500' : bloqueada ? 'bg-slate-100 border-2 border-slate-300 cursor-not-allowed' : 'border-2 border-slate-200'}`}
+  className={`mt-0.5 size-6 rounded-full flex items-center justify-center shrink-0 transition-all ${etapa.concluido ? 'bg-emerald-500' : bloqueada ? 'bg-slate-100 border-2 border-slate-300 cursor-not-allowed' : 'border-2 border-slate-300 hover:border-[var(--m3-primary)]'}`}
   >
-  {etapa.concluido && <CheckCircle2 size={16} className="text-white" />}
+  {etapa.concluido && <CheckCircle2 size={15} className="text-white" />}
   </button>
-  <div className="flex-1">
-  <h4 className={`text-sm font-bold ${etapa.concluido ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{etapa.titulo}</h4>
-  <p className="text-[10px] text-slate-500 font-bold">{etapa.instrucoes}</p>
-  <div className="mt-2 flex flex-wrap items-center gap-2"><label className="text-[9px] font-bold text-slate-400">Depende de</label><select value={etapa.dependeDeId || ''} onChange={e => setForm({ ...form, etapas: (form.etapas || []).map((item: any) => item.id === etapa.id ? { ...item, dependeDeId: e.target.value || undefined } : item) })} className="text-[10px] border border-slate-200 rounded px-2 py-1 text-slate-600 outline-none"><option value="">Nenhuma etapa</option>{(form.etapas || []).filter((item: any) => item.id !== etapa.id && (item.ordem || 0) < (etapa.ordem || 0)).map((item: any) => <option key={item.id} value={item.id}>{item.titulo}</option>)}</select>{bloqueada && <span className="text-[9px] font-bold text-amber-600">Bloqueada</span>}</div>
-  {(etapa.checklist || []).length > 0 && <div className="mt-2 space-y-1">{etapa.checklist.map((item: any) => <label key={item.id} className="flex items-center gap-2 text-[9px] text-slate-500"><input type="checkbox" checked={item.concluido} onChange={e => setForm({ ...form, etapas: (form.etapas || []).map((itemEtapa: any) => itemEtapa.id === etapa.id ? { ...itemEtapa, checklist: itemEtapa.checklist.map((check: any) => check.id === item.id ? { ...check, concluido: e.target.checked } : check) } : itemEtapa) })} />{item.texto}</label>)}</div>}
-  <div className="mt-2 flex items-center gap-2"><label className="text-[9px] font-bold text-slate-400">Responsável</label><select value={etapa.responsavelId || ''} onChange={e => setForm({ ...form, etapas: (form.etapas || []).map((item: any) => item.id === etapa.id ? { ...item, responsavelId: e.target.value || undefined } : item) })} className="text-[10px] border border-slate-200 rounded px-2 py-1 text-slate-600 outline-none focus:border-blue-500"><option value="">Usar responsável do processo</option>{funcionarios.map((funcionario: any) => <option key={funcionario.id || funcionario.uid} value={funcionario.id || funcionario.uid}>{funcionario.nome || funcionario.email}</option>)}</select></div>
-  <div className="mt-3 flex flex-wrap items-center gap-2">
-  <span className="text-[10px] font-bold text-slate-500 flex items-center gap-1"><Calendar size={12} /> Prazo: {formatProcessDate(prazo)}</span>
-  {alerta && <span className={`text-[9px] font-bold px-2 py-0.5 rounded border ${alerta.className}`}>{alerta.label}</span>}
-  <label className="ml-auto text-[9px] font-bold text-slate-400 flex items-center gap-2">Ajustar prazo
-  <input type="date" value={etapa.dataLimite || ''} onChange={e => setForm({ ...form, etapas: (form.etapas || []).map((item: any) => item.id === etapa.id ? { ...item, dataLimite: e.target.value } : item) })} className="border border-slate-200 rounded px-2 py-1 text-[10px] text-slate-600 outline-none focus:border-blue-500" />
+  <div className="flex-1 min-w-0">
+  <h4 className={`text-sm font-semibold ${etapa.concluido ? 'text-slate-400 line-through' : 'text-[var(--m3-on-surface)]'}`}>{etapa.titulo}</h4>
+  {etapa.instrucoes && <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5">{etapa.instrucoes}</p>}
+  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+    <label className="text-[11px] font-medium text-[var(--m3-on-surface-variant)]">Depende de</label>
+    <select value={etapa.dependeDeId || ''} onChange={e => setForm({ ...form, etapas: (form.etapas || []).map((item: any) => item.id === etapa.id ? { ...item, dependeDeId: e.target.value || undefined } : item) })} className="text-[11px] bg-[#F0F4F9] border-0 rounded-full px-3 py-1 text-[var(--m3-on-surface)] outline-none">
+      <option value="">Nenhuma etapa</option>
+      {(form.etapas || []).filter((item: any) => item.id !== etapa.id && (item.ordem || 0) < (etapa.ordem || 0)).map((item: any) => <option key={item.id} value={item.id}>{item.titulo}</option>)}
+    </select>
+    {bloqueada && <span className="text-[10px] font-semibold text-amber-700 bg-[#FEF7E0] px-2.5 py-0.5 rounded-full">Bloqueada</span>}
+  </div>
+  {(etapa.checklist || []).length > 0 && <div className="mt-2.5 space-y-1.5">{etapa.checklist.map((item: any) => <label key={item.id} className="flex items-center gap-2 text-xs text-[var(--m3-on-surface-variant)]"><input type="checkbox" className="rounded accent-[var(--m3-primary)]" checked={item.concluido} onChange={e => setForm({ ...form, etapas: (form.etapas || []).map((itemEtapa: any) => itemEtapa.id === etapa.id ? { ...itemEtapa, checklist: itemEtapa.checklist.map((check: any) => check.id === item.id ? { ...check, concluido: e.target.checked } : check) } : itemEtapa) })} />{item.texto}</label>)}</div>}
+  <div className="mt-2.5 flex items-center gap-2">
+    <label className="text-[11px] font-medium text-[var(--m3-on-surface-variant)]">Responsável</label>
+    <select value={etapa.responsavelId || ''} onChange={e => setForm({ ...form, etapas: (form.etapas || []).map((item: any) => item.id === etapa.id ? { ...item, responsavelId: e.target.value || undefined } : item) })} className="text-[11px] bg-[#F0F4F9] border-0 rounded-full px-3 py-1 text-[var(--m3-on-surface)] outline-none">
+      <option value="">Usar responsável do processo</option>
+      {funcionarios.map((funcionario: any) => <option key={funcionario.id || funcionario.uid} value={funcionario.id || funcionario.uid}>{funcionario.nome || funcionario.email}</option>)}
+    </select>
+  </div>
+  <div className="mt-3 pt-2.5 border-t border-[#eef2f6] flex flex-wrap items-center gap-2">
+  <span className="text-[11px] font-medium text-[var(--m3-on-surface-variant)] flex items-center gap-1 tabular-nums"><Calendar size={12} /> Prazo: {formatProcessDate(prazo)}</span>
+  {alerta && <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${alerta.className}`}>{alerta.label}</span>}
+  <label className="ml-auto text-[11px] font-medium text-[var(--m3-on-surface-variant)] flex items-center gap-2">Ajustar prazo
+  <input type="date" value={etapa.dataLimite || ''} onChange={e => setForm({ ...form, etapas: (form.etapas || []).map((item: any) => item.id === etapa.id ? { ...item, dataLimite: e.target.value } : item) })} className="bg-[#F0F4F9] border-0 rounded-full px-3 py-1 text-[11px] text-[var(--m3-on-surface)] outline-none tabular-nums" />
   </label>
   </div>
   </div>
@@ -726,119 +780,100 @@ function ProcessoViewModal({ processo, templates, clientes, funcionarios = [], d
   </div>
   );
   })}
-  
-  <div className="mt-8 p-6 bg-blue-50/30 border border-blue-100 rounded-lg">
-     <label className="text-xs font-bold text-slate-600 mb-2 block">Departamento do Processo</label>
-     <select
-       value={form.categoria}
-       onChange={e => setForm({ ...form, categoria: e.target.value })}
-       className="w-full p-3 bg-white border border-slate-200 rounded-md shadow-sm text-sm font-bold outline-none focus:border-blue-600 transition-all"
-     >
-       <option value="Geral">Geral (Global)</option>
-       {departamentos.map((d: any) => (
-         <option key={d.id} value={d.nome}>{d.nome}</option>
-       ))}
-     </select>
-     <p className="text-[10px] text-slate-400 font-medium mt-2">Isso define quais gestores poderão visualizar este processo.</p>
-   </div>
   </div>
   )}
   </div>
 
-  <div className="w-full md:w-80 bg-white p-6 space-y-6 md:border-l border-slate-100 overflow-y-auto">
+  {/* Painel Lateral Tonal Único (sem caixotes coloridos aninhados) */}
+  <div className="w-full md:w-[320px] shrink-0 bg-[#F8FAFD] px-5 py-2 md:border-l border-[#e5eaf2] overflow-y-auto custom-scrollbar divide-y divide-[#e5eaf2]">
+  <div className="py-4">
   <AcompanhamentoWidget
   form={form} setForm={setForm} hasAccess={hasAccessAcompanhamento}
   processoId={processo?.id} clienteNome={clienteSelecionado?.nome_empresa}
   clienteCelular={(clienteSelecionado as any)?.celular || (clienteSelecionado as any)?.telefone || (clienteSelecionado as any)?.whatsapp}
   />
-
-  <div className="p-4 bg-white border border-slate-100 rounded-lg shadow-sm space-y-3">
-  <div>
-  <label className="text-[10px] font-bold text-slate-600 mb-1 block">Cliente do processo</label>
-  <select value={form.clienteId || ''} onChange={e => setForm({ ...form, clienteId: e.target.value })} className="w-full bg-slate-50 border border-slate-200 rounded-md px-3 py-2 text-xs font-bold text-slate-700 outline-none focus:border-blue-500">
-  <option value="">Selecione um cliente...</option>
-  {clientes.map((cliente: any) => <option key={cliente.id} value={cliente.id}>{cliente.nome_empresa || cliente.nome}</option>)}
-  </select>
-  {processo && processo.clienteId !== form.clienteId && <p className="mt-1 text-[9px] font-medium text-amber-600">A troca será confirmada ao salvar e registrada no histórico.</p>}
   </div>
-  <div>
-  <label className="text-[10px] font-bold text-slate-600 mb-1 block">Responsável do processo</label>
-  <select value={form.responsavelId || ''} onChange={e => setForm({ ...form, responsavelId: e.target.value || undefined })} className="w-full bg-slate-50 border border-slate-200 rounded-md px-3 py-2 text-xs font-bold text-slate-700 outline-none focus:border-blue-500">
+
+  <div className="py-4 space-y-2">
+  <label className="text-xs font-semibold text-[var(--m3-on-surface)] block">Responsável</label>
+  <select value={form.responsavelId || ''} onChange={e => setForm({ ...form, responsavelId: e.target.value || undefined })} className="w-full bg-white border border-[#e5eaf2] rounded-xl px-3.5 py-2.5 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:border-[var(--m3-primary)] transition-colors">
   <option value="">Sem responsável definido</option>
   {funcionarios.map((funcionario: any) => <option key={funcionario.id || funcionario.uid} value={funcionario.id || funcionario.uid}>{funcionario.nome || funcionario.email}</option>)}
   </select>
   </div>
+
+  <div className="py-4 space-y-3">
+  <p className="text-xs font-semibold text-[var(--m3-on-surface)]">Início / Prazo final</p>
+  <div className="space-y-2.5">
+  <div>
+  <label className="text-[11px] font-medium text-[var(--m3-on-surface-variant)] mb-1 block">Início do processo</label>
+  <input type="date" value={dateOnly(form.dataInicio)} onChange={e => setForm({ ...form, dataInicio: e.target.value, etapas: programarEtapas(form.etapas || [], e.target.value) })} className="w-full bg-white border border-[#e5eaf2] rounded-xl px-3.5 py-2 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:border-[var(--m3-primary)] tabular-nums" />
+  </div>
+  <div>
+  <label className="text-[11px] font-medium text-[var(--m3-on-surface-variant)] mb-1 block">Prazo final</label>
+  <input type="date" value={dateOnly(form.dataEntregaEstimada)} onChange={e => setForm({ ...form, dataEntregaEstimada: e.target.value })} className="w-full bg-white border border-[#e5eaf2] rounded-xl px-3.5 py-2 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:border-[var(--m3-primary)] tabular-nums" />
+  </div>
+  </div>
+  <p className="text-[11px] text-[var(--m3-on-surface-variant)] leading-relaxed">A previsão das etapas usa dias úteis. O prazo final limita qualquer etapa que ultrapasse essa data.</p>
   </div>
 
-  <div className="p-4 bg-blue-50/40 border border-blue-100 rounded-lg space-y-3">
-  <div>
-  <label className="text-[10px] font-bold text-blue-700 mb-1 block">Início do processo</label>
-  <input type="date" value={dateOnly(form.dataInicio)} onChange={e => setForm({ ...form, dataInicio: e.target.value, etapas: programarEtapas(form.etapas || [], e.target.value) })} className="w-full bg-white border border-blue-100 rounded-md px-3 py-2 text-xs font-bold text-slate-700 outline-none focus:border-blue-500" />
-  </div>
-  <div>
-  <label className="text-[10px] font-bold text-blue-700 mb-1 block">Prazo final</label>
-  <input type="date" value={dateOnly(form.dataEntregaEstimada)} onChange={e => setForm({ ...form, dataEntregaEstimada: e.target.value })} className="w-full bg-white border border-blue-100 rounded-md px-3 py-2 text-xs font-bold text-slate-700 outline-none focus:border-blue-500" />
-  </div>
-  <p className="text-[9px] text-blue-700/80 font-medium">A previsão das etapas usa dias úteis. O prazo final limita qualquer etapa que ultrapasse essa data.</p>
-  </div>
-
-  <div className="p-4 bg-rose-50/50 border border-rose-100 rounded-lg">
-  <label className="text-[10px] font-bold text-rose-500 mb-2 block">Impedimento do processo</label>
+  <div className="py-4 space-y-2">
+  <label className="text-xs font-semibold text-[var(--m3-on-surface)] block">Impedimento</label>
   <select
   value={form.status || 'em_andamento'}
   onChange={e => setForm({ ...form, status: e.target.value as any })}
-  className="w-full bg-white border border-rose-100 rounded-md px-3 py-2 text-xs font-bold text-slate-700 outline-none focus:border-rose-400"
+  className="w-full bg-white border border-[#e5eaf2] rounded-xl px-3.5 py-2.5 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:border-[var(--m3-primary)]"
   >
   <option value="em_andamento">Em andamento</option>
   <option value="suspenso">Impedido</option>
   </select>
-  <p className="text-[10px] text-rose-500/80 font-medium mt-2">Use "Impedido" quando o processo depender de cliente, órgão ou pendência externa.</p>
+  <p className="text-[11px] text-[var(--m3-on-surface-variant)] leading-relaxed">Use &ldquo;Impedido&rdquo; quando o processo depender de cliente, órgão ou pendência externa.</p>
   </div>
 
-  <div className="p-4 bg-white border border-slate-100 rounded-lg shadow-sm">
-  <label className="flex items-center gap-3 cursor-pointer group">
-  <div className="relative flex items-center">
+  <div className="py-4">
+  <label className="flex items-start gap-3 cursor-pointer group">
+  <div className="relative flex items-center mt-0.5">
   <input
   type="checkbox"
   checked={form.exibirPortalCliente || false}
   onChange={e => setForm({ ...form, exibirPortalCliente: e.target.checked })}
-  className="peer appearance-none size-5 border-2 border-slate-200 rounded-md checked:bg-blue-600 checked:border-blue-600 transition-all cursor-pointer"
+  className="peer appearance-none size-4 border-2 border-slate-300 rounded checked:bg-[var(--m3-primary)] checked:border-[var(--m3-primary)] transition-all cursor-pointer"
   />
-  <CheckCircle2 size={12} className="absolute left-1 text-white opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none" />
+  <CheckCircle2 size={11} className="absolute left-0.5 text-white opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none" />
   </div>
   <div className="flex-1">
-  <p className="text-[10px] font-bold text-slate-900">Exibir no Portal do Cliente</p>
-  <p className="text-[9px] text-slate-400 font-medium">Permite que o cliente acompanhe este processo</p>
+  <p className="text-xs font-semibold text-[var(--m3-on-surface)]">Exibir no Portal do Cliente</p>
+  <p className="text-[11px] text-[var(--m3-on-surface-variant)] mt-0.5">Permite que o cliente acompanhe este processo</p>
   </div>
   </label>
   </div>
 
-  <div className="p-4 bg-slate-50 border border-slate-100 rounded-lg">
-  <h4 className="text-[10px] font-bold text-slate-400 mb-3">Relatório Técnico</h4>
+  <div className="py-4 space-y-2.5">
+  <h4 className="text-xs font-semibold text-[var(--m3-on-surface)]">Relatório Técnico</h4>
   <textarea
   value={form.parecerRelatorio} onChange={e => setForm({ ...form, parecerRelatorio: e.target.value })}
-  className="w-full bg-white border border-slate-200 rounded-md p-3 text-xs font-medium min-h-[80px] outline-none"
+  className="w-full bg-white border border-[#e5eaf2] rounded-xl p-3 text-xs font-medium text-[var(--m3-on-surface)] min-h-[76px] outline-none focus:border-[var(--m3-primary)]"
   placeholder="Escreva o parecer final..."
   />
-  <button onClick={handleGeneratePDF} className="w-full mt-3 py-2.5 bg-slate-900 text-white rounded-md text-[10px] font-bold flex items-center justify-center gap-2 transition-all active:scale-95"><FileText size={14} /> Gerar Relatório PDF</button>
+  <button type="button" onClick={handleGeneratePDF} className="m3-btn-outlined w-full py-2 text-xs"><FileText size={14} /> Gerar Relatório PDF</button>
   </div>
 
   {processo && (
-  <div className="p-4 bg-slate-50 border border-slate-100 rounded-lg">
-  <h4 className="text-[10px] font-bold text-slate-500 mb-2">Histórico do processo</h4>
-  <div className="space-y-2 max-h-32 overflow-y-auto">
-  {((form.auditoria || []) as any[]).slice().reverse().slice(0, 6).map((registro: any) => <div key={registro.id} className="text-[9px] text-slate-500"><span className="font-bold text-slate-700">{registro.acao}</span>{registro.detalhes ? ` — ${registro.detalhes}` : ''}<br /><span className="text-slate-400">{registro.autorNome} · {formatProcessDate(registro.data)}</span></div>)}
-  {!form.auditoria?.length && <p className="text-[9px] text-slate-400">O histórico passa a ser registrado nas próximas alterações.</p>}
+  <div className="py-4 space-y-2">
+  <h4 className="text-xs font-semibold text-[var(--m3-on-surface)]">Histórico do processo</h4>
+  <div className="space-y-2 max-h-32 overflow-y-auto custom-scrollbar">
+  {((form.auditoria || []) as any[]).slice().reverse().slice(0, 6).map((registro: any) => <div key={registro.id} className="text-[11px] text-[var(--m3-on-surface-variant)]"><span className="font-semibold text-[var(--m3-on-surface)]">{registro.acao}</span>{registro.detalhes ? ` — ${registro.detalhes}` : ''}<br /><span className="text-[10px] text-slate-400 tabular-nums">{registro.autorNome} · {formatProcessDate(registro.data)}</span></div>)}
+  {!form.auditoria?.length && <p className="text-[11px] text-slate-400">O histórico passa a ser registrado nas próximas alterações.</p>}
   </div>
   </div>
   )}
 
-  <div className="space-y-2">
-  <button onClick={saveProcess} disabled={saving} className="w-full py-4 bg-blue-600 text-white rounded-md text-[10px] font-bold shadow-md shadow-blue-500/10 active:scale-95 transition-all outline-none">
-  {saving ? 'Gravando...' : processo ? 'Salvar Alterações' : 'Iniciar Processo'}
+  <div className="py-4 space-y-2">
+  <button type="button" onClick={saveProcess} disabled={saving} className="m3-btn-filled w-full py-3 text-xs disabled:opacity-50">
+  {saving ? 'Gravando...' : processo ? 'Salvar alterações' : 'Iniciar processo'}
   </button>
-  {processo && <button onClick={() => arquivarProcesso(Boolean(processo.arquivado))} disabled={saving} className="w-full py-2.5 border border-slate-200 text-slate-600 rounded-md text-[10px] font-bold hover:bg-slate-50 transition-all">{processo.arquivado ? 'Restaurar Processo' : 'Arquivar Processo'}</button>}
-  {processo && isAdminUser && <button onClick={excluirProcesso} disabled={saving} className="w-full py-2.5 border border-rose-100 text-rose-600 rounded-md text-[10px] font-bold hover:bg-rose-50 transition-all">Excluir definitivamente</button>}
+  {processo && <button type="button" onClick={() => arquivarProcesso(Boolean(processo.arquivado))} disabled={saving} className="m3-btn-outlined w-full py-2.5 text-xs">{processo.arquivado ? 'Restaurar processo' : 'Arquivar processo'}</button>}
+  {processo && isAdminUser && <button type="button" onClick={excluirProcesso} disabled={saving} className="w-full py-2.5 rounded-full text-rose-600 text-xs font-semibold hover:bg-rose-50 transition-colors">Excluir definitivamente</button>}
   </div>
   </div>
   </div>
@@ -946,41 +981,45 @@ function TemplatesManagerModal({ templates, departamentos, effectiveId, onClose 
   };
 
   return (
-  <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[60] flex items-center justify-center p-6">
-  <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-white md:rounded-lg w-full max-w-6xl h-full md:h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200">
-  <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-white shrink-0">
-  <div className="flex items-center gap-3">
-
+  <div className="fixed inset-0 bg-slate-900/55 backdrop-blur-sm z-[60] flex items-center justify-center p-2 sm:p-5">
+  <motion.div initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-white rounded-2xl w-[95vw] max-w-[1280px] h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+  <div className="px-6 py-4 border-b border-[#eef2f6] flex items-center justify-between bg-white shrink-0">
   <div>
-  <h3 className="text-xl font-bold text-slate-900 ">Modelos de Processos</h3>
-  <p className="text-[10px] font-bold text-slate-400 ">Configure seus fluxos de trabalho e checklists padrão</p>
+  <h3 className="text-lg font-bold tracking-tight text-[var(--m3-on-surface)]">Modelos de Processos</h3>
+  <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5">Configure seus fluxos de trabalho e checklists padrão</p>
   </div>
+  <button type="button" onClick={onClose} className="p-2 hover:bg-[var(--m3-surface-low)] rounded-full text-[var(--m3-on-surface-variant)] transition-colors"><X size={20} /></button>
   </div>
-  <button onClick={onClose} className="p-3 bg-slate-50 hover:bg-slate-100 rounded-lg text-slate-400 transition-all active:scale-95"><X size={20} /></button>
-  </div>
-  <div className="flex-1 flex overflow-hidden">
-  <div className="w-80 border-r border-slate-100 p-5 overflow-y-auto space-y-3 bg-slate-50/50">
-  <button onClick={() => setSelected({})} className="w-full p-4 bg-white border border-dashed border-slate-200 rounded-lg text-[10px] font-bold text-slate-400 hover:border-blue-500 hover:text-blue-600 hover:bg-blue-50/30 transition-all mb-2 flex items-center justify-center gap-2 outline-none">
-  <Plus size={14} /> Novo Modelo
+
+  <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0">
+  <div className="w-full md:w-72 shrink-0 border-b md:border-b-0 md:border-r border-[#eef2f6] p-4 overflow-y-auto space-y-2.5 bg-[#F8FAFD] custom-scrollbar">
+  <div className="grid grid-cols-2 md:grid-cols-1 gap-2 pb-2 border-b border-[#eef2f6]">
+  <button type="button" onClick={() => setSelected({})} className="w-full py-2.5 px-4 bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] hover:brightness-95 rounded-full text-xs font-semibold transition-all flex items-center justify-center gap-2 outline-none">
+  <Plus size={14} /> Novo modelo
   </button>
-  <button 
-    onClick={() => seedProcessosPadrao(effectiveId, true)} 
-    className="w-full p-4 bg-emerald-50/50 border border-emerald-100 rounded-lg text-[10px] font-bold text-emerald-600 hover:bg-emerald-50 transition-all mb-4 flex items-center justify-center gap-2 outline-none"
+  <button
+    type="button"
+    onClick={() => seedProcessosPadrao(effectiveId, true)}
+    className="w-full py-2 px-4 bg-white border border-[#e5eaf2] hover:bg-[var(--m3-surface-low)] rounded-full text-xs font-medium text-[var(--m3-on-surface-variant)] transition-all flex items-center justify-center gap-2 outline-none"
   >
-    <Zap size={14} /> Gerar Padrão
+    <Zap size={13} className="text-emerald-600" /> Gerar padrão
   </button>
+  </div>
+  <div className="space-y-1.5 pt-1">
   {templates.sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)).map((t: any) => (
   <div key={t.id} className="group relative">
-    <button onClick={() => setSelected(t)} className={`w-full p-4 rounded-lg text-left transition-all border ${selected?.id === t.id ? 'bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-600/20' : 'bg-white border-slate-200 text-slate-700 hover:border-blue-300'}`}>
-      <div className="text-xs font-bold ">{t.titulo}</div>
-      <div className={`text-[10px] mt-1 font-bold ${selected?.id === t.id ? 'text-blue-100' : 'text-slate-400'}`}>
-        {t.categoria} • {t.etapasPadrao?.length || 0} Etapas
+    <button type="button" onClick={() => setSelected(t)} className={`w-full px-3.5 py-3 rounded-xl text-left transition-colors ${selected?.id === t.id ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]' : 'bg-transparent text-[var(--m3-on-surface)] hover:bg-white'}`}>
+      <div className="text-xs font-semibold pr-7 leading-snug" title={t.titulo}>{t.titulo}</div>
+      <div className={`text-[11px] mt-0.5 tabular-nums ${selected?.id === t.id ? 'text-[var(--m3-on-primary-container)]/80 font-medium' : 'text-[var(--m3-on-surface-variant)]'}`}>
+        {t.categoria} • {t.etapasPadrao?.length || 0} etapas
       </div>
     </button>
     {selected?.id !== t.id && (
-      <button 
+      <button
+        type="button"
         onClick={(e) => { e.stopPropagation(); handleDelete(t.id); }}
-        className="absolute right-2 top-1/2 -translate-y-1/2 p-2.5 bg-rose-50 text-rose-500 rounded-lg opacity-0 group-hover:opacity-100 transition-all hover:bg-rose-600 hover:text-white shadow-sm"
+        title="Excluir modelo"
+        className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 bg-white text-rose-500 rounded-full opacity-0 group-hover:opacity-100 transition-all hover:bg-rose-50"
       >
         <Trash2 size={14} />
       </button>
@@ -988,13 +1027,18 @@ function TemplatesManagerModal({ templates, departamentos, effectiveId, onClose 
   </div>
   ))}
   </div>
-  <div className="flex-1 p-0 overflow-y-auto bg-white">
+  </div>
+
+  <div className="flex-1 p-0 overflow-hidden bg-white flex flex-col min-w-0">
   {selected ? (
-  <StageConstructor template={selected} onSave={handleSave} onDelete={handleDelete} loading={loading} departamentos={departamentos} />
+  <StageConstructor key={selected.id || 'new'} template={selected} onSave={handleSave} onDelete={handleDelete} loading={loading} departamentos={departamentos} />
   ) : (
-  <div className="h-full flex flex-col items-center justify-center text-slate-300">
-  <Layers size={48} className="mb-4 opacity-20" />
-  <p className="text-xs font-bold ">Selecione um template para editar</p>
+  <div className="h-full flex flex-col items-center justify-center text-slate-400 p-8 text-center">
+  <div className="size-14 rounded-2xl bg-[#F0F4F9] flex items-center justify-center mb-3 text-slate-400">
+  <Layers size={26} />
+  </div>
+  <p className="text-sm font-semibold text-[var(--m3-on-surface)]">Selecione um modelo para editar</p>
+  <p className="text-xs text-[var(--m3-on-surface-variant)] mt-1">Ou clique em &ldquo;Novo modelo&rdquo; na coluna à esquerda.</p>
   </div>
   )}
   </div>
@@ -1029,37 +1073,36 @@ function StageConstructor({ template, onSave, onDelete, loading, departamentos }
   const metaTotal = form.etapasPadrao.reduce((acc: number, curr: any) => acc + (Number(curr.diasEstimados) || 0), 0);
 
   return (
-  <div className="h-full flex flex-col bg-slate-50/30">
-  <div className="flex-1 p-8 overflow-y-auto">
-  <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 max-w-7xl mx-auto">
-  {/* COLUNA ESQUERDA: CONFIGURAÇÕES GERAIS */}
-  <div className="lg:col-span-4 space-y-6">
-  <div className="bg-white p-6 rounded-lg border border-slate-200 shadow-sm space-y-6">
-  <div className="flex items-center gap-3 pb-4 border-b border-slate-50">
-
+  <div className="h-full flex flex-col bg-white min-w-0">
+  <div className="flex-1 overflow-y-auto custom-scrollbar">
+  {/* FAIXA SUPERIOR COMPACTA: CONFIGURAÇÕES BASE (Libera largura total para o fluxograma) */}
+  <div className="bg-[#F8FAFD] border-b border-[#eef2f6] px-6 py-5">
+  <div className="flex items-center justify-between mb-3.5">
   <div>
-  <h4 className="text-sm font-bold text-slate-900 ">Configurações Base</h4>
-  <p className="text-[10px] font-bold text-slate-400 ">Defina o escopo do modelo</p>
+  <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--m3-on-surface-variant)]">Configurações base</h4>
   </div>
+  <span className="text-[11px] font-medium text-[var(--m3-on-surface-variant)] tabular-nums">
+  {form.etapasPadrao.length} {form.etapasPadrao.length === 1 ? 'etapa configurada' : 'etapas configuradas'}
+  </span>
   </div>
 
-  <div className="space-y-5">
-  <div className="space-y-2">
-  <label className="text-[10px] font-bold text-slate-400 ml-1">Nome do Fluxo</label>
+  <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+  <div className="md:col-span-8 space-y-1.5 min-w-0">
+  <label className="text-xs font-medium text-[var(--m3-on-surface-variant)] block">Nome do Fluxo</label>
   <input
   type="text" value={form.titulo}
   onChange={e => setForm({ ...form, titulo: e.target.value })}
-  placeholder="Ex: Abertura de Empresa LTDA"
-  className="w-full px-4 py-3 bg-slate-50/50 border border-slate-100 rounded-lg text-sm font-bold text-slate-700 outline-none focus:border-blue-500 focus:bg-white transition-all shadow-inner"
+  placeholder="Ex: Rescisão de Contrato de Trabalho"
+  className="w-full px-4 py-2.5 bg-white border border-[#e5eaf2] rounded-xl text-sm font-semibold text-[var(--m3-on-surface)] outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary-container)] transition-all"
   />
   </div>
 
-  <div className="space-y-2">
-  <label className="text-[10px] font-bold text-slate-400 ml-1">Departamento Responsável</label>
+  <div className="md:col-span-4 space-y-1.5 min-w-0">
+  <label className="text-xs font-medium text-[var(--m3-on-surface-variant)] block">Departamento Responsável</label>
   <select
   value={form.categoria}
   onChange={e => setForm({ ...form, categoria: e.target.value })}
-  className="w-full px-4 py-3 bg-slate-50/50 border border-slate-100 rounded-lg text-sm font-bold text-slate-700 outline-none focus:border-blue-500 focus:bg-white transition-all appearance-none"
+  className="w-full px-4 py-2.5 bg-white border border-[#e5eaf2] rounded-xl text-sm font-medium text-[var(--m3-on-surface)] outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary-container)] transition-all"
   >
   {departamentos.length > 0 ? departamentos.map((d: any) => (
   <option key={d.id} value={d.nome}>{d.nome}</option>
@@ -1074,56 +1117,50 @@ function StageConstructor({ template, onSave, onDelete, loading, departamentos }
   </select>
   </div>
 
-  <div className="space-y-2">
-  <label className="text-[10px] font-bold text-slate-400 ml-1">Instruções Gerais (Descritivo)</label>
+  <div className="md:col-span-12 space-y-1.5 min-w-0">
+  <label className="text-xs font-medium text-[var(--m3-on-surface-variant)] block">Instruções Gerais (Descritivo)</label>
   <textarea
+  rows={2}
   value={form.descricao}
   onChange={e => setForm({ ...form, descricao: e.target.value })}
   placeholder="Descreva o objetivo deste processo para a equipe..."
-  className="w-full px-4 py-3 bg-slate-50/50 border border-slate-100 rounded-lg text-sm font-medium text-slate-600 min-h-[120px] outline-none focus:border-blue-500 focus:bg-white transition-all shadow-inner"
+  className="w-full px-4 py-2.5 bg-white border border-[#e5eaf2] rounded-xl text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary-container)] transition-all resize-y"
   />
   </div>
   </div>
   </div>
 
-
-  </div>
-
-  {/* COLUNA DIREITA: CONSTRUTOR DE ETAPAS (CARDS) */}
-  <div className="lg:col-span-8 space-y-6">
-  <div className="flex items-center justify-between mb-2">
-  <div className="flex items-center gap-3">
-
+  {/* FLUXOGRAMA DE ETAPAS EM LARGURA TOTAL */}
+  <div className="p-6 space-y-4">
+  <div className="flex flex-wrap items-center justify-between gap-3">
   <div>
-  <h4 className="text-sm font-bold text-slate-900 ">Fluxograma de Etapas</h4>
-  <p className="text-[10px] font-bold text-slate-400 ">Defina a ordem e o tempo de cada ação</p>
-  </div>
+  <h4 className="text-sm font-bold text-[var(--m3-on-surface)]">Fluxograma de Etapas</h4>
+  <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5">Arraste para reordenar e defina o prazo interno de cada ação</p>
   </div>
   <button
+  type="button"
   onClick={addEtapa}
-  className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[10px] font-bold transition-all shadow-lg active:scale-95 outline-none"
+  className="m3-btn-filled h-9 px-4 text-xs"
   >
-  <Plus size={14} /> Nova Etapa
+  <Plus size={14} /> Nova etapa
   </button>
   </div>
 
-  <Reorder.Group axis="y" values={form.etapasPadrao} onReorder={reorderEtapas} className="space-y-4">
+  <Reorder.Group axis="y" values={form.etapasPadrao} onReorder={reorderEtapas} className="divide-y divide-[#eef2f6] rounded-2xl bg-[#F8FAFD] px-2">
   {form.etapasPadrao.map((etapa: any, idx: number) => (
   <Reorder.Item
   key={etapa.id || idx}
   value={etapa}
-  className="group p-5 bg-white border border-slate-200 rounded-lg shadow-sm hover:border-blue-300 hover:shadow-xl hover:shadow-slate-200/40 transition-all flex items-center gap-5 cursor-grab active:cursor-grabbing relative overflow-hidden"
+  className="group py-3.5 px-3 bg-transparent hover:bg-white rounded-xl transition-colors flex flex-col sm:flex-row sm:items-center gap-3.5 cursor-grab active:cursor-grabbing"
   >
-  <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-slate-100 group-hover:bg-blue-600 transition-colors" />
-
-  <div className="text-slate-300 group-hover:text-blue-500 transition-colors">
-  <GripVertical size={24} />
+  <div className="flex items-center gap-3 shrink-0">
+  <div className="text-slate-300 group-hover:text-[var(--m3-primary)] transition-colors">
+  <GripVertical size={18} />
+  </div>
+  <span className="text-xs font-bold bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] size-7 flex items-center justify-center rounded-full tabular-nums shrink-0">{idx + 1}</span>
   </div>
 
-  <div className="flex-1 grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
-  <div className="sm:col-span-8 space-y-1.5">
-  <div className="flex items-center gap-3">
-  <span className="text-[11px] font-bold bg-blue-50 text-blue-600 size-6 flex items-center justify-center rounded-lg border border-blue-100">{idx + 1}</span>
+  <div className="flex-1 min-w-0 space-y-1">
   <input
   type="text" value={etapa.titulo}
   onChange={e => {
@@ -1131,10 +1168,10 @@ function StageConstructor({ template, onSave, onDelete, loading, departamentos }
   copy[idx].titulo = e.target.value;
   setForm({ ...form, etapasPadrao: copy });
   }}
-  placeholder="Título da Etapa"
-  className="flex-1 bg-transparent border-none text-sm font-bold text-slate-800 outline-none placeholder:text-slate-300 focus:text-blue-600"
+  title={etapa.titulo}
+  placeholder="Título da etapa"
+  className="w-full bg-transparent border-0 text-[13.5px] font-semibold text-[var(--m3-on-surface)] outline-none placeholder:text-slate-400 focus:text-[var(--m3-primary)]"
   />
-  </div>
   <input
   type="text" value={etapa.instrucoes}
   onChange={e => {
@@ -1142,17 +1179,16 @@ function StageConstructor({ template, onSave, onDelete, loading, departamentos }
   copy[idx].instrucoes = e.target.value;
   setForm({ ...form, etapasPadrao: copy });
   }}
+  title={etapa.instrucoes}
   placeholder="Dica ou instrução rápida para o executor..."
-  className="w-full bg-transparent border-none text-[11px] font-medium text-slate-400 outline-none placeholder:text-slate-200 ml-9"
+  className="w-full bg-transparent border-0 text-xs text-[var(--m3-on-surface-variant)] outline-none placeholder:text-slate-400"
   />
   </div>
 
-  <div className="sm:col-span-3">
-  <div className="flex items-center gap-3 bg-slate-50 px-4 py-3 rounded-lg border border-slate-100 group-focus-within:border-blue-200 transition-all">
-  <Timer size={14} className="text-slate-400" />
-  <div className="flex-1 flex flex-col">
-  <span className="text-[9px] font-semibold text-slate-400">Prazo Interno</span>
-  <div className="flex items-center gap-1">
+  <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-center">
+  <div className="flex items-center gap-2 bg-[#F0F4F9] group-hover:bg-[#F0F4F9] px-3.5 py-2 rounded-full">
+  <Timer size={13} className="text-[var(--m3-on-surface-variant)] shrink-0" />
+  <span className="text-[11px] font-medium text-[var(--m3-on-surface-variant)] whitespace-nowrap">Prazo Interno</span>
   <input
   type="number" min={0} value={etapa.diasEstimados}
   onChange={e => {
@@ -1160,69 +1196,63 @@ function StageConstructor({ template, onSave, onDelete, loading, departamentos }
   copy[idx].diasEstimados = Number(e.target.value);
   setForm({ ...form, etapasPadrao: copy });
   }}
-  className="w-8 bg-transparent border-none text-xs font-bold text-slate-700 outline-none"
+  className="w-11 bg-white rounded-full px-2 py-0.5 text-center text-xs font-bold text-[var(--m3-on-surface)] outline-none tabular-nums"
   />
-  <span className="text-[10px] font-semibold text-slate-400">Dias</span>
-  </div>
-  </div>
-  </div>
+  <span className="text-[11px] font-medium text-[var(--m3-on-surface-variant)]">dias</span>
   </div>
 
-  <div className="sm:col-span-1 flex items-center justify-end">
   <button
+  type="button"
   onClick={() => {
   const copy = [...form.etapasPadrao];
   copy.splice(idx, 1);
   setForm({ ...form, etapasPadrao: copy });
   }}
-  className="p-2.5 text-slate-200 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
+  title="Remover etapa"
+  className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-full transition-colors shrink-0"
   >
-  <Trash2 size={20} />
+  <Trash2 size={16} />
   </button>
-  </div>
   </div>
   </Reorder.Item>
   ))}
   </Reorder.Group>
 
   {form.etapasPadrao.length === 0 && (
-  <div className="py-24 bg-white border-2 border-dashed border-slate-200 rounded-lg flex flex-col items-center justify-center text-center shadow-inner">
-  <div className="size-20 bg-slate-50 rounded-full flex items-center justify-center mb-6">
-  <Layers size={32} className="text-slate-200" />
+  <div className="py-16 bg-[#F8FAFD] border border-dashed border-[#C4C7C5] rounded-2xl flex flex-col items-center justify-center text-center px-6">
+  <div className="size-14 bg-white rounded-2xl flex items-center justify-center mb-4 text-slate-400">
+  <Layers size={26} />
   </div>
-  <h3 className="text-base font-bold text-slate-900 mb-2">Seu fluxo está vazio</h3>
-  <p className="text-xs text-slate-400 font-medium max-w-[280px]">Comece adicionando a primeira etapa para dar vida a este modelo de processo.</p>
-  <button onClick={addEtapa} className="mt-8 px-8 py-4 bg-blue-600 text-white rounded-lg font-semibold text-xs hover:bg-blue-700 transition-all shadow-lg active:scale-95">+ Adicionar Primeira Etapa</button>
+  <h3 className="text-sm font-semibold text-[var(--m3-on-surface)]">Seu fluxo está vazio</h3>
+  <p className="text-xs text-[var(--m3-on-surface-variant)] max-w-xs mt-1">Comece adicionando a primeira etapa para dar vida a este modelo de processo.</p>
+  <button type="button" onClick={addEtapa} className="mt-5 px-5 py-2.5 bg-[#D3E3FD] text-[#041E49] hover:bg-[#c2d9fc] rounded-full font-semibold text-xs transition-colors">+ Adicionar primeira etapa</button>
   </div>
   )}
-  </div>
   </div>
   </div>
 
   {/* Footer com Meta Total e Ações */}
-  <div className="px-10 py-6 border-t border-slate-200 bg-white flex flex-col sm:flex-row items-center justify-between gap-6 shrink-0 shadow-[0_-4px_20px_rgba(0,0,0,0.03)] selection:bg-blue-100">
-  <div className="flex items-center gap-5">
-
+  <div className="px-6 py-4 border-t border-[#eef2f6] bg-white flex flex-col sm:flex-row items-center justify-between gap-4 shrink-0">
   <div>
-  <span className="text-[10px] font-semibold text-slate-400 block leading-none mb-1">Prazo Total Acumulado</span>
-  <span className="text-xl font-bold text-slate-900 ">{metaTotal} <span className="text-xs font-semibold text-slate-400 ml-1">Dias Úteis para Entrega</span></span>
-  </div>
+  <span className="text-[11px] font-medium text-[var(--m3-on-surface-variant)] block leading-none mb-1">Prazo total acumulado</span>
+  <span className="text-lg font-bold text-[var(--m3-on-surface)] tabular-nums">{metaTotal} <span className="text-xs font-medium text-[var(--m3-on-surface-variant)] ml-0.5">dias úteis para entrega</span></span>
   </div>
 
-  <div className="flex items-center gap-3">
+  <div className="flex items-center gap-2.5">
   {template.id && (
-    <button 
-      onClick={() => onDelete(template.id)} 
+    <button
+      type="button"
+      onClick={() => onDelete(template.id)}
       disabled={loading}
-      className="px-6 py-4 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-lg text-[11px] font-bold transition-all flex items-center gap-2 active:scale-95"
+      className="px-4 py-2.5 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-full text-xs font-semibold transition-colors flex items-center gap-2"
     >
-      <Trash2 size={16} />
-      Excluir Modelo
+      <Trash2 size={14} />
+      Excluir modelo
     </button>
   )}
-  <button onClick={() => onSave(form)} disabled={loading || !form.titulo} className="px-12 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-semibold active:scale-95 transition-all shadow-xl shadow-blue-200 disabled:opacity-50 flex items-center gap-3">
-  <Save size={16} />
-  {loading ? 'Salvando Alterações...' : 'Confirmar e Publicar Modelo'}
+  <button type="button" onClick={() => onSave(form)} disabled={loading || !form.titulo} className="m3-btn-filled px-6 py-2.5 text-xs disabled:opacity-50">
+  <Save size={15} />
+  {loading ? 'Salvando alterações...' : 'Confirmar e publicar modelo'}
   </button>
   </div>
   </div>
@@ -1238,26 +1268,26 @@ function ProcessSlimCard({ processo, cliente, onEdit }: any) {
   const alerta = statusPrazo(prazo, etapas.reduce((sum: number, etapa: any) => sum + (Number(etapa.diasEstimados) || 1), 0), processo.status === 'concluido');
 
   return (
-  <div onClick={onEdit} className="bg-white p-5 rounded-lg border border-slate-200 hover:border-blue-300 transition-all cursor-pointer group flex items-center gap-6">
-  <div className="size-12 bg-slate-50 border border-slate-100 rounded-md flex items-center justify-center text-slate-400 shrink-0 group-hover:text-blue-600 transition-all"><Layers size={22} /></div>
-  <div className="flex-1">
-  <h4 className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition-colors">{processo.titulo}</h4>
+  <div onClick={onEdit} className="m3-card p-5 hover:border-[var(--m3-primary)]/40 transition-all cursor-pointer group flex items-center gap-5">
+  <div className="size-11 bg-[#F0F4F9] rounded-xl flex items-center justify-center text-[var(--m3-on-surface-variant)] shrink-0 group-hover:bg-[var(--m3-primary-container)] group-hover:text-[var(--m3-on-primary-container)] transition-colors"><Layers size={20} /></div>
+  <div className="flex-1 min-w-0">
+  <h4 className="text-sm font-semibold text-[var(--m3-on-surface)] group-hover:text-[var(--m3-primary)] transition-colors truncate">{processo.titulo}</h4>
   <div className="flex items-center gap-2 mt-0.5">
-  <p className="text-[10px] font-semibold text-slate-500">{cliente?.nome_empresa || 'Cliente'}</p>
+  <p className="text-xs font-medium text-[var(--m3-on-surface-variant)] truncate">{cliente?.nome_empresa || 'Cliente'}</p>
   {processo.categoria && processo.categoria !== 'Geral' && (
   <>
-  <span className="text-slate-200">•</span>
-  <span className="text-[9px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 uppercase tracking-tighter">
+  <span className="text-slate-300">•</span>
+  <span className="text-[10px] font-semibold text-[var(--m3-on-primary-container)] bg-[var(--m3-primary-container)]/70 px-2 py-0.5 rounded-full">
   {processo.categoria}
   </span>
   </>
   )}
   </div>
-  {prazo && <div className="flex items-center gap-2 mt-2"><span className="text-[10px] font-bold text-slate-500 flex items-center gap-1"><Calendar size={12} /> Prazo final: {formatProcessDate(prazo)}</span>{alerta && <span className={`text-[9px] font-bold px-2 py-0.5 rounded border ${alerta.className}`}>{alerta.label}</span>}</div>}
+  {prazo && <div className="flex items-center gap-2 mt-2"><span className="text-[11px] font-medium text-[var(--m3-on-surface-variant)] flex items-center gap-1 tabular-nums"><Calendar size={12} /> Prazo final: {formatProcessDate(prazo)}</span>{alerta && <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${alerta.className}`}>{alerta.label}</span>}</div>}
   </div>
   <div className="text-right flex flex-col items-end gap-1.5 min-w-[120px]">
-  <span className="text-[10px] font-bold text-slate-400">{Math.round(prog)}%</span>
-  <div className="h-1.5 w-full bg-slate-50 rounded-full overflow-hidden"><div className="h-full bg-blue-600 rounded-full" style={{ width: `${prog}%` }} /></div>
+  <span className="text-xs font-semibold text-[var(--m3-on-surface-variant)] tabular-nums">{Math.round(prog)}%</span>
+  <div className="h-1.5 w-full bg-[#F0F4F9] rounded-full overflow-hidden"><div className="h-full bg-[var(--m3-primary)] rounded-full" style={{ width: `${prog}%` }} /></div>
   </div>
   </div>
   );

@@ -4,7 +4,7 @@ import {
 } from 'firebase/firestore';
 import {
   AlertTriangle, Ban, BriefcaseBusiness, CalendarDays, Check, CheckCircle2,
-  ChevronRight, Circle, Clock3, Filter, ListChecks, LockKeyhole, Plus, Search,
+  ChevronDown, ChevronRight, Circle, Clock3, Filter, ListChecks, LockKeyhole, Plus, Search,
   Target, UserRound, UsersRound, X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -416,7 +416,10 @@ function NovaTarefaModal({ clientes, departamentos, responsaveis, officeId, auto
           <p className="mt-2 text-right text-xs font-bold text-blue-700">{clienteIds.length} cliente(s) selecionado(s)</p>
         </div>}
       </div>
-      <div className="flex gap-3 border-t border-slate-100 px-6 py-4 sm:justify-end sm:px-8"><button onClick={onClose} className="flex-1 rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-bold text-slate-600 sm:flex-none">Cancelar</button><button onClick={salvar} disabled={salvando} className="flex-[2] rounded-lg bg-blue-600 px-6 py-2.5 text-sm font-bold text-white disabled:opacity-50 sm:flex-none">{salvando ? 'Criando...' : 'Criar tarefa'}</button></div>
+      <div className="flex gap-2.5 border-t border-[#eef2f6] px-6 py-4 sm:justify-end sm:px-8">
+        <button type="button" onClick={onClose} className="m3-btn-outlined px-5 py-2.5 text-xs">Cancelar</button>
+        <button type="button" onClick={salvar} disabled={salvando} className="m3-btn-filled px-6 py-2.5 text-xs disabled:opacity-50">{salvando ? 'Criando...' : 'Criar tarefa'}</button>
+      </div>
     </ModalBase>
   );
 }
@@ -428,28 +431,167 @@ function DetalheTarefaModal({ tarefa, onClose, onStatusChange, onClienteChange }
   onClienteChange: (clienteId: string, alteracoes: Partial<TarefaEscritorioCliente>) => Promise<void>;
 }) {
   const progresso = progressoTarefa(tarefa);
-  return <ModalBase onClose={onClose} largura="max-w-4xl">
-    <div className="border-b border-slate-100 px-6 py-5 sm:px-8"><div className="flex items-start justify-between gap-4"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${prioridadeConfig[tarefa.prioridade].classe}`}>{prioridadeConfig[tarefa.prioridade].label}</span>{tarefaAtrasada(tarefa) && <span className="rounded-full border border-rose-100 bg-rose-50 px-2.5 py-1 text-[10px] font-bold text-rose-700">Atrasada</span>}</div><h2 className="mt-3 text-xl font-bold text-slate-900">{tarefa.titulo}</h2><p className="mt-1 text-sm text-slate-500">{tarefa.descricao || 'Sem descrição adicional.'}</p></div><button onClick={onClose} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><X size={20} /></button></div></div>
-    <div className="max-h-[72vh] overflow-y-auto px-6 py-6 sm:px-8">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[
-        ['Prazo', formatarData(tarefa.prazo), CalendarDays], ['Responsável', tarefa.responsavelNome || 'Não definido', UserRound], ['Departamento', tarefa.departamentoNome || 'Geral', BriefcaseBusiness], ['Abrangência', tarefa.escopo === 'clientes' ? `${tarefa.clientes.length} clientes` : 'Escritório', UsersRound],
-      ].map(([label, value, Icon]: any) => <div key={label} className="rounded-lg border border-slate-200 bg-slate-50 p-3"><Icon size={16} className="text-blue-600" /><p className="mt-2 text-[10px] font-bold uppercase tracking-wide text-slate-400">{label}</p><p className="mt-1 truncate text-xs font-bold text-slate-800">{value}</p></div>)}</div>
-      <div className="mt-6"><div className="mb-2 flex justify-between text-xs"><span className="font-bold text-slate-600">Progresso geral</span><span className="font-bold text-slate-900">{progresso}%</span></div><div className="h-2.5 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${progresso === 100 ? 'bg-emerald-500' : 'bg-blue-600'}`} style={{ width: `${progresso}%` }} /></div></div>
-      {tarefa.escopo === 'escritorio' ? <div className="mt-7"><p className="mb-3 text-sm font-bold text-slate-800">Status da tarefa</p><div className="grid gap-2 sm:grid-cols-3">{([['pendente', 'Pendente', Circle], ['em_andamento', 'Em andamento', Clock3], ['concluido', 'Concluída', CheckCircle2]] as const).map(([status, label, Icon]) => <button key={status} onClick={() => onStatusChange(status)} className={`flex items-center justify-center gap-2 rounded-lg border px-4 py-3 text-xs font-bold transition ${tarefa.status === status ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-slate-200 text-slate-500 hover:bg-slate-50'}`}><Icon size={16} />{label}</button>)}</div></div> : <div className="mt-7"><div className="mb-3 flex items-end justify-between"><div><p className="text-sm font-bold text-slate-800">Acompanhamento por cliente</p><p className="text-xs text-slate-500">Atualize o andamento de cada empresa.</p></div><span className="text-xs font-bold text-blue-700">{tarefa.clientes.filter(item => item.status === 'concluido' || item.status === 'nao_aplica').length}/{tarefa.clientes.length} finalizados</span></div><div className="space-y-2">{tarefa.clientes.map(item => <ClienteTarefaRow key={item.clienteId} item={item} onChange={alteracoes => onClienteChange(item.clienteId, alteracoes)} />)}</div></div>}
-    </div>
-  </ModalBase>;
+  const finalizadosCount = tarefa.clientes.filter(item => item.status === 'concluido' || item.status === 'nao_aplica').length;
+  return (
+    <ModalBase onClose={onClose} largura="max-w-4xl">
+      <div className="border-b border-[#eef2f6] px-6 py-5 sm:px-8">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${prioridadeConfig[tarefa.prioridade].classe}`}>
+                {prioridadeConfig[tarefa.prioridade].label}
+              </span>
+              {tarefaAtrasada(tarefa) && (
+                <span className="rounded-full bg-[#FCE8E6] px-2.5 py-0.5 text-[11px] font-semibold text-[#B3261E]">
+                  Atrasada
+                </span>
+              )}
+            </div>
+            <h2 className="mt-2.5 text-xl font-bold tracking-tight text-[var(--m3-on-surface)]">{tarefa.titulo}</h2>
+            <p className="mt-1 text-xs text-[var(--m3-on-surface-variant)]">{tarefa.descricao || 'Sem descrição adicional.'}</p>
+          </div>
+          <button type="button" onClick={onClose} className="rounded-full p-2 text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-low)] transition-colors">
+            <X size={20} />
+          </button>
+        </div>
+      </div>
+
+      <div className="max-h-[72vh] overflow-y-auto px-6 py-6 sm:px-8 custom-scrollbar">
+        {/* Faixa única de metadados sem caixotes — apenas divisórias verticais ultrafinas #eef2f6 */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eef2f6] border-y border-[#eef2f6] py-3 bg-white">
+          {[
+            ['Prazo', formatarData(tarefa.prazo), CalendarDays],
+            ['Responsável', tarefa.responsavelNome || 'Não definido', UserRound],
+            ['Departamento', tarefa.departamentoNome || 'Geral', BriefcaseBusiness],
+            ['Abrangência', tarefa.escopo === 'clientes' ? `${tarefa.clientes.length} clientes` : 'Escritório', UsersRound],
+          ].map(([label, value, Icon]: any) => (
+            <div key={label} className="px-4 py-1.5 first:pl-1">
+              <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--m3-on-surface-variant)]">
+                <Icon size={13} className="text-[var(--m3-primary)] shrink-0" />
+                <span>{label}</span>
+              </div>
+              <p className="mt-1 truncate text-xs font-semibold text-[var(--m3-on-surface)] tabular-nums" title={value}>
+                {value}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        {/* Progresso Geral */}
+        <div className="mt-5">
+          <div className="mb-2 flex justify-between text-xs">
+            <span className="font-medium text-[var(--m3-on-surface-variant)]">Progresso geral</span>
+            <span className="font-bold text-[var(--m3-on-surface)] tabular-nums">{progresso}%</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-[#F0F4F9]">
+            <div
+              className={`h-full rounded-full transition-all ${progresso === 100 ? 'bg-emerald-500' : 'bg-[var(--m3-primary)]'}`}
+              style={{ width: `${progresso}%` }}
+            />
+          </div>
+        </div>
+
+        {tarefa.escopo === 'escritorio' ? (
+          <div className="mt-6">
+            <p className="mb-3 text-sm font-semibold text-[var(--m3-on-surface)]">Status da tarefa</p>
+            <div className="flex flex-wrap gap-2">
+              {([['pendente', 'Pendente', Circle], ['em_andamento', 'Em andamento', Clock3], ['concluido', 'Concluída', CheckCircle2]] as const).map(([status, label, Icon]) => (
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => onStatusChange(status)}
+                  className={`inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+                    tarefa.status === status
+                      ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
+                      : 'bg-[#F0F4F9] text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)]'
+                  }`}
+                >
+                  <Icon size={15} />
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="mt-6">
+            <div className="mb-3 flex items-end justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-[var(--m3-on-surface)]">Acompanhamento por cliente</p>
+                <p className="text-xs text-[var(--m3-on-surface-variant)]">Atualize o andamento de cada empresa.</p>
+              </div>
+              <span className="rounded-full bg-[var(--m3-primary-container)]/70 px-3 py-1 text-xs font-semibold text-[var(--m3-on-primary-container)] tabular-nums">
+                {finalizadosCount}/{tarefa.clientes.length} finalizados
+              </span>
+            </div>
+            {/* Lista contínua sem bordas externas nos cards — apenas linhas horizontais sutis */}
+            <div className="divide-y divide-[#f1f5f9] border-t border-[#f1f5f9]">
+              {tarefa.clientes.map(item => (
+                <ClienteTarefaRow
+                  key={item.clienteId}
+                  item={item}
+                  onChange={alteracoes => onClienteChange(item.clienteId, alteracoes)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </ModalBase>
+  );
 }
 
 function ClienteTarefaRow({ item, onChange }: { item: TarefaEscritorioCliente; onChange: (alteracoes: Partial<TarefaEscritorioCliente>) => Promise<void> }) {
   const [observacao, setObservacao] = useState(item.observacao || '');
   useEffect(() => setObservacao(item.observacao || ''), [item.observacao]);
-  return <div className="rounded-xl border border-slate-200 bg-white p-3.5"><div className="flex flex-col gap-3 sm:flex-row sm:items-center"><div className="flex min-w-0 flex-1 items-center gap-3"><div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${statusClienteConfig[item.status].classe}`}>{item.status === 'concluido' ? <CheckCircle2 size={17} /> : item.status === 'bloqueado' ? <LockKeyhole size={17} /> : item.status === 'nao_aplica' ? <Ban size={17} /> : item.status === 'em_andamento' ? <Clock3 size={17} /> : <Circle size={17} />}</div><div className="min-w-0"><p className="truncate text-xs font-bold text-slate-900">{item.nomeCliente}</p><p className="text-[10px] text-slate-400">{statusClienteConfig[item.status].label}</p></div></div><select value={item.status} onChange={event => onChange({ status: event.target.value as TarefaClienteStatus })} className={`rounded-lg border px-3 py-2 text-xs font-bold outline-none ${statusClienteConfig[item.status].classe}`}>{Object.entries(statusClienteConfig).map(([value, config]) => <option key={value} value={value}>{config.label}</option>)}</select></div><div className="mt-3 flex gap-2"><input value={observacao} onChange={event => setObservacao(event.target.value)} onBlur={() => { if (observacao !== (item.observacao || '')) onChange({ observacao: observacao.trim() }); }} placeholder="Observação opcional: ajuste realizado, aguardando informação..." className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs outline-none focus:border-blue-400 focus:bg-white" /><Target size={16} className="mt-2 text-slate-300" /></div></div>;
+  return (
+    <div className="py-3.5 transition-colors hover:bg-[#F8FAFD]/60 px-1">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${statusClienteConfig[item.status].classe}`}>
+            {item.status === 'concluido' ? <CheckCircle2 size={16} /> : item.status === 'bloqueado' ? <LockKeyhole size={16} /> : item.status === 'nao_aplica' ? <Ban size={16} /> : item.status === 'em_andamento' ? <Clock3 size={16} /> : <Circle size={16} />}
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-[13px] font-semibold text-[var(--m3-on-surface)]" title={item.nomeCliente}>
+              {item.nomeCliente}
+            </p>
+            <p className="text-[11px] text-[var(--m3-on-surface-variant)]">
+              {statusClienteConfig[item.status].label}
+            </p>
+          </div>
+        </div>
+        <div className="relative shrink-0 self-start sm:self-center">
+          <select
+            value={item.status}
+            onChange={event => onChange({ status: event.target.value as TarefaClienteStatus })}
+            className={`appearance-none rounded-full border pl-3.5 pr-8 py-1.5 text-xs font-semibold outline-none cursor-pointer transition-colors ${statusClienteConfig[item.status].classe}`}
+          >
+            {Object.entries(statusClienteConfig).map(([value, config]) => (
+              <option key={value} value={value}>{config.label}</option>
+            ))}
+          </select>
+          <ChevronDown size={13} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 opacity-70" />
+        </div>
+      </div>
+
+      <div className="mt-2.5 pl-0 sm:pl-12">
+        <input
+          value={observacao}
+          onChange={event => setObservacao(event.target.value)}
+          onBlur={() => {
+            if (observacao !== (item.observacao || '')) onChange({ observacao: observacao.trim() });
+          }}
+          placeholder="Observação opcional: ajuste realizado, aguardando informação..."
+          className="w-full rounded-xl border-0 bg-[#F0F4F9] px-3.5 py-2 text-xs text-[var(--m3-on-surface)] placeholder:text-slate-400 outline-none focus:bg-white focus:ring-2 focus:ring-[var(--m3-primary-container)] transition-all"
+        />
+      </div>
+    </div>
+  );
 }
 
 function CampoSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (value: any) => void; options: { value: string; label: string }[] }) {
-  return <div><label className="mb-1.5 block text-xs font-bold text-slate-600">{label}</label><select value={value} onChange={event => onChange(event.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-400">{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>;
+  return <div><label className="mb-1.5 block text-xs font-semibold text-[var(--m3-on-surface-variant)]">{label}</label><select value={value} onChange={event => onChange(event.target.value)} className="w-full rounded-xl border border-[#e5eaf2] bg-[#F8FAFD] px-3 py-2.5 text-sm outline-none focus:bg-white focus:border-[var(--m3-primary)]">{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>;
 }
 
 function ModalBase({ children, onClose, largura }: { children: React.ReactNode; onClose: () => void; largura: string }) {
-  return <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[300] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}><motion.div initial={{ y: 16, scale: 0.98 }} animate={{ y: 0, scale: 1 }} exit={{ y: 12, scale: 0.98 }} className={`w-full ${largura} overflow-hidden rounded-2xl bg-white shadow-2xl`}>{children}</motion.div></motion.div>;
+  return <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[300] flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-sm" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}><motion.div initial={{ y: 16, scale: 0.98 }} animate={{ y: 0, scale: 1 }} exit={{ y: 12, scale: 0.98 }} className={`w-full ${largura} overflow-hidden rounded-2xl bg-white shadow-2xl`}>{children}</motion.div></motion.div>;
 }
