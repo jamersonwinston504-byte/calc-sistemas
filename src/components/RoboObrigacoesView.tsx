@@ -1,12 +1,15 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   Eye,
+  FilePlus2,
   FileText,
   Globe,
   Loader2,
   Lock,
+  RefreshCw,
   Send,
   Sparkles,
   Trash2,
@@ -22,6 +25,7 @@ import { formatBytes } from '../utils/pdfToolsHelper';
 import {
   analisarTextoDocumentoContabil,
   extrairTextoPdfLocal,
+  obrigacaoJaFoiEnviada,
   vincularDocumentoNaCarteira,
   type DocumentoExtraidoRobo,
   type StatusConfiancaRobo,
@@ -37,6 +41,7 @@ interface RoboObrigacoesViewProps {
 }
 
 type StatusEnvioItem = 'aguardando' | 'enviando' | 'enviado' | 'erro';
+type ModoReenvioObrigacao = 'substituicao' | 'complemento' | null;
 
 interface ItemFilaRobo {
   id: string;
@@ -46,8 +51,9 @@ interface ItemFilaRobo {
   obrigacaoId: string;
   tipoDocumento: TipoDocumentoRobo;
   competencia: string; // MM/YYYY para exibição e gravação
-  valorTexto: string; // ex: "1250,00" ou ""
+  valorTexto: string; // formatado pt-BR sem prefixo (ex: "69.720,00")
   enviarAoPortal: boolean;
+  modoReenvio: ModoReenvioObrigacao;
   confianca: StatusConfiancaRobo;
   motivo: string;
   selecionado: boolean;
@@ -71,9 +77,17 @@ function formatDateBr(iso: string | undefined): string {
   return `${m[3]}/${m[2]}/${m[1]}`;
 }
 
-function numeroParaValorTexto(valor: number | null | undefined): string {
+function formatarNumeroEmReais(valor: number | null | undefined): string {
   if (valor === null || valor === undefined || !Number.isFinite(valor)) return '';
-  return valor.toFixed(2).replace('.', ',');
+  return valor.toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function formatarMoedaCompleta(valor: number | null | undefined): string {
+  if (valor === null || valor === undefined || !Number.isFinite(valor)) return 'R$ 0,00';
+  return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
 function valorTextoParaNumero(texto: string): number | undefined {
@@ -81,10 +95,18 @@ function valorTextoParaNumero(texto: string): number | undefined {
   if (!limpo) return undefined;
   const normalizado = limpo.includes(',')
     ? limpo.replace(/\./g, '').replace(',', '.')
-    : limpo;
+    : /^\d{1,3}(\.\d{3})+$/.test(limpo)
+      ? limpo.replace(/\./g, '')
+      : limpo;
   const num = Number(normalizado);
   if (!Number.isFinite(num) || num < 0) return undefined;
   return Math.round((num + Number.EPSILON) * 100) / 100;
+}
+
+function normalizarValorAoSair(texto: string): string {
+  const num = valorTextoParaNumero(texto);
+  if (num === undefined) return '';
+  return formatarNumeroEmReais(num);
 }
 
 function sanitizarNomeArquivo(nome: string): string {
@@ -108,6 +130,22 @@ export default function RoboObrigacoesView({
   const clientesOrdenados = useMemo(
     () => [...clientes].sort((a, b) => a.nome_empresa.localeCompare(b.nome_empresa)),
     [clientes],
+  );
+
+  const obrigacoesPorId = useMemo(
+    () => new Map(obrigacoes.map(o => [o.id, o])),
+    [obrigacoes],
+  );
+
+  const itemEstaProntoParaEnvio = useCallback(
+    (item: ItemFilaRobo): boolean => {
+      if (item.statusEnvio === 'enviado' || item.statusEnvio === 'enviando') return false;
+      if (!item.clienteId || !item.obrigacaoId) return false;
+      const obrig = obrigacoesPorId.get(item.obrigacaoId);
+      if (obrig && obrigacaoJaFoiEnviada(obrig) && !item.modoReenvio) return false;
+      return true;
+    },
+    [obrigacoesPorId],
   );
 
   const processarArquivos = useCallback(
@@ -157,6 +195,11 @@ export default function RoboObrigacoesView({
           ? obrigacaoVinculada.exibirPortalCliente !== false
           : true;
 
+        const jaEnviada = Boolean(
+          vinculo.obrigacaoJaEnviada ||
+          (obrigacaoVinculada && obrigacaoJaFoiEnviada(obrigacaoVinculada)),
+        );
+
         novosItens.push({
           id: `${Date.now()}_${i}_${Math.random().toString(36).slice(2, 8)}`,
           file,
@@ -165,11 +208,12 @@ export default function RoboObrigacoesView({
           obrigacaoId: vinculo.obrigacaoId,
           tipoDocumento: extracao.tipoDocumento,
           competencia: competenciaInicial,
-          valorTexto: numeroParaValorTexto(extracao.valor),
+          valorTexto: formatarNumeroEmReais(extracao.valor),
           enviarAoPortal: enviarAoPortalInicial,
-          confianca: vinculo.confianca,
+          modoReenvio: null,
+          confianca: jaEnviada ? 'revisar' : vinculo.confianca,
           motivo: vinculo.motivo,
-          selecionado: vinculo.confianca === 'pronto',
+          selecionado: !jaEnviada && vinculo.confianca === 'pronto',
           statusEnvio: 'aguardando',
           progressoUpload: 0,
         });
@@ -178,7 +222,7 @@ export default function RoboObrigacoesView({
       setItens(prev => [...novosItens, ...prev]);
       setLendoArquivos(null);
 
-      const prontos = novosItens.filter(item => item.confianca === 'pronto').length;
+      const prontos = novosItens.filter(item => item.selecionado).length;
       const pendentes = novosItens.length - prontos;
       toast.success(
         `${novosItens.length} arquivo(s) lido(s): ${prontos} pronto(s) e ${pendentes} para revisar/completar.`,
@@ -218,6 +262,7 @@ export default function RoboObrigacoesView({
     atualizarItem(itemId, {
       clienteId: novoClienteId,
       obrigacaoId: '',
+      modoReenvio: null,
       selecionado: false,
       confianca: novoClienteId ? 'revisar' : 'pendente',
       motivo: novoClienteId
@@ -227,22 +272,45 @@ export default function RoboObrigacoesView({
   };
 
   const handleSelecionarObrigacao = (itemId: string, novaObrigacaoId: string) => {
-    const obrig = obrigacoes.find(o => o.id === novaObrigacaoId);
+    const obrig = obrigacoesPorId.get(novaObrigacaoId);
+    const jaEnviada = Boolean(obrig && obrigacaoJaFoiEnviada(obrig));
+
     setItens(prev =>
       prev.map(item => {
         if (item.id !== itemId) return item;
         return {
           ...item,
           obrigacaoId: novaObrigacaoId,
+          modoReenvio: null,
           competencia:
             item.competencia ||
             isoCompetenciaParaBr(obrig?.mesCompetencia || obrig?.competencia),
           enviarAoPortal: obrig ? obrig.exibirPortalCliente !== false : item.enviarAoPortal,
-          confianca: novaObrigacaoId && item.clienteId ? 'pronto' : 'revisar',
-          selecionado: Boolean(novaObrigacaoId && item.clienteId),
-          motivo: novaObrigacaoId
-            ? 'Pronto para validar e enviar.'
-            : 'Selecione a obrigação correspondente.',
+          confianca: novaObrigacaoId && item.clienteId && !jaEnviada ? 'pronto' : 'revisar',
+          selecionado: Boolean(novaObrigacaoId && item.clienteId && !jaEnviada),
+          motivo: !novaObrigacaoId
+            ? 'Selecione a obrigação correspondente.'
+            : jaEnviada
+              ? 'Esta obrigação já foi enviada anteriormente. Escolha abaixo se este arquivo é uma substituição ou um complemento.'
+              : 'Pronto para validar e enviar.',
+        };
+      }),
+    );
+  };
+
+  const handleEscolherModoReenvio = (itemId: string, modo: 'substituicao' | 'complemento') => {
+    setItens(prev =>
+      prev.map(item => {
+        if (item.id !== itemId) return item;
+        return {
+          ...item,
+          modoReenvio: modo,
+          confianca: 'pronto',
+          selecionado: true,
+          motivo:
+            modo === 'substituicao'
+              ? 'Marcado para substituir o arquivo anterior (o antigo será mantido no histórico de guias).'
+              : 'Marcado para enviar como complemento (o arquivo anterior permanece intacto).',
         };
       }),
     );
@@ -268,9 +336,15 @@ export default function RoboObrigacoesView({
       return false;
     }
 
-    const obrigacao = obrigacoes.find(o => o.id === item.obrigacaoId);
+    const obrigacao = obrigacoesPorId.get(item.obrigacaoId);
     if (!obrigacao) {
       atualizarItem(item.id, { statusEnvio: 'erro', erroEnvio: 'Obrigação não encontrada.' });
+      return false;
+    }
+
+    const jaEnviada = obrigacaoJaFoiEnviada(obrigacao);
+    if (jaEnviada && !item.modoReenvio) {
+      toast.error(`Informe se "${item.file.name}" é substituição ou complemento da obrigação já enviada.`);
       return false;
     }
 
@@ -278,7 +352,10 @@ export default function RoboObrigacoesView({
 
     try {
       const safeName = sanitizarNomeArquivo(item.file.name);
-      const storagePath = `documentos/${currentUser.uid}/obrigacoes/${obrigacao.id}/${Date.now()}_${safeName}`;
+      const prefixo = jaEnviada
+        ? (item.modoReenvio === 'complemento' ? 'complemento' : 'substituicao')
+        : 'envio';
+      const storagePath = `documentos/${currentUser.uid}/obrigacoes/${obrigacao.id}/${prefixo}_${Date.now()}_${safeName}`;
       const fileRef = ref(storage, storagePath);
       const uploadTask = uploadBytesResumable(fileRef, item.file);
 
@@ -298,40 +375,117 @@ export default function RoboObrigacoesView({
 
       const downloadUrl = await getDownloadURL(fileRef);
       const agora = new Date().toISOString();
-      const idProtocolo = `PROT-ROBO-${Date.now()}-${obrigacao.id.substring(0, 4).toUpperCase()}`;
+      const idProtocolo = obrigacao.idProtocolo && item.modoReenvio === 'complemento'
+        ? obrigacao.idProtocolo
+        : `PROT-ROBO-${Date.now()}-${obrigacao.id.substring(0, 4).toUpperCase()}`;
       const responsavel = funcionarios.find(f => f.id === obrigacao.responsavelId);
       const responsavelNome = responsavel ? responsavel.nome : (userData?.nome || 'Equipe Calc');
       const autorNome = userData?.nome || currentUser.displayName || currentUser.email || 'Equipe Calc';
       const valorNumerico = valorTextoParaNumero(item.valorTexto);
+      const valorFormatadoLog = valorNumerico !== undefined ? ` · Valor: ${formatarMoedaCompleta(valorNumerico)}` : '';
 
       const historicoAtual = Array.isArray(obrigacao.historico) ? obrigacao.historico : [];
       const destinoTexto = item.enviarAoPortal ? 'publicado no Portal do Cliente' : 'salvo somente no sistema';
 
-      const payload: Record<string, unknown> = {
-        status: 'concluido',
-        concluidoEm: agora,
-        concluidoPor: autorNome,
-        responsavelNome,
-        idProtocolo,
-        linkDocumento: downloadUrl,
-        tipoDocumento: item.tipoDocumento,
-        exibirPortalCliente: item.enviarAoPortal,
-        semMovimento: false,
-        historico: [
-          ...historicoAtual,
-          {
-            texto: `Anexado via Robô de Guias (${item.file.name}) · ${destinoTexto} · Protocolo ${idProtocolo}`,
-            data: agora,
-            autor: autorNome,
-          },
-        ],
-        updatedAt: serverTimestamp(),
-      };
+      let payload: Record<string, unknown>;
 
-      if (valorNumerico !== undefined) payload.valorApurado = valorNumerico;
-      if (item.competencia.trim()) payload.competencia = item.competencia.trim();
+      if (jaEnviada && item.modoReenvio === 'complemento') {
+        const complementaresAtuais = Array.isArray(obrigacao.guiasComplementares)
+          ? obrigacao.guiasComplementares
+          : [];
+        const novaComplementar = {
+          url: downloadUrl,
+          path: storagePath,
+          valor: valorNumerico || 0,
+          vencimento: obrigacao.dataVencimento || '',
+          dataUpload: agora,
+          autor: autorNome,
+          observacao: `Complemento enviado via Robô de Guias (${item.file.name}).`,
+        };
+
+        payload = {
+          status: 'concluido',
+          tipoEnvioPortal: 'complementar',
+          guiasComplementares: [...complementaresAtuais, novaComplementar],
+          exibirPortalCliente: item.enviarAoPortal || obrigacao.exibirPortalCliente === true,
+          historico: [
+            ...historicoAtual,
+            {
+              texto: `Complemento anexado via Robô de Guias (${item.file.name})${valorFormatadoLog} · ${destinoTexto}`,
+              data: agora,
+              autor: autorNome,
+            },
+          ],
+          updatedAt: serverTimestamp(),
+        };
+      } else if (jaEnviada && item.modoReenvio === 'substituicao') {
+        const historicoGuiasAtual = Array.isArray(obrigacao.historicoGuias)
+          ? obrigacao.historicoGuias
+          : [];
+        const entradaAnterior = {
+          url: obrigacao.linkDocumento || '',
+          path: obrigacao.linkDocumento || '',
+          valor: obrigacao.valorApurado || 0,
+          vencimento: obrigacao.dataVencimento || '',
+          dataUpload: obrigacao.concluidoEm || agora,
+          autor: obrigacao.concluidoPor || autorNome,
+        };
+
+        payload = {
+          status: 'concluido',
+          concluidoEm: agora,
+          concluidoPor: autorNome,
+          responsavelNome,
+          idProtocolo,
+          linkDocumento: downloadUrl,
+          tipoDocumento: item.tipoDocumento,
+          exibirPortalCliente: item.enviarAoPortal,
+          tipoEnvioPortal: 'correcao',
+          foiReemitida: true,
+          historicoGuias: [...historicoGuiasAtual, entradaAnterior],
+          historico: [
+            ...historicoAtual,
+            {
+              texto: `Substituição via Robô de Guias (${item.file.name})${valorFormatadoLog} · ${destinoTexto} · Novo protocolo ${idProtocolo}`,
+              data: agora,
+              autor: autorNome,
+            },
+          ],
+          updatedAt: serverTimestamp(),
+        };
+        if (valorNumerico !== undefined) payload.valorApurado = valorNumerico;
+        if (item.competencia.trim()) payload.competencia = item.competencia.trim();
+      } else {
+        payload = {
+          status: 'concluido',
+          concluidoEm: agora,
+          concluidoPor: autorNome,
+          responsavelNome,
+          idProtocolo,
+          linkDocumento: downloadUrl,
+          tipoDocumento: item.tipoDocumento,
+          exibirPortalCliente: item.enviarAoPortal,
+          tipoEnvioPortal: 'original',
+          semMovimento: false,
+          historico: [
+            ...historicoAtual,
+            {
+              texto: `Anexado via Robô de Guias (${item.file.name})${valorFormatadoLog} · ${destinoTexto} · Protocolo ${idProtocolo}`,
+              data: agora,
+              autor: autorNome,
+            },
+          ],
+          updatedAt: serverTimestamp(),
+        };
+        if (valorNumerico !== undefined) payload.valorApurado = valorNumerico;
+        if (item.competencia.trim()) payload.competencia = item.competencia.trim();
+      }
 
       await updateDoc(doc(db, 'obrigacoes', obrigacao.id), payload);
+
+      const acaoTexto = jaEnviada
+        ? (item.modoReenvio === 'complemento' ? 'Complemento registrado' : 'Substituição concluída')
+        : `Protocolo ${idProtocolo}`;
 
       atualizarItem(item.id, {
         statusEnvio: 'enviado',
@@ -339,9 +493,7 @@ export default function RoboObrigacoesView({
         protocoloGerado: idProtocolo,
         selecionado: false,
         confianca: 'pronto',
-        motivo: item.enviarAoPortal
-          ? `Protocolo ${idProtocolo} enviado ao Portal do Cliente.`
-          : `Protocolo ${idProtocolo} concluído somente no sistema.`,
+        motivo: `${acaoTexto} · ${item.enviarAoPortal ? 'enviado ao Portal do Cliente.' : 'salvo somente no sistema.'}`,
       });
       return true;
     } catch (err: any) {
@@ -355,14 +507,9 @@ export default function RoboObrigacoesView({
   };
 
   const handleEnviarSelecionados = async () => {
-    const elegiveis = itens.filter(
-      item =>
-        item.selecionado &&
-        item.statusEnvio !== 'enviado' &&
-        Boolean(item.clienteId && item.obrigacaoId),
-    );
+    const elegiveis = itens.filter(item => item.selecionado && itemEstaProntoParaEnvio(item));
     if (elegiveis.length === 0) {
-      toast.error('Selecione ao menos um arquivo com empresa e obrigação definidas.');
+      toast.error('Selecione ao menos um arquivo pronto (com empresa, obrigação e ação definidos).');
       return;
     }
 
@@ -389,37 +536,44 @@ export default function RoboObrigacoesView({
   const resumo = useMemo(() => {
     const enviados = itens.filter(i => i.statusEnvio === 'enviado').length;
     const prontos = itens.filter(
-      i => i.statusEnvio !== 'enviado' && Boolean(i.clienteId && i.obrigacaoId) && i.confianca === 'pronto',
+      i => itemEstaProntoParaEnvio(i) && i.confianca === 'pronto',
     ).length;
     const pendentes = itens.filter(
-      i => i.statusEnvio !== 'enviado' && !(Boolean(i.clienteId && i.obrigacaoId) && i.confianca === 'pronto'),
+      i => i.statusEnvio !== 'enviado' && !(itemEstaProntoParaEnvio(i) && i.confianca === 'pronto'),
     ).length;
     const selecionadosProntos = itens.filter(
-      i => i.selecionado && i.statusEnvio !== 'enviado' && Boolean(i.clienteId && i.obrigacaoId),
+      i => i.selecionado && itemEstaProntoParaEnvio(i),
     ).length;
     return { total: itens.length, prontos, pendentes, enviados, selecionadosProntos };
-  }, [itens]);
+  }, [itens, itemEstaProntoParaEnvio]);
 
   const itensVisiveis = useMemo(() => {
     return itens.filter(item => {
       if (filtroFila === 'enviados') return item.statusEnvio === 'enviado';
       if (filtroFila === 'prontos') {
-        return item.statusEnvio !== 'enviado' && Boolean(item.clienteId && item.obrigacaoId) && item.confianca === 'pronto';
+        return itemEstaProntoParaEnvio(item) && item.confianca === 'pronto';
       }
       if (filtroFila === 'pendentes') {
-        return item.statusEnvio !== 'enviado' && !(Boolean(item.clienteId && item.obrigacaoId) && item.confianca === 'pronto');
+        return item.statusEnvio !== 'enviado' && !(itemEstaProntoParaEnvio(item) && item.confianca === 'pronto');
       }
       return true;
     });
-  }, [itens, filtroFila]);
+  }, [itens, filtroFila, itemEstaProntoParaEnvio]);
+
+  // Conta duplicidades da mesma obrigação dentro da própria fila atual
+  const contagemObrigacaoNaFila = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of itens) {
+      if (item.obrigacaoId && item.statusEnvio !== 'enviado') {
+        map.set(item.obrigacaoId, (map.get(item.obrigacaoId) || 0) + 1);
+      }
+    }
+    return map;
+  }, [itens]);
 
   const marcarTodosProntos = () => {
     setItens(prev =>
-      prev.map(item =>
-        item.statusEnvio !== 'enviado' && item.clienteId && item.obrigacaoId
-          ? { ...item, selecionado: true }
-          : item,
-      ),
+      prev.map(item => (itemEstaProntoParaEnvio(item) ? { ...item, selecionado: true } : item)),
     );
   };
 
@@ -477,7 +631,7 @@ export default function RoboObrigacoesView({
             : 'Solte aqui todas as guias, recibos, declarações e certidões'}
         </h3>
         <p className="mt-1 max-w-2xl text-xs text-slate-500">
-          O Robô lê cada PDF automaticamente no seu navegador (CNPJ, tipo de documento, competência, vencimento e valor) e cruza com sua carteira de obrigações. O que não for identificado fica pendente abaixo para você completar antes de enviar.
+          O Robô lê cada PDF automaticamente no seu navegador (CNPJ, tipo de documento, competência, vencimento e valor) e cruza com sua carteira de obrigações. Se a obrigação já foi enviada antes, o sistema pergunta se o novo arquivo é substituição ou complemento.
         </p>
 
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold text-slate-500">
@@ -568,24 +722,42 @@ export default function RoboObrigacoesView({
                 ? obrigacoes.filter(o => o.clienteId === item.clienteId)
                 : [];
               const abertasCliente = obrigacoesCliente
-                .filter(o => o.status !== 'concluido')
+                .filter(o => !obrigacaoJaFoiEnviada(o))
                 .sort((a, b) => (a.dataVencimento || '').localeCompare(b.dataVencimento || ''));
-              const concluidasCliente = obrigacoesCliente
-                .filter(o => o.status === 'concluido')
+              const jaEnviadasCliente = obrigacoesCliente
+                .filter(o => obrigacaoJaFoiEnviada(o))
                 .sort((a, b) => (b.dataVencimento || '').localeCompare(a.dataVencimento || ''))
-                .slice(0, 20);
+                .slice(0, 30);
+
+              const obrigacaoSelecionada = item.obrigacaoId ? obrigacoesPorId.get(item.obrigacaoId) : undefined;
+              const jaEnviada = Boolean(obrigacaoSelecionada && obrigacaoJaFoiEnviada(obrigacaoSelecionada));
+              const precisaDecisaoReenvio = jaEnviada && item.statusEnvio !== 'enviado' && !item.modoReenvio;
+              const duplicadaNaFila = Boolean(
+                item.obrigacaoId &&
+                item.statusEnvio !== 'enviado' &&
+                (contagemObrigacaoNaFila.get(item.obrigacaoId) || 0) > 1,
+              );
 
               const enviado = item.statusEnvio === 'enviado';
               const enviando = item.statusEnvio === 'enviando';
-              const podeEnviar = Boolean(item.clienteId && item.obrigacaoId) && !enviado && !enviando;
+              const podeEnviar = itemEstaProntoParaEnvio(item);
 
               const badgeStatus = enviado
                 ? { cls: 'bg-blue-50 text-blue-700 border-blue-200', label: 'Enviado' }
                 : item.statusEnvio === 'erro'
                   ? { cls: 'bg-rose-50 text-rose-700 border-rose-200', label: 'Erro no envio' }
-                  : item.confianca === 'pronto' && item.clienteId && item.obrigacaoId
-                    ? { cls: 'bg-emerald-50 text-emerald-700 border-emerald-200', label: 'Pronto' }
-                    : { cls: 'bg-amber-50 text-amber-700 border-amber-200', label: 'Pendente / Revisar' };
+                  : precisaDecisaoReenvio
+                    ? { cls: 'bg-amber-100 text-amber-800 border-amber-300', label: 'Já enviada · Escolha ação' }
+                    : podeEnviar && item.confianca === 'pronto'
+                      ? {
+                          cls: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                          label: item.modoReenvio === 'substituicao'
+                            ? 'Pronto (Substituição)'
+                            : item.modoReenvio === 'complemento'
+                              ? 'Pronto (Complemento)'
+                              : 'Pronto',
+                        }
+                      : { cls: 'bg-amber-50 text-amber-700 border-amber-200', label: 'Pendente / Revisar' };
 
               return (
                 <div
@@ -595,9 +767,11 @@ export default function RoboObrigacoesView({
                       ? 'border-blue-200 bg-blue-50/20'
                       : item.statusEnvio === 'erro'
                         ? 'border-rose-300'
-                        : item.selecionado
-                          ? 'border-blue-400 ring-2 ring-blue-50'
-                          : 'border-slate-200'
+                        : precisaDecisaoReenvio
+                          ? 'border-amber-400 ring-2 ring-amber-50'
+                          : item.selecionado
+                            ? 'border-blue-400 ring-2 ring-blue-50'
+                            : 'border-slate-200'
                   }`}
                 >
                   {/* Cabeçalho da linha */}
@@ -605,7 +779,7 @@ export default function RoboObrigacoesView({
                     <div className="flex items-center gap-3 min-w-0">
                       <input
                         type="checkbox"
-                        checked={item.selecionado}
+                        checked={item.selecionado && podeEnviar}
                         disabled={!podeEnviar}
                         onChange={e => atualizarItem(item.id, { selecionado: e.target.checked })}
                         className="h-4 w-4 rounded border-slate-300 accent-blue-600 cursor-pointer disabled:cursor-not-allowed"
@@ -685,6 +859,62 @@ export default function RoboObrigacoesView({
                     </div>
                   </div>
 
+                  {/* Alerta de obrigação já enviada anteriormente (Substituição vs Complemento) */}
+                  {jaEnviada && !enviado && obrigacaoSelecionada && (
+                    <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5">
+                      <div className="flex items-start gap-2.5">
+                        <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600" />
+                        <div className="text-xs">
+                          <p className="font-bold text-amber-900">
+                            Esta obrigação já foi enviada anteriormente no sistema.
+                          </p>
+                          <p className="text-[11px] text-amber-800/85 mt-0.5">
+                            {obrigacaoSelecionada.idProtocolo ? `Protocolo anterior: ${obrigacaoSelecionada.idProtocolo}` : 'Já possui arquivo/conclusão registrada'}
+                            {obrigacaoSelecionada.concluidoEm ? ` · Enviada em ${formatDateBr(obrigacaoSelecionada.concluidoEm.slice(0, 10))}` : ''}
+                            {typeof obrigacaoSelecionada.valorApurado === 'number' && obrigacaoSelecionada.valorApurado > 0
+                              ? ` · Valor anterior: ${formatarMoedaCompleta(obrigacaoSelecionada.valorApurado)}`
+                              : ''}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={enviando}
+                          onClick={() => handleEscolherModoReenvio(item.id, 'substituicao')}
+                          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold border transition-all ${
+                            item.modoReenvio === 'substituicao'
+                              ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
+                              : 'bg-white text-amber-900 border-amber-300 hover:bg-amber-100'
+                          }`}
+                        >
+                          <RefreshCw size={12} /> Substituir anterior
+                        </button>
+                        <button
+                          type="button"
+                          disabled={enviando}
+                          onClick={() => handleEscolherModoReenvio(item.id, 'complemento')}
+                          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold border transition-all ${
+                            item.modoReenvio === 'complemento'
+                              ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                              : 'bg-white text-blue-900 border-blue-200 hover:bg-blue-50'
+                          }`}
+                        >
+                          <FilePlus2 size={12} /> Complemento
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Aviso se houver 2 arquivos na mesma fila apontando para a mesma obrigação */}
+                  {duplicadaNaFila && !jaEnviada && !enviado && (
+                    <div className="mt-3 flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 text-[11px] font-medium text-blue-800">
+                      <AlertCircle size={14} className="shrink-0 text-blue-600" />
+                      Há mais de um arquivo nesta fila apontando para esta mesma obrigação. Envie o primeiro e o próximo perguntará se é substituição ou complemento.
+                    </div>
+                  )}
+
                   {/* Campos editáveis da obrigação */}
                   <div className="mt-3 grid grid-cols-1 md:grid-cols-12 gap-3">
                     {/* Empresa */}
@@ -732,11 +962,11 @@ export default function RoboObrigacoesView({
                             ))}
                           </optgroup>
                         )}
-                        {concluidasCliente.length > 0 && (
-                          <optgroup label="Concluídas (atualizar arquivo)">
-                            {concluidasCliente.map(o => (
+                        {jaEnviadasCliente.length > 0 && (
+                          <optgroup label="Já enviadas (substituir ou complementar)">
+                            {jaEnviadasCliente.map(o => (
                               <option key={o.id} value={o.id}>
-                                [Concluída] {o.titulo} · {isoCompetenciaParaBr(o.mesCompetencia || o.competencia) || '--'}
+                                [Já enviada] {o.titulo} · {isoCompetenciaParaBr(o.mesCompetencia || o.competencia) || '--'}
                               </option>
                             ))}
                           </optgroup>
@@ -774,18 +1004,24 @@ export default function RoboObrigacoesView({
                       />
                     </div>
 
-                    {/* Valor */}
+                    {/* Valor em Reais (R$) */}
                     <div className="md:col-span-2">
                       <label className="block text-[10px] font-bold text-slate-400 mb-1">Valor (R$)</label>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        value={item.valorTexto}
-                        disabled={enviado || enviando}
-                        placeholder="Opcional (ex: 450,00)"
-                        onChange={e => atualizarItem(item.id, { valorTexto: e.target.value })}
-                        className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500"
-                      />
+                      <div className="relative flex items-center">
+                        <span className="pointer-events-none absolute left-2.5 text-xs font-bold text-slate-400">
+                          R$
+                        </span>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={item.valorTexto}
+                          disabled={enviado || enviando}
+                          placeholder="0,00"
+                          onChange={e => atualizarItem(item.id, { valorTexto: e.target.value })}
+                          onBlur={e => atualizarItem(item.id, { valorTexto: normalizarValorAoSair(e.target.value) })}
+                          className="w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500"
+                        />
+                      </div>
                     </div>
 
                     {/* Destino: Portal do Cliente vs Só Sistema */}
