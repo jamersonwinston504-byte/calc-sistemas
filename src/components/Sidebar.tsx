@@ -1,9 +1,31 @@
 import React, { useState } from 'react';
-import { 
-  LayoutGrid, CheckSquare, Layers, Calculator, Zap, ShieldCheck,
-  Users, CreditCard, HelpCircle, User, LogOut,
-  Receipt, Contact, BarChart3, FileText, DollarSign,
-  ChevronDown, ChevronRight, BookOpen, Lock, FileUp, ClipboardList, CalendarRange, ScanSearch
+import {
+  LayoutGrid,
+  CheckSquare,
+  Layers,
+  Calculator,
+  Zap,
+  ShieldCheck,
+  Users,
+  Building2,
+  Briefcase,
+  Settings,
+  CreditCard,
+  HelpCircle,
+  LogOut,
+  Receipt,
+  Contact,
+  BarChart3,
+  FileText,
+  DollarSign,
+  ChevronDown,
+  ChevronRight,
+  BookOpen,
+  Lock,
+  FileUp,
+  ClipboardList,
+  CalendarRange,
+  ScanSearch,
 } from 'lucide-react';
 import { Page } from '../types';
 import { useAuth } from '../contexts/AuthContext';
@@ -25,22 +47,74 @@ interface MenuItem {
   children?: { id: string; label: string; icon: any }[];
 }
 
+interface MenuSection {
+  id: string;
+  title: string;
+  items: MenuItem[];
+}
+
+const FISCAL_CALCULATORS: Page[] = [
+  'icms-st',
+  'icms-antecipado',
+  'difal',
+  'simples-nacional',
+  'simples-vs-presumido',
+  'iss',
+  'icms-normal-al',
+  'lucro-real-trimestral',
+  'lucro-presumido',
+  'planejamento-anual',
+];
+
+const PESSOAL_CALCULATORS: Page[] = [
+  'rescisao',
+  'irpf',
+  'irrf-mensal',
+  'provisao-mensal',
+  'custo-funcionario',
+  'fgts',
+  'ferias-abono',
+  'salario-liquido',
+  'estabilidade-provisoria',
+  'hora-trabalhada',
+];
+
+const GESTAO_CALCULATORS: Page[] = [
+  'dre-gerencial',
+  'break-even',
+  'markup',
+  'liquidez-corrente',
+  'liquidez-seca',
+  'liquidez-geral',
+  'liquidez-imediata',
+  'depreciacao',
+  'capital-giro',
+  'ciclo-financeiro',
+  'custo-capital',
+];
+
 export const Sidebar: React.FC<SidebarProps> = ({
   currentPage,
   onNavigate,
   isSidebarOpen,
   setIsSidebarOpen,
-  className
+  className,
 }) => {
   const { userData, isModuloBloqueado } = useAuth();
 
+  const isOnCalculatorPage =
+    ['calculadoraFiscal', 'calculadoraPessoal', 'gestaoAvancada', 'reports'].includes(currentPage) ||
+    FISCAL_CALCULATORS.includes(currentPage) ||
+    PESSOAL_CALCULATORS.includes(currentPage) ||
+    GESTAO_CALCULATORS.includes(currentPage);
+
+  const isOnSubscriptionPage = ['pricing', 'minha-assinatura'].includes(currentPage);
+  const isOnSupportPage = ['central-ajuda', 'base-juridica', 'guias-manuais'].includes(currentPage);
+
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
-    'work-group': true,
-    'audit-group': true,
-    'calculators-group': true,
-    'utilities-group': false,
-    'registration-group': false,
-    'subscription-group': true
+    'calculators-group': isOnCalculatorPage,
+    'subscription-group': isOnSubscriptionPage,
+    suporte: isOnSupportPage,
   });
 
   const toggleSection = (id: string) => {
@@ -52,80 +126,55 @@ export const Sidebar: React.FC<SidebarProps> = ({
     setExpandedSections(prev => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const fiscalCalculators = [
-    'icms-st', 'icms-antecipado', 'difal', 'simples-nacional', 'simples-vs-presumido', 
-    'iss', 'icms-normal-al', 'lucro-real-trimestral', 'lucro-presumido', 'planejamento-anual'
-  ];
-
-  const pessoalCalculators = [
-    'rescisao', 'irpf', 'irrf-mensal', 'provisao-mensal', 'custo-funcionario', 
-    'fgts', 'ferias-abono', 'salario-liquido', 'estabilidade-provisoria', 'hora-trabalhada'
-  ];
-
-  const gestaoCalculators = [
-    'dre-gerencial', 'break-even', 'markup', 'liquidez-corrente', 'liquidez-seca', 
-    'liquidez-geral', 'liquidez-imediata', 'depreciacao', 'capital-giro', 'ciclo-financeiro', 'custo-capital'
-  ];
-  
   // Dados do Escritório - Restringe a logo se o módulo 'branding' estiver bloqueado
   const isBrandingBlocked = isModuloBloqueado('branding');
   const officeLogo = !isBrandingBlocked ? userData?.officeLogo : null;
   const officeName = userData?.officeData?.companyName || userData?.nomeEscritorio || 'Calc.';
   const officeLabel = userData?.officeData?.companyName ? 'Escritório ativo' : 'Portal do contador';
 
-  const menuItems: MenuItem[] = [
-    { id: 'dashboard', label: 'Painel', icon: LayoutGrid },
+  const menuSections: MenuSection[] = [
     {
-      id: 'work-group',
-      label: 'Central de Trabalho',
-      icon: CalendarRange,
-      children: [
-        { id: 'central-trabalho', label: 'Visão geral', icon: CalendarRange },
+      id: 'operacao',
+      title: 'Operação',
+      items: [
+        { id: 'dashboard', label: 'Painel', icon: LayoutGrid },
+        { id: 'central-trabalho', label: 'Central de Trabalho', icon: CalendarRange },
         { id: 'obrigacoes', label: 'Obrigações', icon: CheckSquare },
         { id: 'processos', label: 'Processos', icon: Layers },
         { id: 'tarefas-escritorio', label: 'Tarefas', icon: ClipboardList },
+        { id: 'solicitacoes-documentos', label: 'Solicitações', icon: FileUp },
       ],
     },
-    { id: 'monitor-fiscal', label: 'Monitor Fiscal', icon: ShieldCheck },
     {
-      id: 'audit-group',
-      label: 'Auditoria',
-      icon: ScanSearch,
-      children: [
-        { id: 'auditoria-icms-st-al', label: 'Entradas - Alagoas', icon: Receipt },
+      id: 'fiscal-calculos',
+      title: 'Fiscal & Cálculos',
+      items: [
+        { id: 'monitor-fiscal', label: 'Monitor Fiscal', icon: ShieldCheck },
+        { id: 'auditoria-icms-st-al', label: 'Auditoria — Alagoas', icon: ScanSearch },
+        {
+          id: 'calculators-group',
+          label: 'Calculadoras',
+          icon: Calculator,
+          children: [
+            { id: 'calculadoraFiscal', label: 'Fiscais', icon: Receipt },
+            { id: 'calculadoraPessoal', label: 'DP / Pessoal', icon: Contact },
+            { id: 'gestaoAvancada', label: 'Gestão / Contábil', icon: BarChart3 },
+            { id: 'reports', label: 'Relatórios', icon: FileText },
+          ],
+        },
+        { id: 'ferramentas-pdf', label: 'Utilitários', icon: Zap },
       ],
     },
-    { id: 'solicitacoes-documentos', label: 'Solicitações', icon: FileUp },
-    { 
-      id: 'calculators-group', 
-      label: 'Calculadoras', 
-      icon: Calculator,
-      children: [
-        { id: 'calculadoraFiscal', label: 'Fiscais', icon: Receipt },
-        { id: 'calculadoraPessoal', label: 'DP / Pessoal', icon: Contact },
-        { id: 'gestaoAvancada', label: 'Gestão / Contábil', icon: BarChart3 },
-        { id: 'reports', label: 'Relatórios', icon: FileText },
-      ]
-    },
-    { id: 'financeiro', label: 'Financeiro', icon: DollarSign },
-    { 
-      id: 'utilities-group', 
-      label: 'Utilidades', 
-      icon: Zap,
-      children: [
-        { id: 'ferramentas-pdf', label: 'Utilitários de Escritório', icon: FileText },
-      ]
-    },
-    { 
-      id: 'registration-group', 
-      label: 'Cadastros', 
-      icon: Users,
-      children: [
-        { id: 'profile', label: 'Perfil Escritório', icon: User },
-        { id: 'clientes', label: 'Clientes', icon: Users },
+    {
+      id: 'gestao',
+      title: 'Gestão',
+      items: [
+        { id: 'financeiro', label: 'Financeiro', icon: DollarSign },
+        { id: 'clientes', label: 'Clientes', icon: Building2 },
         { id: 'equipe', label: 'Equipe', icon: Users },
-        { id: 'departamentos', label: 'Departamentos', icon: Users },
-      ]
+        { id: 'departamentos', label: 'Departamentos', icon: Briefcase },
+        { id: 'profile', label: 'Perfil Escritório', icon: Settings },
+      ],
     },
   ];
 
@@ -137,89 +186,122 @@ export const Sidebar: React.FC<SidebarProps> = ({
       children: [
         { id: 'pricing', label: 'Planos', icon: CreditCard },
         { id: 'minha-assinatura', label: 'Minha Assinatura', icon: Receipt },
-      ]
+      ],
     },
-    { 
-      id: 'suporte', 
-      label: 'Suporte', 
+    {
+      id: 'suporte',
+      label: 'Suporte',
       icon: HelpCircle,
       children: [
         { id: 'central-ajuda', label: 'Central de ajuda', icon: HelpCircle },
         { id: 'base-juridica', label: 'Base jurídica', icon: FileText },
         { id: 'guias-manuais', label: 'Guias e manuais', icon: BookOpen },
-      ]
+      ],
     },
   ];
 
+  const isLeafItemActive = (itemId: string): boolean => {
+    if (currentPage === itemId) return true;
+    if (itemId === 'calculadoraFiscal' && FISCAL_CALCULATORS.includes(currentPage)) return true;
+    if (itemId === 'calculadoraPessoal' && PESSOAL_CALCULATORS.includes(currentPage)) return true;
+    if (itemId === 'gestaoAvancada' && GESTAO_CALCULATORS.includes(currentPage)) return true;
+    return false;
+  };
+
   const renderMenuItem = (item: MenuItem, isChild = false) => {
-    const isExpanded = expandedSections[item.id];
-    const hasChildren = item.children && item.children.length > 0;
-    const isChildActive = hasChildren && item.children?.some(child => 
-      currentPage === child.id || 
-      (child.id === 'calculadoraFiscal' && fiscalCalculators.includes(currentPage)) ||
-      (child.id === 'calculadoraPessoal' && pessoalCalculators.includes(currentPage)) ||
-      (child.id === 'gestaoAvancada' && gestaoCalculators.includes(currentPage)) ||
-      (child.id === 'clientes' && ['equipe', 'departamentos'].includes(currentPage))
+    const hasChildren = Boolean(item.children && item.children.length > 0);
+    const isChildActive = Boolean(
+      hasChildren && item.children?.some(child => isLeafItemActive(child.id)),
     );
-    const isActive = currentPage === item.id || isChildActive;
+    const isExpanded = Boolean(expandedSections[item.id] || isChildActive);
+    const isActive = !hasChildren ? isLeafItemActive(item.id) : isChildActive;
     const isBlocked = !hasChildren && isModuloBloqueado(item.id);
     const Icon = item.icon;
 
     return (
       <div key={item.id} className="flex flex-col">
         <button
+          type="button"
           onClick={() => {
             if (isBlocked) {
               onNavigate('pricing');
               return;
             }
-            hasChildren ? toggleSection(item.id) : onNavigate(item.id as Page);
+            if (hasChildren) {
+              toggleSection(item.id);
+            } else {
+              onNavigate(item.id as Page);
+            }
           }}
-          className={`w-full flex items-center rounded-lg transition-all duration-200 group relative
-            ${!isSidebarOpen ? 'justify-center p-2.5' : `gap-2.5 px-3 py-2.5 ${isChild ? 'pl-8' : ''}`}
-            ${isActive && !hasChildren
-              ? 'bg-blue-600 text-white shadow-md shadow-blue-200' 
-              : isChildActive
-                ? 'bg-blue-50 text-blue-700'
-                : isBlocked
-                  ? 'text-slate-400 cursor-not-allowed opacity-80'
-                  : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+          className={`w-full flex items-center rounded-md transition-colors duration-150 group relative
+            ${!isSidebarOpen ? 'justify-center p-2.5' : `gap-2.5 px-3 py-2 ${isChild ? 'pl-9 py-1.5' : ''}`}
+            ${
+              isActive && !hasChildren
+                ? 'bg-blue-50 text-blue-700 font-semibold'
+                : isChildActive
+                  ? 'bg-slate-100/80 text-slate-900 font-semibold'
+                  : isBlocked
+                    ? 'text-slate-400 cursor-not-allowed opacity-80 font-medium'
+                    : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 font-medium'
             }
           `}
         >
-          <div className="relative">
-            <Icon size={isChild ? 15 : 17} className={isActive ? (hasChildren ? 'text-blue-600' : 'text-white') : isBlocked ? 'text-slate-300' : 'text-slate-400 group-hover:text-slate-600'} />
+          {/* Indicador lateral sutil para item ativo */}
+          {isActive && !hasChildren && isSidebarOpen && (
+            <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-blue-600" />
+          )}
+
+          <div className="relative shrink-0">
+            <Icon
+              size={isChild ? 15 : 16}
+              strokeWidth={isActive ? 2 : 1.75}
+              className={
+                isActive && !hasChildren
+                  ? 'text-blue-600'
+                  : isChildActive
+                    ? 'text-slate-700'
+                    : isBlocked
+                      ? 'text-slate-300'
+                      : 'text-slate-400 group-hover:text-slate-600'
+              }
+            />
             {isBlocked && (
               <div className="absolute -top-1 -right-1 size-2.5 bg-amber-500 rounded-full border-2 border-white flex items-center justify-center">
                 <Lock size={6} className="text-white" fill="white" />
               </div>
             )}
           </div>
-          
+
           {isSidebarOpen && (
             <div className="flex-1 flex items-center justify-between overflow-hidden">
-              <span className={`text-xs font-bold truncate ${isActive ? 'text-blue-700' : isBlocked ? 'text-slate-400 italic' : ''} ${isActive && !hasChildren ? 'text-white' : ''}`}>
+              <span
+                className={`truncate ${isChild ? 'text-[12.5px]' : 'text-[13px]'} ${
+                  isBlocked ? 'text-slate-400 italic' : ''
+                }`}
+              >
                 {item.label}
               </span>
-              {isBlocked && (
-                <Lock size={12} className="text-amber-500 ml-2 shrink-0" />
-              )}
-              {hasChildren && !isBlocked && (
-                isExpanded ? <ChevronDown size={14} className="text-slate-400" /> : <ChevronRight size={14} className="text-slate-400" />
-              )}
+              {isBlocked && <Lock size={12} className="text-amber-500 ml-2 shrink-0" />}
+              {hasChildren &&
+                !isBlocked &&
+                (isExpanded ? (
+                  <ChevronDown size={14} className="text-slate-400 shrink-0" />
+                ) : (
+                  <ChevronRight size={14} className="text-slate-400 shrink-0" />
+                ))}
             </div>
           )}
 
           {!isSidebarOpen && (
-            <div className="absolute left-full ml-3 px-2.5 py-1.5 bg-slate-900 text-white text-[9px] font-bold rounded-md opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 shadow-xl">
+            <div className="absolute left-full ml-3 px-2.5 py-1.5 bg-slate-900 text-white text-xs font-medium rounded-md opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 shadow-lg">
               {item.label}
             </div>
           )}
         </button>
 
         {isSidebarOpen && hasChildren && isExpanded && (
-          <div className="mt-1 space-y-0.5">
-            {item.children?.map(child => renderMenuItem({ ...child, icon: child.icon }, true))}
+          <div className="mt-0.5 space-y-0.5">
+            {item.children?.map(child => renderMenuItem(child, true))}
           </div>
         )}
       </div>
@@ -228,21 +310,38 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const sidebarContent = (
     <>
-      <div className={`h-20 flex items-center mb-1 shrink-0 ${!isSidebarOpen ? 'justify-center w-[68px]' : 'px-5'}`}>
-        <div className={`flex items-center ${isSidebarOpen ? 'gap-2.5' : 'justify-center'} overflow-hidden`}>
-          <div className="size-11 rounded-none flex items-center justify-center shrink-0 overflow-hidden">
+      {/* Cabeçalho do Escritório */}
+      <div
+        className={`h-16 flex items-center border-b border-slate-200/80 shrink-0 ${
+          !isSidebarOpen ? 'justify-center w-[68px]' : 'px-4'
+        }`}
+      >
+        <div
+          className={`flex items-center ${
+            isSidebarOpen ? 'gap-2.5' : 'justify-center'
+          } overflow-hidden`}
+        >
+          <div className="size-9 rounded-lg flex items-center justify-center shrink-0 overflow-hidden bg-white border border-slate-200/80 p-1">
             {officeLogo ? (
-              <img src={officeLogo} alt="Logo Escritório" className="max-w-full max-h-full object-contain" />
+              <img
+                src={officeLogo}
+                alt="Logo Escritório"
+                className="max-w-full max-h-full object-contain"
+              />
             ) : (
-              <img src="/logo.svg" alt="Logo Calc" className="max-w-full max-h-full object-contain" />
+              <img
+                src="/logo.svg"
+                alt="Logo Calc"
+                className="max-w-full max-h-full object-contain"
+              />
             )}
           </div>
           {isSidebarOpen && (
             <div className="flex flex-col min-w-0">
-              <span className="text-[11px] font-bold text-slate-800 leading-tight truncate">
+              <span className="text-[13px] font-semibold text-slate-900 leading-tight truncate">
                 {officeName}
               </span>
-              <span className="text-[8px] font-semibold text-slate-400 tracking-tight whitespace-nowrap">
+              <span className="text-[11px] font-medium text-slate-500 leading-tight truncate mt-0.5">
                 {officeLabel}
               </span>
             </div>
@@ -250,23 +349,41 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 space-y-0.5 custom-scrollbar">
-        {menuItems.map(item => renderMenuItem(item))}
+      {/* Navegação em 3 Grupos (Operação, Fiscal & Cálculos, Gestão) */}
+      <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 space-y-5 custom-scrollbar">
+        {menuSections.map((section, idx) => (
+          <div key={section.id}>
+            {isSidebarOpen ? (
+              <div className="px-3 mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                {section.title}
+              </div>
+            ) : (
+              idx > 0 && <div className="h-px bg-slate-200/80 mx-1.5 mb-2.5" />
+            )}
+            <div className="space-y-0.5">{section.items.map(item => renderMenuItem(item))}</div>
+          </div>
+        ))}
       </div>
 
-      <div className="px-2.5 py-2 border-t border-slate-100 space-y-0.5">
+      {/* Rodapé: Assinatura, Suporte e Sair */}
+      <div className="px-3 py-2.5 border-t border-slate-200/80 space-y-0.5">
         {bottomMenuItems.map(item => renderMenuItem(item))}
       </div>
 
-      <div className={`p-2.5 border-t border-slate-100 ${!isSidebarOpen ? 'w-[68px] flex justify-center' : ''}`}>
+      <div
+        className={`p-3 border-t border-slate-200/80 ${
+          !isSidebarOpen ? 'w-[68px] flex justify-center' : ''
+        }`}
+      >
         <button
+          type="button"
           onClick={() => auth.signOut()}
-          className={`w-full flex items-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 transition-all duration-200
-            ${!isSidebarOpen ? 'justify-center p-2' : 'gap-2.5 px-3 py-1.5'}
+          className={`w-full flex items-center rounded-md text-slate-500 hover:bg-red-50 hover:text-red-600 transition-colors duration-150
+            ${!isSidebarOpen ? 'justify-center p-2' : 'gap-2.5 px-3 py-2'}
           `}
         >
-          <LogOut size={15} />
-          {isSidebarOpen && <span className="text-[11px] font-semibold">Sair</span>}
+          <LogOut size={15} strokeWidth={1.75} />
+          {isSidebarOpen && <span className="text-[12.5px] font-medium">Sair</span>}
         </button>
       </div>
     </>
@@ -276,7 +393,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <>
       {/* Sidebar Desktop (md+) */}
       <aside
-        className={`fixed left-0 top-0 h-full bg-white border-r border-slate-200 z-40 transition-all duration-300 ${isSidebarOpen ? 'w-[190px]' : 'w-[68px]'} hidden md:flex flex-col ${className || ''}`}
+        className={`fixed left-0 top-0 h-full bg-[#FBFBFB] border-r border-slate-200/90 z-40 transition-all duration-300 ${
+          isSidebarOpen ? 'w-[236px]' : 'w-[68px]'
+        } hidden md:flex flex-col ${className || ''}`}
       >
         {sidebarContent}
       </aside>
@@ -291,7 +410,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Sidebar Mobile Drawer */}
       <aside
-        className={`fixed left-0 top-0 h-full bg-white border-r border-slate-200 z-50 flex flex-col md:hidden transition-transform duration-300 w-[220px] ${
+        className={`fixed left-0 top-0 h-full bg-[#FBFBFB] border-r border-slate-200/90 z-50 flex flex-col md:hidden transition-transform duration-300 w-[252px] ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         } ${className || ''}`}
       >
