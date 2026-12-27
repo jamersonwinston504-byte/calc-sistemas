@@ -20,6 +20,7 @@ import PortalNotificationCenter from '../components/PortalNotificationCenter';
 import WhatsAppIcon from '../components/WhatsAppIcon';
 import { formatCompetenciaBR, formatDataBR, formatTituloObrigacao } from '../utils/portalFormatters';
 import { statusHistoricoObrigacao, type StatusHistoricoObrigacao } from '../utils/obrigacaoStatus';
+import { registrarCienciaDocumento } from '../utils/cienciaPortal';
 
 const CalculadorasPortal = lazy(() => import('../components/CalculadorasPortal'));
 const SolicitacoesDocumentosPortal = lazy(() => import('../components/SolicitacoesDocumentosPortal'));
@@ -868,7 +869,10 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                                               href={t.linkDocumento}
                                               target="_blank"
                                               rel="noreferrer"
-                                              onClick={event => event.stopPropagation()}
+                                              onClick={event => {
+                                                event.stopPropagation();
+                                                void registrarCienciaDocumento(t, activeClienteData?.nomeEmpresa);
+                                              }}
                                               className="p-1.5 text-[#747775] hover:text-[var(--m3-primary)] hover:bg-[var(--m3-surface-low)] rounded-full transition-colors"
                                               title="Ver documento"
                                             >
@@ -932,7 +936,16 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                                         </a>
                                       )}
                                       {t.linkDocumento && (
-                                        <a href={t.linkDocumento} target="_blank" rel="noreferrer" onClick={event => event.stopPropagation()} className="p-2 bg-[var(--m3-surface-low)] text-[var(--m3-on-surface-variant)] rounded-full">
+                                        <a
+                                          href={t.linkDocumento}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                          onClick={event => {
+                                            event.stopPropagation();
+                                            void registrarCienciaDocumento(t, activeClienteData?.nomeEmpresa);
+                                          }}
+                                          className="p-2 bg-[var(--m3-surface-low)] text-[var(--m3-on-surface-variant)] rounded-full"
+                                        >
                                           <ExternalLink size={14} />
                                         </a>
                                       )}

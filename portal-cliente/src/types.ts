@@ -11,6 +11,9 @@ export interface TributoCalendario {
   status: 'pendente' | 'em_andamento' | 'aguardando_cliente' | 'concluido' | 'pago' | 'atrasado';
   pagoPeloCliente?: boolean;
   dataPagamentoCliente?: any;
+  lidoEm?: string;
+  lidoPor?: string;
+  ipLeitura?: string;
   comprovanteUrl: string | null;
   comprovantePath: string | null;
   comprovanteNome?: string | null;
