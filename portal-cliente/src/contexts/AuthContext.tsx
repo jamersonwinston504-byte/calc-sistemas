@@ -77,10 +77,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                   const userData = officeSnap.data();
                   const offData = userData.officeData || {};
                   const personalData = userData.personalData || {};
-                  console.log('Office Snap Data:', userData);
-                  
+                  const validThemes = new Set(['blue', 'red', 'purple', 'green', 'pink', 'orange', 'gray']);
+                  const resolvedTheme = typeof userData.appTheme === 'string' && validThemes.has(userData.appTheme)
+                    ? userData.appTheme
+                    : 'blue';
+                  document.documentElement.dataset.appTheme = resolvedTheme;
+                  try {
+                    window.localStorage.setItem('calc-portal-theme', resolvedTheme);
+                  } catch {
+                    // Ignora falha de localStorage em navegação restrita
+                  }
+
                   setOfficeData({
                     ...offData,
+                    appTheme: resolvedTheme,
                     companyName: offData.companyName || offData.officeName || offData.nomeEscritorio || offData.razaoSocial || userData.nomeEscritorio || personalData.officeName || 'Escritório Contábil',
                     cnpj: offData.cnpj || userData.cnpj || '',
                     email: offData.email || personalData.email || userData.email || '',

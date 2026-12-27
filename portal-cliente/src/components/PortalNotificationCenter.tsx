@@ -265,77 +265,87 @@ export default function PortalNotificationCenter({
     <div ref={containerRef} className="relative">
       <button
         onClick={() => setOpen(value => !value)}
-        className="relative flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-500 transition hover:bg-slate-100 hover:text-blue-600"
+        className="relative flex h-10 w-10 items-center justify-center rounded-full bg-[var(--m3-surface-low)] text-[var(--m3-on-surface-variant)] transition hover:bg-[var(--m3-surface-container)] hover:text-[var(--m3-primary)]"
         title="Notificações"
         aria-label={`Notificações${unreadCount ? `, ${unreadCount} não lidas` : ''}`}
         aria-expanded={open}
       >
         <Bell size={18} />
         {unreadCount > 0 && (
-          <span className="absolute -right-1.5 -top-1.5 flex min-h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-rose-500 px-1 text-[10px] font-bold text-white">
+          <span className="absolute -right-0.5 -top-0.5 flex min-h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-[var(--m3-error)] px-1 text-[10px] font-bold text-white tabular-nums">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="fixed inset-x-3 top-20 z-[120] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl sm:absolute sm:inset-auto sm:right-0 sm:top-12 sm:w-[390px]">
-          <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-4">
+        <div className="fixed inset-x-3 top-20 z-[120] overflow-hidden rounded-2xl border-0 bg-white shadow-[0_8px_28px_rgba(15,23,42,0.14)] sm:absolute sm:inset-auto sm:right-0 sm:top-12 sm:w-[390px]">
+          <div className="flex items-center justify-between gap-4 border-b border-[#eef2f6] px-5 py-4">
             <div>
-              <h2 className="text-base font-bold text-slate-900">Notificações</h2>
-              <p className="mt-0.5 text-xs text-slate-500">{unreadCount ? `${unreadCount} não lida${unreadCount === 1 ? '' : 's'}` : 'Tudo visualizado'}</p>
-              {syncError && <p className="mt-1 text-[10px] font-semibold text-amber-600">Sincronização pendente · salvo neste dispositivo</p>}
+              <h2 className="text-[15px] font-semibold text-[var(--m3-on-surface)]">Notificações</h2>
+              <p className="mt-0.5 text-xs text-[var(--m3-on-surface-variant)] tabular-nums">
+                {unreadCount ? `${unreadCount} não lida${unreadCount === 1 ? '' : 's'}` : 'Tudo visualizado'}
+              </p>
+              {syncError && <p className="mt-1 text-[11px] font-medium text-[var(--m3-warning)]">Sincronização pendente · salvo neste dispositivo</p>}
             </div>
             <div className="flex items-center gap-1">
               {unreadCount > 0 && (
-                <button onClick={markAllRead} className="rounded-lg p-2 text-slate-500 hover:bg-blue-50 hover:text-blue-600" title="Marcar todas como lidas">
-                  <CheckCheck size={18} />
+                <button
+                  onClick={markAllRead}
+                  className="rounded-full p-2 text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-primary-container)] hover:text-[var(--m3-on-primary-container)] transition-colors"
+                  title="Marcar todas como lidas"
+                >
+                  <CheckCheck size={17} />
                 </button>
               )}
-              <button onClick={() => setOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Fechar notificações">
-                <X size={18} />
+              <button
+                onClick={() => setOpen(false)}
+                className="rounded-full p-2 text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-low)] transition-colors"
+                aria-label="Fechar notificações"
+              >
+                <X size={17} />
               </button>
             </div>
           </div>
 
-          <div className="max-h-[min(65vh,520px)] overflow-y-auto">
+          <div className="max-h-[min(65vh,520px)] overflow-y-auto custom-scrollbar">
             {notifications.length === 0 ? (
               <div className="px-6 py-12 text-center">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-                  <CheckCheck size={24} />
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--m3-success-container)] text-[var(--m3-success)]">
+                  <CheckCheck size={22} />
                 </div>
-                <p className="mt-4 text-sm font-bold text-slate-800">Nenhuma notificação</p>
-                <p className="mt-1 text-xs text-slate-500">Novos vencimentos, documentos e processos aparecerão aqui.</p>
+                <p className="mt-3.5 text-sm font-semibold text-[var(--m3-on-surface)]">Nenhuma notificação</p>
+                <p className="mt-1 text-xs text-[var(--m3-on-surface-variant)]">Novos vencimentos, documentos e processos aparecerão aqui.</p>
               </div>
             ) : (
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-[#f1f5f9]">
                 {notifications.map(notification => {
                   const Icon = iconFor(notification.type);
                   const unread = !readIds.includes(notification.id);
                   const colors = notification.type === 'danger'
-                    ? 'bg-rose-50 text-rose-600'
+                    ? 'bg-[var(--m3-error-container)] text-[var(--m3-error)]'
                     : notification.type === 'warning'
-                      ? 'bg-amber-50 text-amber-700'
+                      ? 'bg-[var(--m3-warning-container)] text-[var(--m3-warning)]'
                       : notification.type === 'document'
-                        ? 'bg-blue-50 text-blue-600'
+                        ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
                         : notification.type === 'request'
                           ? 'bg-violet-50 text-violet-700'
-                        : 'bg-emerald-50 text-emerald-700';
+                          : 'bg-[var(--m3-success-container)] text-[var(--m3-success)]';
                   return (
                     <button
                       key={notification.id}
                       onClick={() => openNotification(notification)}
-                      className={`flex w-full gap-3 px-5 py-4 text-left transition hover:bg-slate-50 ${unread ? 'bg-blue-50/30' : 'bg-white'}`}
+                      className={`flex w-full gap-3 px-5 py-3.5 text-left transition hover:bg-[var(--m3-surface)] ${unread ? 'bg-[var(--m3-primary-container)]/20' : 'bg-white'}`}
                     >
-                      <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${colors}`}>
-                        <Icon size={18} />
+                      <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${colors}`}>
+                        <Icon size={17} />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start gap-2">
-                          <p className="flex-1 text-sm font-bold text-slate-900">{notification.title}</p>
-                          {unread && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue-600" />}
+                          <p className="flex-1 text-xs font-semibold text-[var(--m3-on-surface)] leading-snug">{notification.title}</p>
+                          {unread && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[var(--m3-primary)]" />}
                         </div>
-                        <p className="mt-1 text-xs leading-relaxed text-slate-500">{notification.description}</p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-[var(--m3-on-surface-variant)]">{notification.description}</p>
                       </div>
                     </button>
                   );

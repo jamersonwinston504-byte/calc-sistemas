@@ -85,27 +85,25 @@ export default function UploadComprovante({ tributoId, comprovanteUrl, collectio
           href={comprovanteUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 px-3 py-2 bg-white text-emerald-700 rounded-lg text-xs font-bold hover:bg-emerald-50 transition-all border border-emerald-200"
+          className="inline-flex items-center gap-1.5 px-3.5 h-9 bg-white text-[var(--m3-success)] rounded-full text-xs font-semibold hover:bg-[var(--m3-surface-low)] transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
         >
-          <ExternalLink size={14} />
+          <ExternalLink size={13} />
           Ver comprovante
         </a>
       ) : (
         <button
           onClick={() => inputRef.current?.click()}
           disabled={progresso !== null}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-900 text-white rounded-lg text-xs font-bold hover:bg-blue-600 transition-all shadow-sm disabled:opacity-60 group"
+          className="m3-btn-filled h-9 px-4 text-xs"
         >
           {progresso !== null ? (
             <>
               <Loader2 size={13} className="animate-spin" />
-              <span className="animate-pulse">Fazendo Upload ({progresso}%)</span>
+              <span className="tabular-nums">Enviando ({progresso}%)</span>
             </>
           ) : (
             <>
-              <div className="p-1 bg-white/20 rounded-md group-hover:scale-110 transition-transform">
-                <Paperclip size={12} />
-              </div>
+              <Paperclip size={13} />
               Anexar comprovante
             </>
           )}
@@ -113,21 +111,21 @@ export default function UploadComprovante({ tributoId, comprovanteUrl, collectio
       )}
 
       {progresso !== null && (
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200" aria-label={`Envio em ${progresso}%`}>
-          <div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${progresso}%` }} />
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/70" aria-label={`Envio em ${progresso}%`}>
+          <div className="h-full rounded-full bg-[var(--m3-primary)] transition-all" style={{ width: `${progresso}%` }} />
         </div>
       )}
 
       {sucesso && !comprovanteUrl && (
-        <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700" aria-live="polite">
+        <div className="flex items-center gap-2 text-xs font-medium text-[var(--m3-success)]" aria-live="polite">
           <CheckCircle2 size={14} /> Comprovante enviado com sucesso.
         </div>
       )}
 
       {erro && (
-        <div className="flex items-center gap-2 mt-2 px-3 py-2 bg-rose-50 rounded-lg border border-rose-100" role="alert">
-           <X size={14} className="text-rose-600 shrink-0" />
-           <p className="text-xs text-rose-700 font-semibold">{erro}</p>
+        <div className="flex items-center gap-2 mt-2 px-3 py-2 bg-[var(--m3-error-container)] rounded-xl" role="alert">
+          <X size={14} className="text-[var(--m3-error)] shrink-0" />
+          <p className="text-xs text-[var(--m3-error)] font-medium">{erro}</p>
         </div>
       )}
     </div>

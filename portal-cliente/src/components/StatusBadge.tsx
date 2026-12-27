@@ -4,13 +4,13 @@ interface StatusBadgeProps {
 
 export default function StatusBadge({ status }: StatusBadgeProps) {
   const map = {
-    pago:     { label: 'Pago',     cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-    atrasado: { label: 'Atrasado', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
-    pendente: { label: 'Pendente', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+    pago: { label: 'Pago', cls: 'bg-[var(--m3-success-container)] text-[var(--m3-success)]' },
+    atrasado: { label: 'Atrasado', cls: 'bg-[var(--m3-error-container)] text-[var(--m3-error)]' },
+    pendente: { label: 'Pendente', cls: 'bg-[var(--m3-warning-container)] text-[var(--m3-warning)]' },
   };
   const { label, cls } = map[status];
   return (
-    <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full border ${cls}`}>
+    <span className={`inline-flex items-center px-2.5 py-0.5 text-[11px] font-medium rounded-full ${cls}`}>
       {label}
     </span>
   );

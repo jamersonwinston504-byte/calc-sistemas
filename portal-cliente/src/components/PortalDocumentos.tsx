@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  AlertTriangle, ArrowUpDown, Building2, CalendarClock, Download, ExternalLink,
+  AlertTriangle, Building2, CalendarClock, Download, ExternalLink,
   FileCheck2, FileText, FolderOpen, Search, Upload,
 } from 'lucide-react';
 import type { SolicitacaoDocumento } from '../types';
@@ -65,10 +65,10 @@ function expirationInfo(date?: string | null) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const days = Math.round((expiration.getTime() - today.getTime()) / 86400000);
-  if (days < 0) return { days, label: 'Vencido', cls: 'border-rose-200 bg-rose-50 text-rose-700' };
-  if (days === 0) return { days, label: 'Vence hoje', cls: 'border-amber-200 bg-amber-50 text-amber-700' };
-  if (days <= 30) return { days, label: `${days} dia${days === 1 ? '' : 's'}`, cls: 'border-amber-200 bg-amber-50 text-amber-700' };
-  return { days, label: new Date(`${date}T00:00:00`).toLocaleDateString('pt-BR'), cls: 'border-slate-200 bg-slate-50 text-slate-600' };
+  if (days < 0) return { days, label: 'Vencido', cls: 'bg-[var(--m3-error-container)] text-[var(--m3-error)]' };
+  if (days === 0) return { days, label: 'Vence hoje', cls: 'bg-[var(--m3-warning-container)] text-[var(--m3-warning)]' };
+  if (days <= 30) return { days, label: `${days} dia${days === 1 ? '' : 's'}`, cls: 'bg-[var(--m3-warning-container)] text-[var(--m3-warning)]' };
+  return { days, label: new Date(`${date}T00:00:00`).toLocaleDateString('pt-BR'), cls: 'bg-[var(--m3-surface-low)] text-[var(--m3-on-surface-variant)]' };
 }
 
 export default function PortalDocumentos({ documentos, solicitacoes }: Props) {
@@ -138,95 +138,142 @@ export default function PortalDocumentos({ documentos, solicitacoes }: Props) {
 
   return (
     <div className="space-y-5">
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-        <div>
-          <p className="text-xs font-bold text-blue-600">PASTA DIGITAL</p>
-          <h3 className="mt-1 text-xl font-bold text-slate-900">Documentos da empresa</h3>
-          <p className="mt-1 text-sm text-slate-500">Encontre arquivos compartilhados pelo escritório e acompanhe documentos enviados por você.</p>
-        </div>
-        <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
-          <div className="rounded-lg border border-blue-100 bg-blue-50 p-3 sm:p-4">
-            <p className="text-[10px] font-bold text-blue-600 sm:text-xs">Disponíveis</p>
-            <p className="mt-1 text-xl font-bold text-blue-900 sm:text-2xl">{officeItems.length}</p>
+      {/* Faixa Unificada de KPIs M3 */}
+      <div className="m3-kpi-strip">
+        <div className="grid grid-cols-3 divide-x divide-[#eef2f6]">
+          <div className="p-4 sm:p-5">
+            <p className="text-xs font-medium text-[#747775]">Disponíveis</p>
+            <p className="mt-1.5 text-[24px] font-bold tracking-tight text-[var(--m3-primary)] tabular-nums">{officeItems.length}</p>
           </div>
-          <div className={`rounded-lg border p-3 sm:p-4 ${expiring ? 'border-amber-100 bg-amber-50' : 'border-emerald-100 bg-emerald-50'}`}>
-            <p className={`text-[10px] font-bold sm:text-xs ${expiring ? 'text-amber-600' : 'text-emerald-600'}`}>Validade</p>
-            <p className={`mt-1 text-xl font-bold sm:text-2xl ${expiring ? 'text-amber-900' : 'text-emerald-900'}`}>{expiring}</p>
+          <div className="p-4 sm:p-5">
+            <p className="text-xs font-medium text-[#747775]">A vencer / vencidos</p>
+            <p className={`mt-1.5 text-[24px] font-bold tracking-tight tabular-nums ${expiring ? 'text-[var(--m3-warning)]' : 'text-[var(--m3-success)]'}`}>
+              {expiring}
+            </p>
           </div>
-          <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 sm:p-4">
-            <p className="text-[10px] font-bold text-slate-500 sm:text-xs">Categorias</p>
-            <p className="mt-1 text-xl font-bold text-slate-800 sm:text-2xl">{totalCategories}</p>
+          <div className="p-4 sm:p-5">
+            <p className="text-xs font-medium text-[#747775]">Categorias</p>
+            <p className="mt-1.5 text-[24px] font-bold tracking-tight text-[var(--m3-on-surface)] tabular-nums">{totalCategories}</p>
           </div>
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-100 p-4 sm:px-6">
-          <div className="flex w-full overflow-x-auto rounded-lg bg-slate-100 p-1 sm:w-fit">
-            <button onClick={() => changeOrigin('escritorio')} className={`flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 py-2.5 text-xs font-bold transition sm:flex-none ${origem === 'escritorio' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500'}`}>
+      {/* Filtros e Grade */}
+      <div className="m3-card overflow-hidden">
+        <div className="border-b border-[#eef2f6] p-4 sm:px-5 space-y-3.5">
+          <div className="inline-flex w-full overflow-x-auto rounded-full bg-[var(--m3-surface-low)] p-1 sm:w-fit">
+            <button
+              type="button"
+              onClick={() => changeOrigin('escritorio')}
+              className={`flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-1.5 text-xs transition-all tabular-nums sm:flex-none ${
+                origem === 'escritorio'
+                  ? 'bg-white text-[var(--m3-primary)] font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
+                  : 'text-[var(--m3-on-surface-variant)] font-medium'
+              }`}
+            >
               <Building2 size={14} /> Escritório ({officeItems.length})
             </button>
-            <button onClick={() => changeOrigin('cliente')} className={`flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 py-2.5 text-xs font-bold transition sm:flex-none ${origem === 'cliente' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500'}`}>
+            <button
+              type="button"
+              onClick={() => changeOrigin('cliente')}
+              className={`flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-1.5 text-xs transition-all tabular-nums sm:flex-none ${
+                origem === 'cliente'
+                  ? 'bg-white text-[var(--m3-primary)] font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
+                  : 'text-[var(--m3-on-surface-variant)] font-medium'
+              }`}
+            >
               <Upload size={14} /> Enviados por mim ({clientItems.length})
             </button>
           </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-2 md:grid-cols-[1fr_190px_170px]">
-            <div className="relative">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input value={busca} onChange={event => setBusca(event.target.value)} placeholder="Buscar por nome, categoria ou solicitação..." className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-xs outline-none focus:border-blue-400 focus:bg-white" />
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-[minmax(0,1fr)_auto_auto]">
+            <div className="relative min-w-0">
+              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775] pointer-events-none" />
+              <input
+                value={busca}
+                onChange={event => setBusca(event.target.value)}
+                placeholder="Buscar por nome, categoria ou solicitação..."
+                className="m3-input-pill w-full pl-10 pr-4"
+              />
             </div>
-            <select value={categoria} onChange={event => setCategoria(event.target.value)} className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-600 outline-none focus:border-blue-400">
+            <select value={categoria} onChange={event => setCategoria(event.target.value)} className="m3-select-pill">
               <option value="todas">Todas as categorias</option>
               {categories.map(item => <option key={item} value={item}>{item}</option>)}
             </select>
-            <div className="relative">
-              <ArrowUpDown size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <select value={ordenacao} onChange={event => setOrdenacao(event.target.value as Ordenacao)} className="w-full appearance-none rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-xs font-semibold text-slate-600 outline-none focus:border-blue-400">
-                <option value="recentes">Mais recentes</option>
-                <option value="nome">Nome A–Z</option>
-                {origem === 'escritorio' && <option value="vencimento">Próximos do vencimento</option>}
-              </select>
-            </div>
+            <select value={ordenacao} onChange={event => setOrdenacao(event.target.value as Ordenacao)} className="m3-select-pill">
+              <option value="recentes">Mais recentes</option>
+              <option value="nome">Nome A–Z</option>
+              {origem === 'escritorio' && <option value="vencimento">Próximos do vencimento</option>}
+            </select>
           </div>
         </div>
 
         {filtered.length === 0 ? (
           <div className="px-6 py-16 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-slate-50 text-slate-300"><FolderOpen size={28} /></div>
-            <p className="mt-4 font-bold text-slate-800">{busca || categoria !== 'todas' ? 'Nenhum documento encontrado' : origem === 'escritorio' ? 'Nenhum documento compartilhado' : 'Nenhum documento enviado'}</p>
-            <p className="mt-1 text-sm text-slate-500">{busca || categoria !== 'todas' ? 'Altere os filtros ou tente outro termo.' : origem === 'escritorio' ? 'Os arquivos liberados pelo escritório aparecerão aqui.' : 'Os documentos respondidos nas solicitações aparecerão aqui.'}</p>
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--m3-surface-low)] text-[#747775]">
+              <FolderOpen size={24} />
+            </div>
+            <p className="mt-3.5 text-sm font-semibold text-[var(--m3-on-surface)]">
+              {busca || categoria !== 'todas' ? 'Nenhum documento encontrado' : origem === 'escritorio' ? 'Nenhum documento compartilhado' : 'Nenhum documento enviado'}
+            </p>
+            <p className="mt-1 text-xs text-[#747775]">
+              {busca || categoria !== 'todas' ? 'Altere os filtros ou tente outro termo.' : origem === 'escritorio' ? 'Os arquivos liberados pelo escritório aparecerão aqui.' : 'Os documentos respondidos nas solicitações aparecerão aqui.'}
+            </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 p-4 sm:p-6 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3.5 p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-3">
             {filtered.map(item => {
               const expiration = expirationInfo(item.dataVencimento);
               const size = formatSize(item.tamanho);
               const created = dateLabel(item.criadoEm);
               return (
-                <article key={item.id} className="group flex min-h-44 flex-col rounded-xl border border-slate-200 bg-white p-4 transition hover:border-blue-200 hover:shadow-md">
+                <article key={item.id} className="group flex min-h-44 flex-col rounded-2xl bg-[var(--m3-surface)] p-4 transition-all hover:bg-[var(--m3-surface-low)]/80">
                   <div className="flex items-start justify-between gap-3">
-                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${item.origem === 'cliente' ? 'bg-violet-50 text-violet-600' : 'bg-blue-50 text-blue-600'}`}>
-                      {item.origem === 'cliente' ? <FileCheck2 size={20} /> : <FileText size={20} />}
+                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+                      item.origem === 'cliente'
+                        ? 'bg-violet-100 text-violet-700'
+                        : 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
+                    }`}>
+                      {item.origem === 'cliente' ? <FileCheck2 size={18} /> : <FileText size={18} />}
                     </div>
                     {expiration ? (
-                      <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[9px] font-bold ${expiration.cls}`}><CalendarClock size={11} /> {expiration.label}</span>
+                      <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium tabular-nums ${expiration.cls}`}>
+                        <CalendarClock size={11} /> {expiration.label}
+                      </span>
                     ) : (
-                      <span className="rounded-full border border-slate-100 bg-slate-50 px-2 py-1 text-[9px] font-bold text-slate-400">Uso permanente</span>
+                      <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#747775]">
+                        Uso permanente
+                      </span>
                     )}
                   </div>
                   <div className="mt-3 min-w-0 flex-1">
-                    <p className="line-clamp-2 text-sm font-bold leading-snug text-slate-800 group-hover:text-blue-700" title={item.nome}>{item.nome}</p>
-                    <p className="mt-1 text-[10px] font-bold text-slate-400">{item.categoria}</p>
-                    {item.contexto && <p className="mt-2 line-clamp-2 text-[11px] text-slate-500">Resposta para: {item.contexto}</p>}
-                    <div className="mt-2 flex flex-wrap gap-x-3 text-[10px] font-medium text-slate-400">
+                    <p className="line-clamp-2 text-sm font-semibold leading-snug text-[var(--m3-on-surface)] group-hover:text-[var(--m3-primary)] transition-colors" title={item.nome}>
+                      {item.nome}
+                    </p>
+                    <p className="mt-1 text-xs font-medium text-[#747775]">{item.categoria}</p>
+                    {item.contexto && <p className="mt-1.5 line-clamp-2 text-xs text-[var(--m3-on-surface-variant)]">Resposta para: {item.contexto}</p>}
+                    <div className="mt-2 flex flex-wrap gap-x-3 text-[11px] text-[#747775] tabular-nums">
                       {created && <span>Adicionado em {created}</span>}
                       {size && <span>{size}</span>}
                     </div>
                   </div>
-                  <div className="mt-4 flex gap-2 border-t border-slate-100 pt-3">
-                    <a href={item.url} target="_blank" rel="noopener noreferrer" className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-[10px] font-bold text-white transition hover:bg-blue-700"><ExternalLink size={13} /> Abrir</a>
-                    <a href={item.url} download={item.nome} className="inline-flex items-center justify-center rounded-lg border border-slate-200 px-3 py-2 text-slate-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600" title="Baixar documento"><Download size={14} /></a>
+                  <div className="mt-4 flex gap-2 border-t border-[#e5eaf2] pt-3">
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="m3-btn-filled flex-1 h-9 text-xs"
+                    >
+                      <ExternalLink size={13} /> Abrir
+                    </a>
+                    <a
+                      href={item.url}
+                      download={item.nome}
+                      className="m3-btn-outlined h-9 w-9 !p-0 shrink-0"
+                      title="Baixar documento"
+                    >
+                      <Download size={14} />
+                    </a>
                   </div>
                 </article>
               );
@@ -235,8 +282,11 @@ export default function PortalDocumentos({ documentos, solicitacoes }: Props) {
         )}
 
         {expiring > 0 && origem === 'escritorio' && (
-          <div className="flex items-start gap-2 border-t border-amber-100 bg-amber-50 px-5 py-3 text-xs text-amber-800">
-            <AlertTriangle size={15} className="mt-0.5 shrink-0" /> {expiring} documento{expiring === 1 ? '' : 's'} vencido{expiring === 1 ? '' : 's'} ou com vencimento nos próximos 30 dias. Fale com o escritório caso precise de renovação.
+          <div className="flex items-start gap-2.5 bg-[var(--m3-warning-container)] px-5 py-3 text-xs text-[#7A4100]">
+            <AlertTriangle size={15} className="mt-0.5 shrink-0" />
+            <span>
+              {expiring} documento{expiring === 1 ? '' : 's'} vencido{expiring === 1 ? '' : 's'} ou com vencimento nos próximos 30 dias. Fale com o escritório caso precise de renovação.
+            </span>
           </div>
         )}
       </div>

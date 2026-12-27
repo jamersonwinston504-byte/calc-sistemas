@@ -1,0 +1,94 @@
+name: Deploy Automático — Portal do Cliente (Hosting)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'portal-cliente/**'
+      - '.github/workflows/deploy-portal-cliente.yml'
+      - 'firebase.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-hosting-clientes-calc
+  cancel-in-progress: false
+
+jobs:
+  build_and_deploy_portal:
+    name: Build e Deploy Portal do Cliente (clientes-calc)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: portal-cliente/package-lock.json
+
+      - name: Autenticar no Google Cloud via Workload Identity Federation (OIDC)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER || 'projects/915696640798/locations/global/workloadIdentityPools/github-pool/providers/github-provider' }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT || 'github-hosting-deploy@calc-ca4f8.iam.gserviceaccount.com' }}
+          create_credentials_file: true
+
+      - name: Instalar dependências do Portal do Cliente
+        working-directory: portal-cliente
+        run: npm ci
+
+      - name: Gerar portal-cliente/.env a partir do app Web do Firebase (calc-ca4f8)
+        run: |
+          npx --yes firebase-tools@15 apps:sdkconfig WEB 1:915696640798:web:85d866bfaaf2f8a0f2df0f --json --project calc-ca4f8 | node -e "
+            const fs = require('fs');
+            const raw = fs.readFileSync(0, 'utf8');
+            let d;
+            try {
+              d = JSON.parse(raw);
+            } catch (err) {
+              console.error('Resposta inválida do Firebase CLI:', raw.slice(0, 400));
+              process.exit(1);
+            }
+            if (d.status === 'error' || d.error) {
+              console.error('Erro do Firebase CLI:', d.error || d.status);
+              process.exit(1);
+            }
+            const c = (d.result && d.result.sdkConfig) || d.sdkConfig || d;
+            if (!c.apiKey || !c.projectId || !c.appId) {
+              console.error('Configuração Web do Firebase incompleta.');
+              process.exit(1);
+            }
+            const lines = [
+              'VITE_FIREBASE_API_KEY=' + c.apiKey,
+              'VITE_FIREBASE_AUTH_DOMAIN=' + (c.authDomain || ''),
+              'VITE_FIREBASE_PROJECT_ID=' + c.projectId,
+              'VITE_FIREBASE_STORAGE_BUCKET=' + (c.storageBucket || ''),
+              'VITE_FIREBASE_MESSAGING_SENDER_ID=' + (c.messagingSenderId || ''),
+              'VITE_FIREBASE_APP_ID=' + c.appId,
+              'VITE_FIREBASE_MEASUREMENT_ID=' + (c.measurementId || ''),
+            ];
+            fs.writeFileSync('portal-cliente/.env', lines.join('\n') + '\n');
+            console.log('Arquivo portal-cliente/.env gerado com sucesso.');
+          "
+
+      - name: Validar TypeScript e gerar build de produção
+        working-directory: portal-cliente
+        run: |
+          npm run lint
+          npm run build
+
+      - name: Publicar no Firebase Hosting (clientes-calc)
+        run: npx --yes firebase-tools@15 deploy --only hosting:clientes-calc --project calc-ca4f8 --non-interactive
+
+      - name: Limpar arquivos temporários
+        if: always()
+        run: rm -f portal-cliente/.env

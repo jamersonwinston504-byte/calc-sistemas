@@ -1,12 +1,11 @@
 import { useState, useEffect } from 'react';
 import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '../services/firebase';
+import { db, auth } from '../services/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import {
   Building2, Phone, Mail, Globe, MapPin,
   MessageCircle, ArrowLeft, Users, LogOut,
 } from 'lucide-react';
-import { auth } from '../services/firebase';
 import { signOut } from 'firebase/auth';
 import type { PageName, FuncionarioPortal } from '../types';
 import { formatCep } from '../utils/portalFormatters';
@@ -32,7 +31,6 @@ export default function MeuContador({ onNavigate }: MeuContadorProps) {
         const snap = await getDocs(q);
         const todos = snap.docs.map(d => ({ id: d.id, ...d.data() } as FuncionarioPortal));
 
-        // Mostrar apenas os vinculados a este cliente; se nenhum tiver vínculo, mostra todos
         const vinculados = todos.filter(f =>
           Array.isArray(f.clientesVinculados) && f.clientesVinculados.includes(activeClienteData.clienteId)
         );
@@ -70,48 +68,36 @@ export default function MeuContador({ onNavigate }: MeuContadorProps) {
   const enderecoParts = [endereco, officeData?.cidade, estado, cep].filter(Boolean);
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans pb-24">
-
-      {/* Header */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-50 h-20 shadow-sm">
-        <div className="max-w-[1600px] mx-auto px-6 h-full flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            {officeData?.logoUrl ? (
-              <img src={officeData.logoUrl} alt="Logo" className="h-12 w-auto object-contain" />
-            ) : (
-              <div className="w-12 h-12 bg-blue-600 rounded-lg flex items-center justify-center text-white shadow-lg shadow-blue-100">
-                <Building2 size={24} />
-              </div>
-            )}
-            <div>
-              <h1 className="text-sm font-bold text-slate-900 leading-none">
-                {officeData?.companyName || 'Escritório Contábil'}
-              </h1>
-              <p className="text-[10px] font-semibold text-blue-600 mt-1.5">
-                Portal do Cliente
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
+    <div className="min-h-screen bg-[var(--m3-surface)] font-sans pb-20">
+      {/* Header M3 */}
+      <header className="bg-white/90 backdrop-blur-md border-b border-[#eef2f6] sticky top-0 z-50 h-16">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 h-full flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => onNavigate('dashboard')}
-              className="flex items-center gap-2 px-4 py-2 text-slate-500 hover:text-blue-600 border border-slate-200 hover:border-blue-200 rounded-lg transition-all text-xs font-bold"
+              className="w-9 h-9 rounded-full flex items-center justify-center bg-[var(--m3-surface-low)] text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] hover:text-[var(--m3-on-surface)] transition-colors shrink-0"
+              aria-label="Voltar"
             >
-              <ArrowLeft size={14} /> Voltar
+              <ArrowLeft size={18} />
             </button>
-            <div className="h-8 w-px bg-slate-200" />
+            <h1 className="text-base font-bold text-[var(--m3-on-surface)] tracking-tight truncate">
+              Meu Contador
+            </h1>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
             <div className="hidden sm:block text-right">
-              <p className="text-xs font-bold text-slate-900 leading-none truncate max-w-[220px]">
+              <p className="text-xs font-semibold text-[var(--m3-on-surface)] leading-tight truncate max-w-[220px]">
                 {activeClienteData?.nomeEmpresa || 'Minha Empresa'}
               </p>
-              <p className="text-[10px] font-semibold text-slate-400 mt-1">
+              <p className="text-[11px] text-[#747775] tabular-nums mt-0.5">
                 {activeClienteData?.cnpj || ''}
               </p>
             </div>
             <button
               onClick={() => signOut(auth)}
-              className="flex items-center gap-2 px-3 py-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-100 rounded-lg transition-all"
+              title="Sair"
+              className="w-9 h-9 rounded-full flex items-center justify-center bg-[var(--m3-surface-low)] text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-error-container)] hover:text-[var(--m3-error)] transition-colors"
             >
               <LogOut size={16} />
             </button>
@@ -119,88 +105,83 @@ export default function MeuContador({ onNavigate }: MeuContadorProps) {
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto px-6 pt-10 space-y-8">
-
-        {/* Título da seção */}
-        <div>
-          <h2 className="text-2xl font-bold text-slate-800 tracking-tight">Meu Contador</h2>
-          <p className="text-sm text-slate-400 mt-1">Informações e equipe responsável pela sua empresa</p>
-        </div>
-
+      <main className="max-w-4xl mx-auto px-4 sm:px-6 pt-7 space-y-6">
         {/* Card do Escritório */}
-        <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-          {/* Banner azul */}
-          <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-8 py-8 flex flex-col sm:flex-row items-center sm:items-start gap-6">
+        <section className="m3-card overflow-hidden">
+          <div className="bg-[var(--m3-primary)] px-6 sm:px-8 py-7 flex flex-col sm:flex-row items-center sm:items-center gap-5">
             <div className="shrink-0">
               {officeData?.logoUrl ? (
                 <img
                   src={officeData.logoUrl}
                   alt="Logo do escritório"
-                  className="h-20 w-20 object-contain bg-white rounded-xl p-2 shadow-lg"
+                  className="h-16 w-16 object-contain bg-white rounded-2xl p-2 shadow-sm"
                 />
               ) : (
-                <div className="w-20 h-20 bg-white/20 rounded-xl flex items-center justify-center">
-                  <Building2 size={36} className="text-white" />
+                <div className="w-16 h-16 bg-white/15 rounded-2xl flex items-center justify-center">
+                  <Building2 size={30} className="text-white" />
                 </div>
               )}
             </div>
-            <div className="text-center sm:text-left">
-              <h3 className="text-xl font-bold text-white leading-tight">
+            <div className="text-center sm:text-left min-w-0">
+              <h2 className="text-xl font-bold text-white leading-tight">
                 {officeData?.companyName || officeData?.nomeEscritorio || 'Escritório Contábil'}
-              </h3>
+              </h2>
               {officeData?.cnpj && (
-                <p className="text-blue-200 text-sm mt-1.5">CNPJ: {officeData.cnpj}</p>
+                <p className="text-white/80 text-xs font-medium mt-1 tabular-nums">CNPJ: {officeData.cnpj}</p>
               )}
             </div>
           </div>
 
-          {/* Dados de contato */}
-          <div className="px-8 py-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <div className="p-6 sm:p-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {enderecoParts.length > 0 && (
-                <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 bg-slate-100 rounded-lg flex items-center justify-center shrink-0">
-                    <MapPin size={15} className="text-slate-500" />
+                <div className="flex items-start gap-3 rounded-2xl bg-[var(--m3-surface)] p-3.5">
+                  <div className="w-9 h-9 bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] rounded-full flex items-center justify-center shrink-0">
+                    <MapPin size={16} />
                   </div>
-                  <div>
-                    <p className="text-[10px] font-semibold text-slate-400 mb-0.5">Endereço</p>
-                    <p className="text-sm text-slate-700 leading-snug">{enderecoParts.join(', ')}</p>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium text-[#747775]">Endereço</p>
+                    <p className="text-xs font-semibold text-[var(--m3-on-surface)] mt-0.5 leading-snug">{enderecoParts.join(', ')}</p>
                   </div>
                 </div>
               )}
               {telefone && (
-                <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 bg-slate-100 rounded-lg flex items-center justify-center shrink-0">
-                    <Phone size={15} className="text-slate-500" />
+                <div className="flex items-start gap-3 rounded-2xl bg-[var(--m3-surface)] p-3.5">
+                  <div className="w-9 h-9 bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] rounded-full flex items-center justify-center shrink-0">
+                    <Phone size={16} />
                   </div>
-                  <div>
-                    <p className="text-[10px] font-semibold text-slate-400 mb-0.5">Telefone</p>
-                    <p className="text-sm text-slate-700">{telefone}</p>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium text-[#747775]">Telefone / WhatsApp</p>
+                    <p className="text-xs font-semibold text-[var(--m3-on-surface)] mt-0.5 tabular-nums">{telefone}</p>
                   </div>
                 </div>
               )}
               {officeData?.email && (
-                <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 bg-slate-100 rounded-lg flex items-center justify-center shrink-0">
-                    <Mail size={15} className="text-slate-500" />
+                <div className="flex items-start gap-3 rounded-2xl bg-[var(--m3-surface)] p-3.5">
+                  <div className="w-9 h-9 bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] rounded-full flex items-center justify-center shrink-0">
+                    <Mail size={16} />
                   </div>
-                  <div>
-                    <p className="text-[10px] font-semibold text-slate-400 mb-0.5">E-mail</p>
-                    <a href={`mailto:${officeData.email}`}
-                      className="text-sm text-blue-600 hover:underline">{officeData.email}</a>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium text-[#747775]">E-mail</p>
+                    <a href={`mailto:${officeData.email}`} className="text-xs font-semibold text-[var(--m3-primary)] hover:underline block truncate mt-0.5">
+                      {officeData.email}
+                    </a>
                   </div>
                 </div>
               )}
               {siteUrl && (
-                <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 bg-slate-100 rounded-lg flex items-center justify-center shrink-0">
-                    <Globe size={15} className="text-slate-500" />
+                <div className="flex items-start gap-3 rounded-2xl bg-[var(--m3-surface)] p-3.5">
+                  <div className="w-9 h-9 bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] rounded-full flex items-center justify-center shrink-0">
+                    <Globe size={16} />
                   </div>
-                  <div>
-                    <p className="text-[10px] font-semibold text-slate-400 mb-0.5">Site</p>
-                    <a href={siteUrl.startsWith('http') ? siteUrl : `https://${siteUrl}`}
-                      target="_blank" rel="noreferrer"
-                      className="text-sm text-blue-600 hover:underline">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium text-[#747775]">Site</p>
+                    <a
+                      href={siteUrl.startsWith('http') ? siteUrl : `https://${siteUrl}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-xs font-semibold text-[var(--m3-primary)] hover:underline block truncate mt-0.5"
+                    >
                       {siteUrl.replace(/^https?:\/\//, '')}
                     </a>
                   </div>
@@ -209,83 +190,80 @@ export default function MeuContador({ onNavigate }: MeuContadorProps) {
             </div>
 
             {telefone && (
-              <div className="mt-6 pt-5 border-t border-slate-100">
+              <div className="mt-5 pt-5 border-t border-[#eef2f6]">
                 <button
                   onClick={() => handleWhatsApp(telefone)}
-                  className="flex items-center gap-2 bg-green-500 hover:bg-green-600 text-white font-bold text-sm px-5 py-2.5 rounded-xl transition-colors shadow-sm shadow-green-200"
+                  className="inline-flex items-center gap-2 bg-[#146C2E] hover:bg-[#0F5223] text-white font-semibold text-xs px-5 h-10 rounded-full transition-colors"
                 >
-                  <MessageCircle size={16} /> Falar com o Contador
+                  <MessageCircle size={15} /> Falar com o escritório no WhatsApp
                 </button>
               </div>
             )}
           </div>
-        </div>
+        </section>
 
         {/* Seção: Equipe */}
-        <div>
-          <div className="flex items-center gap-2 mb-5">
-            <Users size={18} className="text-blue-600" />
-            <h3 className="text-base font-bold text-slate-800">Sua Equipe Responsável</h3>
+        <section className="space-y-4">
+          <div className="flex items-center gap-2">
+            <Users size={18} className="text-[var(--m3-primary)]" />
+            <h3 className="text-[15px] font-semibold text-[var(--m3-on-surface)]">Equipe responsável</h3>
           </div>
 
           {carregando ? (
-            <div className="flex items-center justify-center py-14">
-              <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+            <div className="m3-card flex items-center justify-center py-14">
+              <div className="w-6 h-6 border-2 border-[var(--m3-primary)] border-t-transparent rounded-full animate-spin" />
             </div>
           ) : equipe.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-12 text-center">
-              <Users size={36} className="mx-auto mb-3 text-slate-200" strokeWidth={1.5} />
-              <p className="text-sm font-bold text-slate-400">Nenhum responsável vinculado</p>
-              <p className="text-xs text-slate-300 mt-1">Entre em contato com o escritório para mais informações.</p>
+            <div className="m3-card p-12 text-center">
+              <div className="w-12 h-12 rounded-full bg-[var(--m3-surface-low)] text-[#747775] flex items-center justify-center mx-auto mb-3">
+                <Users size={22} />
+              </div>
+              <p className="text-sm font-semibold text-[var(--m3-on-surface)]">Nenhum responsável vinculado</p>
+              <p className="text-xs text-[#747775] mt-1">Entre em contato com o escritório para mais informações.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {equipe.map(f => (
-                <div key={f.id}
-                  className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm hover:shadow-md transition-shadow flex gap-4">
-                  {/* Avatar */}
+                <div key={f.id} className="m3-card p-5 flex gap-4 hover:shadow-[0_4px_14px_rgba(15,23,42,0.06)] transition-shadow">
                   <div className="shrink-0">
                     {f.fotoUrl ? (
-                      <img src={f.fotoUrl} alt={f.nome}
-                        className="w-16 h-16 rounded-xl object-cover border border-slate-100" />
+                      <img src={f.fotoUrl} alt={f.nome} className="w-14 h-14 rounded-full object-cover" />
                     ) : (
-                      <div className="w-16 h-16 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600 font-bold text-lg border border-blue-100">
+                      <div className="w-14 h-14 bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] rounded-full flex items-center justify-center font-bold text-base">
                         {getInitials(f.nome)}
                       </div>
                     )}
                   </div>
 
-                  {/* Info */}
                   <div className="flex-1 min-w-0">
-                    <p className="font-bold text-slate-800 text-sm truncate">{f.nome}</p>
+                    <p className="font-semibold text-[var(--m3-on-surface)] text-sm truncate">{f.nome}</p>
 
-                    <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                    <div className="flex items-center gap-2 mt-1 flex-wrap">
                       {f.departamento && (
-                        <span className="text-[10px] font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
+                        <span className="text-[11px] font-medium text-[var(--m3-on-primary-container)] bg-[var(--m3-primary-container)] px-2.5 py-0.5 rounded-full">
                           {f.departamento}
                         </span>
                       )}
                       {f.cargo && (
-                        <span className="text-[10px] text-slate-400 font-medium">{f.cargo}</span>
+                        <span className="text-xs text-[#747775]">{f.cargo}</span>
                       )}
                     </div>
 
-                    {/* Ação rápida */}
-                    <div className="flex items-center gap-2 mt-3 flex-wrap">
+                    <div className="flex items-center gap-2 mt-3.5 flex-wrap">
                       {(f.whatsapp || f.telefone) && (
                         <button
                           onClick={() => handleWhatsApp(f.whatsapp || f.telefone)}
-                          className="flex items-center gap-1.5 text-[11px] font-bold text-white bg-green-500 hover:bg-green-600 px-3 py-1.5 rounded-lg transition-colors"
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--m3-success)] bg-[var(--m3-success-container)] hover:brightness-95 px-3.5 h-8 rounded-full transition-all"
                         >
-                          <MessageCircle size={12} /> WhatsApp
+                          <MessageCircle size={13} /> WhatsApp
                         </button>
                       )}
                       {f.email && (
                         <button
                           onClick={() => handleEmail(f.email)}
-                          className="flex items-center gap-1.5 text-[11px] font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition-colors border border-blue-100"
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--m3-on-primary-container)] bg-[var(--m3-primary-container)] hover:brightness-95 px-3.5 h-8 rounded-full transition-all"
                         >
-                          <Mail size={12} /> E-mail
+                          <Mail size={13} /> E-mail
                         </button>
                       )}
                     </div>
@@ -294,8 +272,7 @@ export default function MeuContador({ onNavigate }: MeuContadorProps) {
               ))}
             </div>
           )}
-        </div>
-
+        </section>
       </main>
     </div>
   );

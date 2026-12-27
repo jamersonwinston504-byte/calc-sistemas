@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import {
   AlertCircle, BadgeCheck, BriefcaseBusiness, Building2, Check, Clipboard,
-  Copy, Landmark, Loader2, Mail, MapPin, Phone, RefreshCw, Users,
+  Copy, Loader2, Mail, MapPin, Phone, RefreshCw, Users,
 } from 'lucide-react';
 import { functions } from '../services/firebase';
 
@@ -84,39 +84,39 @@ function CampoCopiavel({ label, value, destaque = false }: { label: string; valu
   };
 
   return (
-    <div className={`group rounded-lg border p-3 ${destaque ? 'border-blue-100 bg-blue-50/50' : 'border-slate-100 bg-slate-50/60'}`}>
-      <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{label}</p>
+    <div className={`group rounded-2xl p-3.5 transition-colors ${destaque ? 'bg-[var(--m3-primary-container)]/35' : 'bg-[var(--m3-surface)]'}`}>
+      <p className="text-[11px] font-medium text-[#747775]">{label}</p>
       <div className="mt-1 flex items-start justify-between gap-2">
-        <p className={`min-w-0 break-words text-sm font-semibold ${value ? 'text-slate-800' : 'text-slate-400'}`}>{exibido}</p>
+        <p className={`min-w-0 break-words text-[13.5px] font-semibold tabular-nums ${value ? 'text-[var(--m3-on-surface)]' : 'text-[#9aa0a6]'}`}>
+          {exibido}
+        </p>
         <button
           type="button"
           disabled={!value?.trim()}
           onClick={copiar}
-          className="flex size-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-400 transition hover:border-blue-200 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-30"
+          className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-[#747775] shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition hover:text-[var(--m3-primary)] disabled:cursor-not-allowed disabled:opacity-30"
           title={value ? `Copiar ${label}` : `${label} não informado`}
           aria-label={`Copiar ${label}`}
         >
-          {copiado ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
+          {copiado ? <Check size={13} className="text-[var(--m3-success)]" /> : <Copy size={13} />}
         </button>
       </div>
     </div>
   );
 }
 
-function Secao({ icon: Icon, title, description, children }: {
+function Secao({ icon: Icon, title, children }: {
   icon: typeof Building2;
   title: string;
-  description?: string;
   children: React.ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex items-start gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Icon size={18} /></div>
-        <div>
-          <h3 className="text-sm font-bold text-slate-900">{title}</h3>
-          {description && <p className="mt-0.5 text-xs text-slate-400">{description}</p>}
+    <section className="m3-card overflow-hidden">
+      <div className="flex items-center gap-3 border-b border-[#eef2f6] px-5 py-4 sm:px-6">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]">
+          <Icon size={17} />
         </div>
+        <h3 className="text-[15px] font-semibold text-[var(--m3-on-surface)]">{title}</h3>
       </div>
       <div className="p-5 sm:p-6">{children}</div>
     </section>
@@ -172,15 +172,22 @@ export default function DadosEmpresaPortal({ clienteId }: Props) {
   }, [resultado]);
 
   if (carregando) {
-    return <div className="flex min-h-72 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-400"><Loader2 className="mr-2 animate-spin" size={20} />Carregando dados da empresa...</div>;
+    return (
+      <div className="m3-card flex min-h-72 items-center justify-center text-xs font-medium text-[#747775]">
+        <Loader2 className="mr-2 animate-spin text-[var(--m3-primary)]" size={18} />
+        Carregando dados da empresa...
+      </div>
+    );
   }
 
   if (erro && !resultado) {
     return (
-      <div className="rounded-xl border border-rose-200 bg-white px-6 py-14 text-center">
-        <AlertCircle className="mx-auto text-rose-400" size={32} />
-        <p className="mt-3 text-sm font-bold text-slate-700">{erro}</p>
-        <button onClick={() => carregar(false)} className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white">Tentar novamente</button>
+      <div className="m3-card px-6 py-14 text-center">
+        <AlertCircle className="mx-auto text-[var(--m3-error)]" size={28} />
+        <p className="mt-3 text-sm font-semibold text-[var(--m3-on-surface)]">{erro}</p>
+        <button onClick={() => carregar(false)} className="m3-btn-filled mt-4 h-9 px-5 text-xs">
+          Tentar novamente
+        </button>
       </div>
     );
   }
@@ -191,27 +198,36 @@ export default function DadosEmpresaPortal({ clienteId }: Props) {
 
   return (
     <div className="space-y-5">
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white"><Landmark size={22} /></div>
-            <div>
-              <h2 className="text-lg font-bold text-slate-900">Dados da empresa</h2>
-              <p className="mt-1 text-sm text-slate-500">Informações cadastrais importantes reunidas para consulta rápida.</p>
-            </div>
-          </div>
-          <button disabled={atualizando} onClick={() => carregar(true)} className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:bg-slate-50 disabled:opacity-60">
-            <RefreshCw size={14} className={atualizando ? 'animate-spin' : ''} /> {atualizando ? 'Atualizando...' : 'Atualizar dados públicos'}
-          </button>
+      {/* Barra de status e atualização */}
+      <div className="m3-card p-4 sm:px-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2.5 text-xs text-[#747775]">
+          {resultado?.publico && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--m3-success-container)] px-3 py-1 text-xs font-medium text-[var(--m3-success)]">
+              <BadgeCheck size={13} /> Dados públicos sincronizados
+            </span>
+          )}
+          {resultado?.atualizadoEm && (
+            <span className="tabular-nums">Atualizado em {new Date(resultado.atualizadoEm).toLocaleString('pt-BR')}</span>
+          )}
         </div>
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-[10px] font-semibold text-slate-400">
-          {resultado?.publico && <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-emerald-700"><BadgeCheck size={11} /> Dados públicos cadastrais</span>}
-          {resultado?.atualizadoEm && <span>Atualizado em {new Date(resultado.atualizadoEm).toLocaleString('pt-BR')}</span>}
-        </div>
-        {resultado?.aviso && <p className="mt-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"><AlertCircle className="mt-0.5 shrink-0" size={14} />{resultado.aviso}</p>}
+        <button
+          disabled={atualizando}
+          onClick={() => carregar(true)}
+          className="m3-btn-outlined h-9 px-4 text-xs self-start sm:self-auto disabled:opacity-60"
+        >
+          <RefreshCw size={13} className={atualizando ? 'animate-spin' : ''} />
+          {atualizando ? 'Atualizando...' : 'Atualizar dados públicos'}
+        </button>
       </div>
 
-      <Secao icon={Building2} title="Identificação" description="Dados do cartão CNPJ e do cadastro no escritório.">
+      {resultado?.aviso && (
+        <p className="flex items-start gap-2.5 rounded-2xl bg-[var(--m3-warning-container)] px-4 py-3 text-xs text-[#7A4100]">
+          <AlertCircle className="mt-0.5 shrink-0" size={15} />
+          <span>{resultado.aviso}</span>
+        </p>
+      )}
+
+      <Secao icon={Building2} title="Identificação">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <CampoCopiavel label="Razão social" value={texto(publico.razao_social || cadastro.nome_empresa)} destaque />
           <CampoCopiavel label="Nome fantasia" value={texto(estabelecimento.nome_fantasia)} />
@@ -228,7 +244,7 @@ export default function DadosEmpresaPortal({ clienteId }: Props) {
         </div>
       </Secao>
 
-      <Secao icon={Clipboard} title="Inscrições e contatos" description="Números de registro e canais cadastrados.">
+      <Secao icon={Clipboard} title="Inscrições e contatos">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <CampoCopiavel label="Inscrição estadual" value={texto(inscricoes[0]?.inscricao_estadual || cadastro.inscricao_estadual)} />
           <CampoCopiavel label="Inscrição municipal" value={texto(cadastro.inscricao_municipal)} />
@@ -237,14 +253,14 @@ export default function DadosEmpresaPortal({ clienteId }: Props) {
           <CampoCopiavel label="Contato responsável" value={texto(cadastro.contato)} />
         </div>
         {(estabelecimento.email || cadastro.email || telefonePublico || cadastro.telefone) && (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {(estabelecimento.email || cadastro.email) && <span className="inline-flex items-center gap-1 text-xs text-slate-500"><Mail size={13} /> E-mail cadastrado</span>}
-            {(telefonePublico || cadastro.telefone) && <span className="inline-flex items-center gap-1 text-xs text-slate-500"><Phone size={13} /> Telefone cadastrado</span>}
+          <div className="mt-3 flex flex-wrap gap-3">
+            {(estabelecimento.email || cadastro.email) && <span className="inline-flex items-center gap-1.5 text-xs text-[#747775]"><Mail size={13} /> E-mail cadastrado</span>}
+            {(telefonePublico || cadastro.telefone) && <span className="inline-flex items-center gap-1.5 text-xs text-[#747775]"><Phone size={13} /> Telefone cadastrado</span>}
           </div>
         )}
       </Secao>
 
-      <Secao icon={MapPin} title="Endereço" description="Endereço cadastrado para o estabelecimento.">
+      <Secao icon={MapPin} title="Endereço">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <div className="sm:col-span-2 lg:col-span-3"><CampoCopiavel label="Endereço completo" value={enderecoCompleto} destaque /></div>
           <CampoCopiavel label="Logradouro" value={texto([estabelecimento.tipo_logradouro, estabelecimento.logradouro].filter(Boolean).join(' '))} />
@@ -257,27 +273,27 @@ export default function DadosEmpresaPortal({ clienteId }: Props) {
         </div>
       </Secao>
 
-      <Secao icon={BriefcaseBusiness} title="Atividades econômicas" description="CNAE principal e atividades secundárias.">
+      <Secao icon={BriefcaseBusiness} title="Atividades econômicas">
         <CampoCopiavel label="Atividade principal" value={atividadePrincipalTexto} destaque />
         {atividadesSecundarias.length > 0 ? (
-          <div className="mt-3 grid gap-2 lg:grid-cols-2">
+          <div className="mt-3 grid gap-3 lg:grid-cols-2">
             {atividadesSecundarias.map((atividade, index) => {
               const valor = [atividade.subclasse || atividade.id, atividade.descricao].filter(Boolean).join(' — ');
               return <CampoCopiavel key={`${atividade.id || index}`} label={`Atividade secundária ${index + 1}`} value={valor} />;
             })}
           </div>
-        ) : <p className="mt-3 text-xs text-slate-400">Nenhuma atividade secundária disponível.</p>}
+        ) : <p className="mt-3 text-xs text-[#747775]">Nenhuma atividade secundária disponível.</p>}
       </Secao>
 
-      <Secao icon={Users} title="Quadro societário" description="Sócios e administradores disponíveis na fonte cadastral.">
+      <Secao icon={Users} title="Quadro societário">
         {socios.length > 0 ? (
-          <div className="grid gap-3 lg:grid-cols-2">
+          <div className="grid gap-3.5 lg:grid-cols-2">
             {socios.map((socio, index) => {
               const qualificacao = typeof socio.qualificacao_socio === 'string' ? socio.qualificacao_socio : socio.qualificacao_socio?.descricao;
               return (
-                <div key={`${socio.nome || 'socio'}-${index}`} className="rounded-lg border border-slate-100 bg-slate-50/60 p-3">
+                <div key={`${socio.nome || 'socio'}-${index}`} className="rounded-2xl bg-[var(--m3-surface)] p-3.5 space-y-2">
                   <CampoCopiavel label="Nome" value={texto(socio.nome)} destaque />
-                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  <div className="grid gap-2 sm:grid-cols-2">
                     <CampoCopiavel label="Qualificação" value={texto(qualificacao)} />
                     <CampoCopiavel label="CPF/CNPJ" value={texto(socio.cpf_cnpj_socio)} />
                     <CampoCopiavel label="Tipo" value={texto(socio.tipo)} />
@@ -287,7 +303,11 @@ export default function DadosEmpresaPortal({ clienteId }: Props) {
               );
             })}
           </div>
-        ) : <p className="rounded-lg border border-dashed border-slate-200 py-8 text-center text-xs text-slate-400">Nenhum sócio disponível para este cadastro.</p>}
+        ) : (
+          <p className="rounded-2xl border border-dashed border-[#C4C7C5] py-8 text-center text-xs text-[#747775]">
+            Nenhum sócio disponível para este cadastro.
+          </p>
+        )}
       </Secao>
     </div>
   );
