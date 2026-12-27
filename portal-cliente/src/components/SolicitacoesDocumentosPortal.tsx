@@ -15,10 +15,10 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ACCEPTED_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 
 function statusInfo(status: SolicitacaoDocumento['status'], tipoResposta?: SolicitacaoDocumento['tipoResposta']) {
-  if (status === 'concluido') return { label: 'Concluído', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200', icon: CheckCircle2 };
-  if (status === 'recebido' && tipoResposta === 'sem_movimento') return { label: 'Respondido', cls: 'bg-violet-50 text-violet-700 border-violet-200', icon: MessageSquareText };
-  if (status === 'recebido') return { label: 'Enviado', cls: 'bg-blue-50 text-blue-700 border-blue-200', icon: CheckCircle2 };
-  return { label: 'Pendente', cls: 'bg-amber-50 text-amber-700 border-amber-200', icon: Clock };
+  if (status === 'concluido') return { label: 'Concluído', cls: 'bg-[var(--m3-success-container)] text-[var(--m3-success)]', icon: CheckCircle2 };
+  if (status === 'recebido' && tipoResposta === 'sem_movimento') return { label: 'Respondido', cls: 'bg-violet-100 text-violet-700', icon: MessageSquareText };
+  if (status === 'recebido') return { label: 'Enviado', cls: 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]', icon: CheckCircle2 };
+  return { label: 'Pendente', cls: 'bg-[var(--m3-warning-container)] text-[var(--m3-warning)]', icon: Clock };
 }
 
 export default function SolicitacoesDocumentosPortal({ solicitacoes, clienteAuthUid }: Props) {
@@ -131,72 +131,74 @@ export default function SolicitacoesDocumentosPortal({ solicitacoes, clienteAuth
 
   return (
     <div className="space-y-5">
-      <div className="rounded-lg border border-slate-200 bg-white px-5 py-5 shadow-sm sm:px-8">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h3 className="text-base font-bold text-slate-900">Solicitações de documentos</h3>
-            <p className="mt-1 text-sm font-medium text-slate-500">Envie os arquivos solicitados pelo seu contador.</p>
-          </div>
-          <span className={`w-fit rounded-full border px-3 py-1 text-xs font-bold ${pendentes ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}>
-            {pendentes ? `${pendentes} pendente${pendentes > 1 ? 's' : ''}` : 'Tudo em dia'}
-          </span>
-        </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Solicitações de documentos</h2>
+        <span className={`w-fit rounded-full px-3.5 py-1.5 text-xs font-semibold tabular-nums ${
+          pendentes
+            ? 'bg-[var(--m3-warning-container)] text-[var(--m3-warning)]'
+            : 'bg-[var(--m3-success-container)] text-[var(--m3-success)]'
+        }`}>
+          {pendentes ? `${pendentes} pendente${pendentes > 1 ? 's' : ''}` : 'Tudo em dia'}
+        </span>
       </div>
 
       {solicitacoes.length === 0 ? (
-        <div className="rounded-lg border border-slate-200 bg-white py-20 text-center shadow-sm">
-          <CheckCircle2 className="mx-auto mb-3 text-emerald-400" size={36} />
-          <p className="font-bold text-slate-700">Nenhum documento solicitado</p>
-          <p className="mt-1 text-sm text-slate-500">Quando o escritório solicitar um arquivo, ele aparecerá aqui.</p>
+        <div className="m3-card py-16 px-6 text-center">
+          <div className="w-12 h-12 rounded-full bg-[var(--m3-success-container)] text-[var(--m3-success)] flex items-center justify-center mx-auto mb-3">
+            <CheckCircle2 size={22} />
+          </div>
+          <p className="text-sm font-semibold text-[var(--m3-on-surface)]">Nenhum documento solicitado</p>
+          <p className="mt-1 text-xs text-[#747775]">Quando o escritório solicitar um arquivo, ele aparecerá aqui.</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="m3-card divide-y divide-[#f1f5f9] overflow-hidden">
           {solicitacoes.map(item => {
             const status = statusInfo(item.status, item.tipoResposta);
             const StatusIcon = status.icon;
             return (
-              <div key={item.id} className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+              <div key={item.id} className="p-5 sm:p-6 hover:bg-[var(--m3-surface)]/50 transition-colors">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="flex min-w-0 gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                      <FileText size={21} />
+                  <div className="flex min-w-0 gap-3.5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]">
+                      <FileText size={18} />
                     </div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h4 className="font-bold text-slate-900">{item.titulo}</h4>
+                        <h4 className="text-sm font-semibold text-[var(--m3-on-surface)]">{item.titulo}</h4>
                         {item.origem === 'recorrente' && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[10px] font-bold text-violet-700">
-                            <CalendarClock size={10} /> Recorrente
+                          <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-medium text-violet-700">
+                            <CalendarClock size={11} /> Recorrente
                           </span>
                         )}
-                        <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${status.cls}`}>
+                        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${status.cls}`}>
                           <StatusIcon size={11} /> {status.label}
                         </span>
                       </div>
-                      {item.descricao && <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{item.descricao}</p>}
-                      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium text-slate-400">
+                      {item.descricao && <p className="mt-1.5 text-xs leading-relaxed text-[var(--m3-on-surface-variant)]">{item.descricao}</p>}
+                      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#747775] tabular-nums">
                         {item.categoria && <span>{item.categoria}</span>}
                         {item.dataLimite && <span>Prazo: {formatDataBR(item.dataLimite)}</span>}
                       </div>
                       {item.arquivoNome && (
-                        <a href={item.arquivoUrl || '#'} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-700">
+                        <a href={item.arquivoUrl || '#'} target="_blank" rel="noreferrer" className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--m3-primary)] hover:underline">
                           <ExternalLink size={13} /> {item.arquivoNome}
                         </a>
                       )}
                       {item.tipoResposta === 'sem_movimento' && item.mensagemCliente && (
-                        <div className="mt-3 rounded-lg border border-violet-100 bg-violet-50 px-3 py-2 text-xs text-violet-800">
-                          <span className="font-bold">Sem movimento:</span> {item.mensagemCliente}
+                        <div className="mt-3 rounded-2xl bg-violet-50 px-3.5 py-2.5 text-xs text-violet-800">
+                          <span className="font-semibold">Sem movimento:</span> {item.mensagemCliente}
                         </div>
                       )}
                     </div>
                   </div>
+
                   {item.status !== 'concluido' && (
-                    <div className="flex shrink-0 flex-col gap-2 sm:items-end">
-                      <button onClick={() => abrirEnvio(item, 'arquivo')} className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-blue-700">
-                        <Upload size={15} /> {item.status === 'recebido' && item.tipoResposta !== 'sem_movimento' ? 'Substituir arquivo' : 'Enviar documento'}
+                    <div className="flex shrink-0 flex-wrap sm:flex-col gap-2 sm:items-end">
+                      <button onClick={() => abrirEnvio(item, 'arquivo')} className="m3-btn-filled h-9 px-4 text-xs">
+                        <Upload size={14} /> {item.status === 'recebido' && item.tipoResposta !== 'sem_movimento' ? 'Substituir arquivo' : 'Enviar documento'}
                       </button>
-                      <button onClick={() => abrirEnvio(item, 'sem_movimento')} className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-50">
-                        <MessageSquareText size={14} /> Sem movimento
+                      <button onClick={() => abrirEnvio(item, 'sem_movimento')} className="m3-btn-outlined h-9 px-4 text-xs">
+                        <MessageSquareText size={13} /> Sem movimento
                       </button>
                     </div>
                   )}
@@ -207,51 +209,113 @@ export default function SolicitacoesDocumentosPortal({ solicitacoes, clienteAuth
         </div>
       )}
 
+      {/* Modal de resposta */}
       {selecionada && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm" onClick={event => event.target === event.currentTarget && !enviando && setSelecionada(null)}>
-          <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl">
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+          onClick={event => event.target === event.currentTarget && !enviando && setSelecionada(null)}
+        >
+          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h3 className="font-bold text-slate-900">Responder solicitação</h3>
-                <p className="mt-1 text-sm text-slate-500">{selecionada.titulo}</p>
+                <h3 className="text-base font-bold text-[var(--m3-on-surface)]">Responder solicitação</h3>
+                <p className="mt-0.5 text-xs text-[#747775]">{selecionada.titulo}</p>
               </div>
-              <button disabled={enviando} onClick={() => setSelecionada(null)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"><X size={18} /></button>
+              <button
+                disabled={enviando}
+                onClick={() => setSelecionada(null)}
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[#747775] hover:bg-[var(--m3-surface-low)]"
+              >
+                <X size={17} />
+              </button>
             </div>
 
-            <div className="mt-5 grid grid-cols-2 gap-2 rounded-lg bg-slate-100 p-1">
-              <button type="button" disabled={enviando} onClick={() => { setTipoResposta('arquivo'); setErro(''); }} className={`rounded-md px-3 py-2 text-xs font-bold transition ${tipoResposta === 'arquivo' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500'}`}>Enviar arquivo</button>
-              <button type="button" disabled={enviando} onClick={() => { setTipoResposta('sem_movimento'); setArquivo(null); setErro(''); }} className={`rounded-md px-3 py-2 text-xs font-bold transition ${tipoResposta === 'sem_movimento' ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-500'}`}>Sem movimento</button>
+            <div className="mt-5 grid grid-cols-2 gap-1 rounded-full bg-[var(--m3-surface-low)] p-1">
+              <button
+                type="button"
+                disabled={enviando}
+                onClick={() => { setTipoResposta('arquivo'); setErro(''); }}
+                className={`rounded-full px-3 py-2 text-xs transition-all ${
+                  tipoResposta === 'arquivo'
+                    ? 'bg-white text-[var(--m3-primary)] font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
+                    : 'text-[var(--m3-on-surface-variant)] font-medium'
+                }`}
+              >
+                Enviar arquivo
+              </button>
+              <button
+                type="button"
+                disabled={enviando}
+                onClick={() => { setTipoResposta('sem_movimento'); setArquivo(null); setErro(''); }}
+                className={`rounded-full px-3 py-2 text-xs transition-all ${
+                  tipoResposta === 'sem_movimento'
+                    ? 'bg-white text-violet-700 font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
+                    : 'text-[var(--m3-on-surface-variant)] font-medium'
+                }`}
+              >
+                Sem movimento
+              </button>
             </div>
 
             {tipoResposta === 'arquivo' ? (
-              <button type="button" onClick={() => inputRef.current?.click()} disabled={enviando} className="mt-4 w-full rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 px-5 py-8 text-center transition hover:border-blue-300 hover:bg-blue-50">
-                <Upload className="mx-auto text-blue-500" size={25} />
-                <p className="mt-2 text-sm font-bold text-slate-700">{arquivo?.name || 'Selecionar documento'}</p>
-                <p className="mt-1 text-xs text-slate-400">PDF, JPG, PNG ou WEBP · máximo 10 MB</p>
+              <button
+                type="button"
+                onClick={() => inputRef.current?.click()}
+                disabled={enviando}
+                className="mt-4 w-full rounded-2xl border border-dashed border-[#C4C7C5] bg-[var(--m3-surface)] px-5 py-8 text-center transition-colors hover:border-[var(--m3-primary)] hover:bg-[var(--m3-primary-container)]/40"
+              >
+                <div className="mx-auto w-11 h-11 rounded-full bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center">
+                  <Upload size={20} />
+                </div>
+                <p className="mt-3 text-sm font-semibold text-[var(--m3-on-surface)]">{arquivo?.name || 'Selecionar documento'}</p>
+                <p className="mt-1 text-xs text-[#747775]">PDF, JPG, PNG ou WEBP · máximo 10 MB</p>
               </button>
             ) : (
-              <div className="mt-4 rounded-lg border border-violet-200 bg-violet-50 p-4 text-sm text-violet-800">
-                <p className="font-bold">Nenhum documento para este período</p>
-                <p className="mt-1 text-xs leading-relaxed text-violet-700">Escreva abaixo uma confirmação, por exemplo: “Não houve movimento nesta competência”.</p>
+              <div className="mt-4 rounded-2xl bg-violet-50 p-4 text-xs text-violet-800">
+                <p className="font-semibold">Nenhum documento para este período</p>
+                <p className="mt-1 leading-relaxed opacity-90">Escreva abaixo uma confirmação, por exemplo: “Não houve movimento nesta competência”.</p>
               </div>
             )}
             <input ref={inputRef} type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={event => escolherArquivo(event.target.files?.[0])} />
 
-            <label className="mt-4 block text-xs font-bold text-slate-600">Mensagem para o contador <span className="font-normal text-slate-400">{tipoResposta === 'sem_movimento' ? '(obrigatória)' : '(opcional)'}</span></label>
-            <textarea value={mensagem} onChange={event => setMensagem(event.target.value)} disabled={enviando} rows={3} maxLength={500} className="mt-1.5 w-full resize-none rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-400" placeholder={tipoResposta === 'sem_movimento' ? 'Ex.: Não houve movimento nesta competência.' : 'Ex.: documento atualizado em dezembro.'} />
+            <label className="mt-4 block text-xs font-semibold text-[var(--m3-on-surface-variant)]">
+              Mensagem para o contador <span className="font-normal text-[#747775]">{tipoResposta === 'sem_movimento' ? '(obrigatória)' : '(opcional)'}</span>
+            </label>
+            <textarea
+              value={mensagem}
+              onChange={event => setMensagem(event.target.value)}
+              disabled={enviando}
+              rows={3}
+              maxLength={500}
+              className="app-input mt-1.5 resize-none"
+              placeholder={tipoResposta === 'sem_movimento' ? 'Ex.: Não houve movimento nesta competência.' : 'Ex.: documento atualizado em dezembro.'}
+            />
 
-            {erro && <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-rose-600"><AlertCircle size={14} /> {erro}</p>}
+            {erro && (
+              <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-[var(--m3-error)]">
+                <AlertCircle size={14} /> {erro}
+              </p>
+            )}
             {enviando && (
               <div className="mt-4">
-                <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-blue-600 transition-all" style={{ width: `${progresso}%` }} /></div>
-                <p className="mt-1 text-right text-xs font-semibold text-slate-400">{progresso}%</p>
+                <div className="h-1.5 overflow-hidden rounded-full bg-[var(--m3-surface-low)]">
+                  <div className="h-full bg-[var(--m3-primary)] transition-all" style={{ width: `${progresso}%` }} />
+                </div>
+                <p className="mt-1 text-right text-xs font-medium text-[#747775] tabular-nums">{progresso}%</p>
               </div>
             )}
 
             <div className="mt-5 flex justify-end gap-2">
-              <button disabled={enviando} onClick={() => setSelecionada(null)} className="rounded-lg px-4 py-2.5 text-xs font-bold text-slate-500 hover:bg-slate-100">Cancelar</button>
-              <button disabled={enviando || (tipoResposta === 'arquivo' ? !arquivo : !mensagem.trim())} onClick={enviar} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
-                {tipoResposta === 'arquivo' ? <Upload size={14} /> : <MessageSquareText size={14} />} {enviando ? 'Enviando...' : tipoResposta === 'arquivo' ? 'Enviar documento' : 'Confirmar sem movimento'}
+              <button disabled={enviando} onClick={() => setSelecionada(null)} className="m3-btn-outlined h-9 px-4 text-xs">
+                Cancelar
+              </button>
+              <button
+                disabled={enviando || (tipoResposta === 'arquivo' ? !arquivo : !mensagem.trim())}
+                onClick={enviar}
+                className="m3-btn-filled h-9 px-5 text-xs"
+              >
+                {tipoResposta === 'arquivo' ? <Upload size={14} /> : <MessageSquareText size={14} />}
+                {enviando ? 'Enviando...' : tipoResposta === 'arquivo' ? 'Enviar documento' : 'Confirmar sem movimento'}
               </button>
             </div>
           </div>

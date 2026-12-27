@@ -63,109 +63,143 @@ export default function PortalOverview({
 
   const ultimosDocumentos = documentos.slice(0, 4);
 
-  const cards = [
+  const kpis = [
     {
-      label: 'Vencidas', value: vencidos.length, helper: 'Precisam de atenção',
-      icon: AlertTriangle, color: 'text-rose-600', bg: 'bg-rose-50', border: 'border-rose-100',
+      label: 'Vencidas',
+      value: vencidos.length,
+      helper: 'Precisam de atenção',
+      color: vencidos.length > 0 ? 'text-[var(--m3-error)]' : 'text-[var(--m3-on-surface)]',
+      icon: AlertTriangle,
+      iconTone: vencidos.length > 0 ? 'bg-[var(--m3-error-container)] text-[var(--m3-error)]' : 'bg-[var(--m3-surface-low)] text-[#747775]',
     },
     {
-      label: 'Próximos 7 dias', value: proximos.length, helper: 'Vencimentos próximos',
-      icon: CalendarClock, color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-100',
+      label: 'Próximos 7 dias',
+      value: proximos.length,
+      helper: 'Vencimentos próximos',
+      color: proximos.length > 0 ? 'text-[var(--m3-warning)]' : 'text-[var(--m3-on-surface)]',
+      icon: CalendarClock,
+      iconTone: 'bg-[var(--m3-warning-container)] text-[var(--m3-warning)]',
     },
     {
-      label: 'Documentos', value: documentosDisponiveis, helper: 'Disponíveis no portal',
-      icon: FileText, color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-100',
+      label: 'Documentos',
+      value: documentosDisponiveis,
+      helper: 'Disponíveis no portal',
+      color: 'text-[var(--m3-primary)]',
+      icon: FileText,
+      iconTone: 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]',
     },
     {
-      label: 'Processos ativos', value: processosAtivos.length, helper: 'Em acompanhamento',
-      icon: Briefcase, color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-100',
+      label: 'Processos ativos',
+      value: processosAtivos.length,
+      helper: 'Em acompanhamento',
+      color: 'text-[var(--m3-success)]',
+      icon: Briefcase,
+      iconTone: 'bg-[var(--m3-success-container)] text-[var(--m3-success)]',
     },
   ];
 
   return (
-    <div className="space-y-6">
-      <section>
-        <div className="grid gap-5 py-1 lg:grid-cols-[1fr_auto] lg:items-center">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-              Painel do Cliente
-            </h2>
-            <p className="mt-1 text-sm leading-relaxed text-slate-500">
-              Olá, {nomeEmpresa || 'cliente'}. Acompanhe obrigações, documentos e serviços em um só lugar.
-            </p>
-          </div>
-          <button
-            onClick={onOpenContador}
-            className="inline-flex w-fit items-center gap-2 rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
-          >
-            <MessageCircle size={16} /> Falar com {nomeEscritorio || 'o contador'}
-          </button>
+    <div className="space-y-5">
+      {/* Cabeçalho limpo */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">
+            Olá, {nomeEmpresa || 'cliente'}
+          </h2>
+        </div>
+        <button
+          onClick={onOpenContador}
+          className="m3-btn-outlined h-10 px-4 text-xs w-fit"
+        >
+          <MessageCircle size={15} className="text-[var(--m3-primary)]" />
+          Falar com {nomeEscritorio || 'o contador'}
+        </button>
+      </div>
+
+      {/* Faixa Unificada de KPIs M3 */}
+      <section className="m3-kpi-strip">
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eef2f6]">
+          {kpis.map(kpi => (
+            <div key={kpi.label} className="p-5 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-[#747775]">{kpi.label}</p>
+                <p className={`mt-1.5 text-[24px] font-bold tracking-tight tabular-nums ${kpi.color}`}>
+                  {kpi.value}
+                </p>
+                <p className="mt-1 text-xs text-[#747775]">{kpi.helper}</p>
+              </div>
+              <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${kpi.iconTone}`}>
+                <kpi.icon size={17} />
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {cards.map(card => (
-          <div key={card.label} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-100 hover:shadow-md">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-sm font-semibold text-slate-500">{card.label}</p>
-                <p className="mt-2 text-3xl font-bold text-slate-900">{card.value}</p>
-                <p className="mt-1 text-xs font-medium text-slate-400">{card.helper}</p>
-              </div>
-              <div className={`flex h-11 w-11 items-center justify-center rounded-xl border ${card.bg} ${card.border} ${card.color}`}>
-                <card.icon size={21} />
-              </div>
-            </div>
-          </div>
-        ))}
-      </section>
-
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.25fr_.75fr]">
-        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-5 sm:px-6">
-            <div>
-              <h3 className="text-base font-bold text-slate-900">O que precisa da sua atenção</h3>
-              <p className="mt-1 text-sm text-slate-500">Pendências e vencimentos mais próximos</p>
-            </div>
-            <button onClick={() => onOpenTab('obrigacoes')} className="text-sm font-bold text-blue-600 hover:text-blue-700">
+      {/* Grid Principal: Pendências + Documentos Recentes */}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,0.75fr)]">
+        <section className="m3-card overflow-hidden">
+          <div className="flex items-center justify-between gap-4 border-b border-[#eef2f6] px-5 py-4 sm:px-6">
+            <h3 className="text-[15px] font-semibold text-[var(--m3-on-surface)]">O que precisa da sua atenção</h3>
+            <button onClick={() => onOpenTab('obrigacoes')} className="text-xs font-semibold text-[var(--m3-primary)] hover:underline">
               Ver agenda
             </button>
           </div>
 
           {itensAtencao.length === 0 ? (
             <div className="flex flex-col items-center px-6 py-12 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-                <ShieldCheck size={24} />
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--m3-success-container)] text-[var(--m3-success)]">
+                <ShieldCheck size={22} />
               </div>
-              <p className="mt-4 text-base font-bold text-slate-800">Tudo em dia por aqui</p>
-              <p className="mt-1 text-sm text-slate-500">Nenhuma pendência ou vencimento nos próximos sete dias.</p>
+              <p className="mt-3.5 text-sm font-semibold text-[var(--m3-on-surface)]">Tudo em dia por aqui</p>
+              <p className="mt-1 text-xs text-[#747775]">Nenhuma pendência ou vencimento nos próximos sete dias.</p>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-[#f1f5f9]">
               {itensAtencao.map(item => {
                 const dias = diasParaVencer(item.dataVencimento);
                 const pendenteCliente = item.status === 'aguardando_cliente' || item.aguardandoCliente;
                 const vencido = dias != null && dias < 0;
-                const status = pendenteCliente ? 'Aguardando você' : vencido ? 'Vencida' : dias === 0 ? 'Vence hoje' : `Vence em ${dias} dias`;
+                const status = pendenteCliente
+                  ? 'Aguardando você'
+                  : vencido
+                    ? 'Vencida'
+                    : dias === 0
+                      ? 'Vence hoje'
+                      : `Vence em ${dias} dia${dias === 1 ? '' : 's'}`;
                 return (
                   <button
                     key={item.id}
                     onClick={() => onOpenTributo(item)}
-                    className="flex w-full items-center gap-4 px-5 py-4 text-left transition hover:bg-slate-50 sm:px-6"
+                    className="flex w-full items-center gap-3.5 px-5 py-3.5 text-left transition-colors hover:bg-[var(--m3-surface)] sm:px-6 group"
                   >
-                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${vencido ? 'bg-rose-50 text-rose-600' : pendenteCliente ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-blue-600'}`}>
-                      {vencido ? <AlertTriangle size={19} /> : <Clock3 size={19} />}
+                    <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                      vencido
+                        ? 'bg-[var(--m3-error-container)] text-[var(--m3-error)]'
+                        : pendenteCliente
+                          ? 'bg-[var(--m3-warning-container)] text-[var(--m3-warning)]'
+                          : 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
+                    }`}>
+                      {vencido ? <AlertTriangle size={17} /> : <Clock3 size={17} />}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold text-slate-900">{formatTituloObrigacao(item.titulo)}</p>
-                      <p className="mt-1 text-xs font-medium text-slate-500">
+                      <p className="truncate text-[13.5px] font-semibold text-[var(--m3-on-surface)] group-hover:text-[var(--m3-primary)] transition-colors">
+                        {formatTituloObrigacao(item.titulo)}
+                      </p>
+                      <p className="mt-0.5 text-xs text-[#747775] tabular-nums">
                         {formatCompetenciaBR(item.competencia || item.mesCompetencia)} · venc. {formatDataBR(item.dataVencimento)}
                       </p>
                     </div>
-                    <span className={`hidden rounded-full px-2.5 py-1 text-xs font-bold sm:inline-flex ${vencido ? 'bg-rose-50 text-rose-700' : pendenteCliente ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-blue-700'}`}>
+                    <span className={`hidden rounded-full px-2.5 py-1 text-[11px] font-medium whitespace-nowrap sm:inline-flex ${
+                      vencido
+                        ? 'bg-[var(--m3-error-container)] text-[var(--m3-error)]'
+                        : pendenteCliente
+                          ? 'bg-[var(--m3-warning-container)] text-[var(--m3-warning)]'
+                          : 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
+                    }`}>
                       {status}
                     </span>
-                    <ArrowUpRight size={17} className="shrink-0 text-slate-400" />
+                    <ArrowUpRight size={16} className="shrink-0 text-[#747775] group-hover:text-[var(--m3-primary)] transition-colors" />
                   </button>
                 );
               })}
@@ -173,39 +207,38 @@ export default function PortalOverview({
           )}
         </section>
 
-        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-5">
-            <div>
-              <h3 className="text-base font-bold text-slate-900">Documentos recentes</h3>
-              <p className="mt-1 text-sm text-slate-500">Arquivos compartilhados</p>
-            </div>
-            <button onClick={() => onOpenTab('documentos')} className="text-sm font-bold text-blue-600 hover:text-blue-700">
+        <section className="m3-card overflow-hidden">
+          <div className="flex items-center justify-between border-b border-[#eef2f6] px-5 py-4">
+            <h3 className="text-[15px] font-semibold text-[var(--m3-on-surface)]">Documentos recentes</h3>
+            <button onClick={() => onOpenTab('documentos')} className="text-xs font-semibold text-[var(--m3-primary)] hover:underline">
               Ver todos
             </button>
           </div>
           {ultimosDocumentos.length === 0 ? (
             <div className="px-6 py-12 text-center">
-              <FileText size={30} className="mx-auto text-slate-300" />
-              <p className="mt-3 text-sm font-semibold text-slate-500">Nenhum documento compartilhado ainda.</p>
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--m3-surface-low)] text-[#747775]">
+                <FileText size={22} />
+              </div>
+              <p className="mt-3 text-xs font-medium text-[#747775]">Nenhum documento compartilhado ainda.</p>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-[#f1f5f9]">
               {ultimosDocumentos.map(documento => (
                 <a
                   key={documento.id}
                   href={documento.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex items-center gap-3 px-5 py-4 transition hover:bg-slate-50"
+                  className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-[var(--m3-surface)] group"
                 >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
-                    <FileText size={18} />
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--m3-surface-low)] text-[var(--m3-on-surface-variant)] group-hover:bg-[var(--m3-primary-container)] group-hover:text-[var(--m3-on-primary-container)] transition-colors">
+                    <FileText size={16} />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold text-slate-800">{documento.nome || 'Documento'}</p>
-                    <p className="mt-0.5 truncate text-xs text-slate-500">{documento.category || documento.categoria || 'Outros'}</p>
+                    <p className="truncate text-[13px] font-semibold text-[var(--m3-on-surface)]">{documento.nome || 'Documento'}</p>
+                    <p className="mt-0.5 truncate text-xs text-[#747775]">{documento.category || documento.categoria || 'Outros'}</p>
                   </div>
-                  <Download size={17} className="text-slate-400" />
+                  <Download size={16} className="text-[#747775] group-hover:text-[var(--m3-primary)] shrink-0 transition-colors" />
                 </a>
               ))}
             </div>
@@ -213,29 +246,36 @@ export default function PortalOverview({
         </section>
       </div>
 
+      {/* Processos em andamento */}
       {processosAtivos.length > 0 && (
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="mb-5 flex items-center justify-between gap-4">
-            <div>
-              <h3 className="text-base font-bold text-slate-900">Processos em andamento</h3>
-              <p className="mt-1 text-sm text-slate-500">Acompanhe a evolução dos serviços contratados</p>
-            </div>
-            <button onClick={() => onOpenTab('processos')} className="text-sm font-bold text-blue-600 hover:text-blue-700">Ver processos</button>
+        <section className="m3-card p-5 sm:p-6">
+          <div className="mb-4 flex items-center justify-between gap-4">
+            <h3 className="text-[15px] font-semibold text-[var(--m3-on-surface)]">Processos em andamento</h3>
+            <button onClick={() => onOpenTab('processos')} className="text-xs font-semibold text-[var(--m3-primary)] hover:underline">
+              Ver processos
+            </button>
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-3 md:grid-cols-2">
             {processosAtivos.slice(0, 2).map(processo => {
               const progresso = progressoProcesso(processo);
               return (
-                <button key={processo.id} onClick={() => onOpenTab('processos')} className="rounded-xl border border-slate-200 p-4 text-left transition hover:border-blue-200 hover:bg-blue-50/30">
+                <button
+                  key={processo.id}
+                  onClick={() => onOpenTab('processos')}
+                  className="rounded-2xl bg-[var(--m3-surface)] p-4 text-left transition-colors hover:bg-[var(--m3-surface-low)]"
+                >
                   <div className="flex items-center justify-between gap-3">
-                    <p className="truncate text-sm font-bold text-slate-800">{processo.titulo}</p>
-                    <span className="text-sm font-bold text-blue-600">{progresso}%</span>
+                    <p className="truncate text-sm font-semibold text-[var(--m3-on-surface)]">{processo.titulo}</p>
+                    <span className="rounded-full bg-[var(--m3-primary-container)] px-2.5 py-0.5 text-xs font-semibold text-[var(--m3-on-primary-container)] tabular-nums">
+                      {progresso}%
+                    </span>
                   </div>
-                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
-                    <div className="h-full rounded-full bg-blue-600" style={{ width: `${progresso}%` }} />
+                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#e2e8f0]">
+                    <div className="h-full rounded-full bg-[var(--m3-primary)] transition-all" style={{ width: `${progresso}%` }} />
                   </div>
-                  <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-slate-500">
-                    <CheckCircle2 size={14} /> {processo.etapas?.filter(e => e.concluido).length || 0} de {processo.etapas?.length || 0} etapas concluídas
+                  <p className="mt-2.5 flex items-center gap-1.5 text-xs text-[#747775] tabular-nums">
+                    <CheckCircle2 size={13} className="text-[var(--m3-primary)]" />
+                    {processo.etapas?.filter(e => e.concluido).length || 0} de {processo.etapas?.length || 0} etapas concluídas
                   </p>
                 </button>
               );
