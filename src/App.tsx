@@ -24,9 +24,7 @@ import Financeiro from './pages/Financeiro';
 import ObrigacoesPage from './pages/Obrigacoes';
 import Processos from './pages/Processos';
 import ClientesPage from './pages/Clientes';
-import EquipePage from './pages/Equipe';
-import DepartamentosPage from './pages/Departamentos';
-import { ProfilePage } from './pages/ProfilePage';
+import EscritorioPage from './pages/Escritorio';
 import PricingPage from './pages/PricingPage';
 import MySubscriptionPage from './pages/MySubscriptionPage';
 import PoliticaDePrivacidade from './pages/PoliticaDePrivacidade';
@@ -65,11 +63,12 @@ const PAGE_TITLES: Record<string, string> = {
   'tarefas-escritorio': 'Tarefas do escritório',
   'solicitacoes-documentos': 'Solicitações de documentos',
   clientes: 'Base de clientes',
-  equipe: 'Gestão de time',
+  equipe: 'Escritório — Equipe',
+  departamentos: 'Escritório — Departamentos',
   reports: 'Controle de relatórios',
   pricing: 'Planos',
   'minha-assinatura': 'Minha assinatura',
-  profile: 'Perfil do escritório',
+  profile: 'Escritório — Perfil',
   'Ferramentas-pdf': 'Utilitários de Escritório',
   'Central-ajuda': 'Ajuda',
   'Privacidade': 'Privacidade',
@@ -222,7 +221,7 @@ export default function App() {
     { page: 'central-trabalho' as Page, title: 'Central de Trabalho', keywords: 'agenda calendario fila obrigacoes processos tarefas prazos equipe' },
     { page: 'monitor-fiscal' as Page, title: 'Monitor Fiscal', keywords: 'fiscal pendencias certidoes regularidade clientes cnpj' },
     { page: 'auditoria-icms-st-al' as Page, title: 'Auditoria Tributária de Entradas - Alagoas', keywords: 'auditoria xml nfe sefaz alagoas icms st antecipado difal mva fecoep confronto' },
-    { page: 'obrigacoes' as Page, title: 'ObrigaÃ§Ãµes', keywords: 'matriz agenda prazos vencimentos tarefas modelos vinculos' },
+    { page: 'obrigacoes' as Page, title: 'Obrigações', keywords: 'matriz agenda prazos vencimentos tarefas modelos vinculos' },
     { page: 'processos' as Page, title: 'Processos', keywords: 'legalizacao abertura alteracao acompanhamento etapas' },
     { page: 'tarefas-escritorio' as Page, title: 'Tarefas do Escritório', keywords: 'tarefas internas pontuais equipe carteira clientes prazo prioridade' },
     { page: 'solicitacoes-documentos' as Page, title: 'Solicitações de Documentos', keywords: 'cliente portal solicitar receber arquivo documento upload pendente' },
@@ -230,13 +229,15 @@ export default function App() {
     { page: 'financeiro' as Page, title: 'Financeiro', keywords: 'caixa dre receitas despesas cobrancas' },
     { page: 'ferramentas-pdf' as Page, title: 'Utilitários de Escritório', keywords: 'pdf xml nfe csv excel cpf cnpj validador juntar dividir converter compactar' },
     { page: 'guias-manuais' as Page, title: 'Guias e Manuais', keywords: 'ajuda tutorial manual passo a passo' },
-    { page: 'base-juridica' as Page, title: 'Base JurÃ­dica', keywords: 'lei legislacao tabelas fundamento' },
+    { page: 'base-juridica' as Page, title: 'Base Jurídica', keywords: 'lei legislacao tabelas fundamento' },
     { page: 'central-ajuda' as Page, title: 'Central de Ajuda', keywords: 'suporte faq duvidas contato' },
     { page: 'minha-assinatura' as Page, title: 'Minha Assinatura', keywords: 'plano cobranca assinatura faturamento' },
-    { page: 'profile' as Page, title: 'Perfil do EscritÃ³rio', keywords: 'configuracoes logo dados perfil' },
+    { page: 'equipe' as Page, title: 'Escritório — Equipe', keywords: 'escritorio equipe colaboradores usuarios acessos time' },
+    { page: 'departamentos' as Page, title: 'Escritório — Departamentos', keywords: 'escritorio departamentos areas setores fiscal contabil pessoal' },
+    { page: 'profile' as Page, title: 'Escritório — Perfil', keywords: 'escritorio configuracoes logo dados perfil conta' },
     { page: 'calculadoraFiscal' as Page, title: 'Calculadoras Fiscais', keywords: 'simples nacional lucro presumido icms iss irpf' },
     { page: 'calculadoraPessoal' as Page, title: 'Calculadoras DP', keywords: 'rescisao ferias salario fgts inss irrf funcionario' },
-    { page: 'gestaoAvancada' as Page, title: 'Calculadoras de GestÃ£o', keywords: 'dre markup ponto equilibrio depreciacao ciclo financeiro' },
+    { page: 'gestaoAvancada' as Page, title: 'Calculadoras de Gestão', keywords: 'dre markup ponto equilibrio depreciacao ciclo financeiro' },
   ]), []);
 
   const searchResults = useMemo(() => {
@@ -461,14 +462,11 @@ export default function App() {
         return <ClientesPage onNavigate={handleNavigate} />;
 
       case 'equipe':
-        return <EquipePage onNavigate={handleNavigate} />;
-
       case 'departamentos':
-        return <DepartamentosPage onNavigate={handleNavigate} />;
-
       case 'profile':
         return (
-          <ProfilePage
+          <EscritorioPage
+            activeTab={currentPage}
             onNavigate={handleNavigate}
             userPhoto={userPhoto}
             setUserPhoto={setUserPhoto}

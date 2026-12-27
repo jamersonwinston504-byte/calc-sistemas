@@ -111,11 +111,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     PESSOAL_CALCULATORS.includes(currentPage) ||
     GESTAO_CALCULATORS.includes(currentPage);
 
-  const isOnOfficePage = ['equipe', 'departamentos', 'profile'].includes(currentPage);
-
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     'tools-group': isOnToolsPage,
-    'office-group': isOnOfficePage,
   });
 
   const toggleSection = (id: string) => {
@@ -187,16 +184,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       items: [
         { id: 'financeiro', label: 'Financeiro', icon: DollarSign },
         { id: 'clientes', label: 'Clientes', icon: Building2 },
-        {
-          id: 'office-group',
-          label: 'Escritório',
-          icon: Building,
-          children: [
-            { id: 'equipe', label: 'Equipe', icon: Users },
-            { id: 'departamentos', label: 'Departamentos', icon: Briefcase },
-            { id: 'profile', label: 'Perfil Escritório', icon: Settings },
-          ],
-        },
+        { id: 'escritorio', label: 'Escritório', icon: Building },
       ],
     },
   ];
@@ -204,6 +192,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const isLeafItemActive = (itemId: string): boolean => {
     if (currentPage === itemId) return true;
     if (itemId === 'dashboard' && currentPage === 'central-trabalho') return true;
+    if (itemId === 'escritorio' && ['equipe', 'departamentos', 'profile'].includes(currentPage)) return true;
     if (itemId === 'calculadoraFiscal' && FISCAL_CALCULATORS.includes(currentPage)) return true;
     if (itemId === 'calculadoraPessoal' && PESSOAL_CALCULATORS.includes(currentPage)) return true;
     if (itemId === 'gestaoAvancada' && GESTAO_CALCULATORS.includes(currentPage)) return true;
@@ -217,7 +206,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     );
     const isExpanded = Boolean(expandedSections[item.id] || isChildActive);
     const isActive = !hasChildren ? isLeafItemActive(item.id) : isChildActive;
-    const isBlocked = !hasChildren && isModuloBloqueado(item.id);
+    const isBlocked = !hasChildren && item.id !== 'escritorio' && isModuloBloqueado(item.id);
     const Icon = item.icon;
 
     return (
@@ -231,6 +220,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             }
             if (hasChildren) {
               toggleSection(item.id);
+            } else if (item.id === 'escritorio') {
+              const targetTab: Page = isModuloBloqueado('equipe') ? 'profile' : 'equipe';
+              onNavigate(targetTab);
             } else {
               onNavigate(item.id as Page);
             }
