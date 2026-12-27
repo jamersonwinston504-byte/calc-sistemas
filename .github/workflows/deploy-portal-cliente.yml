@@ -46,7 +46,7 @@ jobs:
         working-directory: portal-cliente
         run: npm ci
 
-      - name: Gerar portal-cliente/.env a partir do app Web do Firebase (calc-ca4f8)
+      - name: Gerar .env na raiz a partir do app Web do Firebase (calc-ca4f8)
         run: |
           npx --yes firebase-tools@15 apps:sdkconfig WEB 1:915696640798:web:85d866bfaaf2f8a0f2df0f --json --project calc-ca4f8 | node -e "
             const fs = require('fs');
@@ -76,8 +76,8 @@ jobs:
               'VITE_FIREBASE_APP_ID=' + c.appId,
               'VITE_FIREBASE_MEASUREMENT_ID=' + (c.measurementId || ''),
             ];
-            fs.writeFileSync('portal-cliente/.env', lines.join('\n') + '\n');
-            console.log('Arquivo portal-cliente/.env gerado com sucesso.');
+            fs.writeFileSync('.env', lines.join('\n') + '\n');
+            console.log('Arquivo .env gerado na raiz com sucesso.');
           "
 
       - name: Validar TypeScript e gerar build de produção
@@ -91,4 +91,4 @@ jobs:
 
       - name: Limpar arquivos temporários
         if: always()
-        run: rm -f portal-cliente/.env
+        run: rm -f .env portal-cliente/.env
