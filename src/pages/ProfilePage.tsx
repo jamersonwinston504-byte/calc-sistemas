@@ -22,6 +22,7 @@ interface ProfilePageProps {
   officeData: OfficeData | null;
   setOfficeData: React.Dispatch<React.SetStateAction<OfficeData | null>>;
   onNavigate: (page: Page) => void;
+  embedded?: boolean;
 }
 
 export const ProfilePage: React.FC<ProfilePageProps> = ({
@@ -34,6 +35,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   officeData,
   setOfficeData,
   onNavigate,
+  embedded = false,
 }) => {
   const safePersonalData = personalData || { fullName: '', email: '', phone: '', officeName: '' };
   const safeOfficeData = officeData || { 
@@ -139,25 +141,31 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-20">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => onNavigate('dashboard')}
-            className="group p-2.5 hover:bg-[var(--m3-surface-container)] rounded-full transition-colors border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-lowest)]"
-          >
-            <ArrowLeft size={18} className="text-[var(--m3-on-surface-variant)] group-hover:text-[var(--m3-on-surface)] transition-colors" />
-          </button>
-          <div>
-            <div className="flex items-center gap-2"><h1 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Perfil</h1><PageHelp title="Perfil do escritório" description="Mantenha os dados institucionais usados na identificação do escritório e na comunicação com os clientes." items={["Revise contatos, endereço e informações cadastrais.", "Esses dados podem aparecer no portal e em documentos gerados.", "Mantenha as informações atualizadas para facilitar o atendimento."]} /></div>
-            <p className="text-[var(--m3-on-surface-variant)] text-[13px] mt-0.5">Gerencie suas informações e as do seu escritório</p>
+    <div className={embedded ? 'space-y-5' : 'max-w-5xl mx-auto space-y-6 pb-20'}>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        {embedded ? (
+          <p className="text-[var(--m3-on-surface-variant)] text-[13px]">
+            Gerencie suas informações pessoais e os dados institucionais do escritório.
+          </p>
+        ) : (
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => onNavigate('dashboard')}
+              className="group p-2.5 hover:bg-[var(--m3-surface-container)] rounded-full transition-colors border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-lowest)]"
+            >
+              <ArrowLeft size={18} className="text-[var(--m3-on-surface-variant)] group-hover:text-[var(--m3-on-surface)] transition-colors" />
+            </button>
+            <div>
+              <div className="flex items-center gap-2"><h1 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Perfil</h1><PageHelp title="Perfil do escritório" description="Mantenha os dados institucionais usados na identificação do escritório e na comunicação com os clientes." items={["Revise contatos, endereço e informações cadastrais.", "Esses dados podem aparecer no portal e em documentos gerados.", "Mantenha as informações atualizadas para facilitar o atendimento."]} /></div>
+              <p className="text-[var(--m3-on-surface-variant)] text-[13px] mt-0.5">Gerencie suas informações e as do seu escritório</p>
+            </div>
           </div>
-        </div>
+        )}
 
-        <div className="inline-flex items-center rounded-full bg-[var(--m3-surface-container)] p-1 border border-[var(--m3-outline-variant)]">
+        <div className="inline-flex items-center rounded-full bg-white p-1 shadow-[0_1px_3px_rgba(15,23,42,0.04)] self-start sm:self-auto">
           {[
             { id: 'pessoais', label: 'Dados pessoais', icon: <User size={14} />, restricted: false },
-            { id: 'empresa', label: 'Escritório', icon: <Briefcase size={14} />, restricted: false }
+            { id: 'empresa', label: 'Dados do escritório', icon: <Briefcase size={14} />, restricted: false }
           ].map(tab => (
             <button
               key={tab.id}
@@ -167,7 +175,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
                 : tab.restricted
                 ? 'text-slate-300 cursor-not-allowed'
-                : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)]'
+                : 'text-[var(--m3-on-surface-variant)] hover:bg-[#F0F4F9] hover:text-[var(--m3-on-surface)]'
               }`}
             >
               {tab.icon}

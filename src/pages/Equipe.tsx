@@ -64,9 +64,10 @@ const getPermissions = (role: UserRole) => {
 
 interface EquipePageProps {
   onNavigate: (page: Page) => void;
+  embedded?: boolean;
 }
 
-export default function EquipePage({ onNavigate }: EquipePageProps) {
+export default function EquipePage({ onNavigate, embedded = false }: EquipePageProps) {
   const { currentUser, userData } = useAuth();
 
   // States principais
@@ -189,19 +190,34 @@ export default function EquipePage({ onNavigate }: EquipePageProps) {
   return (
     <div className="space-y-5">
       {/* Cabeçalho */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2"><h1 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Equipe</h1><PageHelp title="Equipe" description="Cadastre os colaboradores do escritório para distribuir responsabilidades e acompanhar a execução do trabalho." items={["Defina os dados e o departamento de cada pessoa.", "Os integrantes podem ser responsáveis por obrigações, processos e tarefas.", "A disponibilidade da equipe alimenta os filtros operacionais."]} /></div>
-          <p className="text-[var(--m3-on-surface-variant)] text-[13px]">Controle colaboradores e níveis de acesso ao sistema.</p>
+      {embedded ? (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-[var(--m3-on-surface-variant)] text-[13px]">
+            Controle colaboradores, cargos e níveis de acesso ao sistema.
+          </p>
+          <button
+            onClick={handleNovoMembro}
+            className="m3-btn-filled h-9 px-4 text-xs self-start sm:self-auto"
+          >
+            <UserPlus size={16} />
+            <span>Novo membro</span>
+          </button>
         </div>
-        <button
-          onClick={handleNovoMembro}
-          className="m3-btn-filled h-9 px-4 text-xs"
-        >
-          <UserPlus size={16} />
-          <span>Novo membro</span>
-        </button>
-      </div>
+      ) : (
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2"><h1 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Equipe</h1><PageHelp title="Equipe" description="Cadastre os colaboradores do escritório para distribuir responsabilidades e acompanhar a execução do trabalho." items={["Defina os dados e o departamento de cada pessoa.", "Os integrantes podem ser responsáveis por obrigações, processos e tarefas.", "A disponibilidade da equipe alimenta os filtros operacionais."]} /></div>
+            <p className="text-[var(--m3-on-surface-variant)] text-[13px]">Controle colaboradores e níveis de acesso ao sistema.</p>
+          </div>
+          <button
+            onClick={handleNovoMembro}
+            className="m3-btn-filled h-9 px-4 text-xs"
+          >
+            <UserPlus size={16} />
+            <span>Novo membro</span>
+          </button>
+        </div>
+      )}
 
       {/* Filtros */}
       <div className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl p-4">
