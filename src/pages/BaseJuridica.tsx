@@ -182,38 +182,42 @@ const BaseJuridica: React.FC<BaseJuridicaProps> = ({ onNavigate }) => {
   }, [searchTerm, activeTab]);
 
   return (
-    <div className="min-h-screen bg-slate-50/50 pb-20 selection:bg-slate-900 selection:text-white">
-      {/* Header Premium */}
-      <div className="bg-white border-b border-slate-200/60 sticky top-0 z-50 backdrop-blur-md bg-white/80">
-        <div className="max-w-7xl mx-auto px-6 py-4">
+    <div className="pb-16 selection:bg-[var(--m3-primary-container)] selection:text-[var(--m3-on-primary-container)]">
+      {/* Header */}
+      <div className="border-b border-[#eef2f6] sticky top-0 z-30 bg-[var(--m3-surface)]/90 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3.5">
               <button
                 onClick={() => onNavigate('central-ajuda')}
-                className="p-2 hover:bg-slate-100 rounded-xl transition-colors text-slate-500"
+                className="w-9 h-9 flex items-center justify-center hover:bg-[#F0F4F9] rounded-full transition-colors text-[#444746]"
+                title="Voltar para Central de Ajuda"
               >
-                <ArrowLeft size={20} />
+                <ArrowLeft size={19} />
               </button>
               <div>
-                <div className="flex items-center gap-2"><h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-                  <Gavel size={22} className="text-slate-900" />
-                  Base Jurídica
-                </h1><PageHelp title="Base Jurídica" description="Reúne referências legais para apoiar a consulta das regras usadas nas rotinas e calculadoras do Calc." items={["Pesquise normas por assunto ou identificação.", "Abra a fonte oficial para conferir o texto vigente.", "A base é informativa e não substitui análise profissional específica."]} /></div>
-                <p className="text-slate-500 text-xs font-medium">Fundamentação legal atualizada para 2026</p>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-xl font-semibold text-[#1F1F1F] tracking-tight flex items-center gap-2">
+                    <Gavel size={20} className="text-[var(--m3-primary)]" />
+                    Base Jurídica
+                  </h1>
+                  <PageHelp title="Base Jurídica" description="Reúne referências legais para apoiar a consulta das regras usadas nas rotinas e calculadoras do Calc." items={["Pesquise normas por assunto ou identificação.", "Abra a fonte oficial para conferir o texto vigente.", "A base é informativa e não substitui análise profissional específica."]} />
+                </div>
+                <p className="text-[#444746] text-xs font-medium">Fundamentação legal atualizada para 2026</p>
               </div>
             </div>
 
             <div className="relative w-full md:w-80">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775]" size={16} />
               <input
                 type="text"
                 placeholder="Pesquisar norma ou lei..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 bg-slate-100 border-none rounded-xl text-sm focus:ring-2 focus:ring-slate-900/10 transition-all outline-none"
+                className="w-full pl-10 pr-9 py-2.5 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] border-0 rounded-full text-sm text-[#1F1F1F] placeholder:text-[#747775] focus:ring-2 focus:ring-[var(--m3-primary)]/20 transition-all outline-none"
               />
               {searchTerm && (
-                <button onClick={() => setSearchTerm('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+                <button onClick={() => setSearchTerm('')} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#747775] hover:text-[#1F1F1F]">
                   <X size={14} />
                 </button>
               )}
@@ -222,18 +226,18 @@ const BaseJuridica: React.FC<BaseJuridicaProps> = ({ onNavigate }) => {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-6 pt-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-8">
         {/* Navigation Tabs */}
-        <div className="flex flex-wrap gap-2 mb-10 overflow-x-auto pb-2 scrollbar-hide">
+        <div className="flex flex-wrap gap-2 mb-8 overflow-x-auto pb-1 scrollbar-hide">
           {modulos.map((tab) => {
             const active = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition-all ${active
-                  ? 'bg-slate-900 text-white shadow-xl shadow-slate-900/10 scale-105'
-                  : 'bg-white text-slate-500 hover:bg-slate-100 border border-slate-200'
+                className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all ${active
+                  ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
+                  : 'bg-white text-[#444746] hover:bg-[#F0F4F9] hover:text-[#1F1F1F] shadow-[0_1px_2px_rgba(15,23,42,0.04)]'
                   }`}
               >
                 {tab.icon}
@@ -244,7 +248,7 @@ const BaseJuridica: React.FC<BaseJuridicaProps> = ({ onNavigate }) => {
         </div>
 
         {/* Content Grid */}
-        <div className="grid grid-cols-1 gap-6">
+        <div className="grid grid-cols-1 gap-4">
           <AnimatePresence mode="popLayout">
             {filteredNormas.length > 0 ? (
               filteredNormas.map((item, idx) => {
@@ -256,40 +260,40 @@ const BaseJuridica: React.FC<BaseJuridicaProps> = ({ onNavigate }) => {
                 return (
                   <motion.div
                     layout
-                    initial={{ opacity: 0, y: 10 }}
+                    initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.2, delay: idx * 0.03 }}
                     key={key}
-                    className={`bg-white rounded-xl border transition-all duration-300 ${estaAberto
-                      ? 'border-slate-900 shadow-2xl scale-[1.01]'
-                      : 'border-slate-200 shadow-sm hover:border-slate-400'
+                    className={`bg-white rounded-2xl border-0 overflow-hidden transition-all duration-300 ${estaAberto
+                      ? 'shadow-[0_4px_16px_rgba(15,23,42,0.08)] ring-1 ring-[var(--m3-primary)]/20'
+                      : 'shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:shadow-[0_3px_10px_rgba(15,23,42,0.06)]'
                       }`}
                   >
                     <button
-                      className="w-full text-left p-6 flex items-start justify-between gap-6"
+                      className="w-full text-left p-5 sm:p-6 flex items-start justify-between gap-4"
                       onClick={() => toggle(key)}
                     >
                       <div className="flex gap-4">
-                        <div className={`w-12 h-12 rounded-xl flex items-center justify-center transition-colors ${cores.icon}`}>
+                        <div className={`w-11 h-11 rounded-2xl shrink-0 flex items-center justify-center transition-colors ${cores.icon}`}>
                           {mod.icon}
                         </div>
                         <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-black text-slate-400">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[11px] font-semibold text-[#747775] tabular-nums">
                               {item.norma.codigo}
                             </span>
                             {item.norma.vigente && (
-                              <span className="flex items-center gap-1 bg-emerald-50 text-emerald-600 text-[10px] font-bold px-2 py-0.5 rounded-lg border border-emerald-100">
-                                <CheckCircle2 size={10} /> Vigente 2026
+                              <span className="inline-flex items-center gap-1 bg-[#E6F4EA] text-[#137333] text-[11px] font-medium px-2.5 py-0.5 rounded-full">
+                                <CheckCircle2 size={11} /> Vigente 2026
                               </span>
                             )}
                           </div>
-                          <h3 className="text-lg font-bold text-slate-900">{item.norma.titulo}</h3>
-                          <p className="text-slate-500 text-sm line-clamp-2 max-w-2xl">{item.norma.descricao}</p>
+                          <h3 className="text-base font-semibold text-[#1F1F1F]">{item.norma.titulo}</h3>
+                          <p className="text-[#444746] text-sm line-clamp-2 max-w-2xl">{item.norma.descricao}</p>
                         </div>
                       </div>
-                      <div className={`mt-2 p-1 rounded-full transition-transform ${estaAberto ? 'bg-slate-900 text-white rotate-180' : 'bg-slate-100 text-slate-400'}`}>
-                        <ChevronDown size={18} />
+                      <div className={`mt-1 w-8 h-8 rounded-full shrink-0 flex items-center justify-center transition-all ${estaAberto ? 'bg-[var(--m3-primary)] text-white rotate-180' : 'bg-[#F0F4F9] text-[#444746]'}`}>
+                        <ChevronDown size={17} />
                       </div>
                     </button>
 
@@ -299,26 +303,26 @@ const BaseJuridica: React.FC<BaseJuridicaProps> = ({ onNavigate }) => {
                           initial={{ height: 0, opacity: 0 }}
                           animate={{ height: 'auto', opacity: 1 }}
                           exit={{ height: 0, opacity: 0 }}
-                          className="overflow-hidden border-t border-slate-100"
+                          className="overflow-hidden border-t border-[#f1f5f9]"
                         >
-                          <div className="p-8 bg-slate-50/50">
-                            <div className="grid md:grid-cols-2 gap-8">
-                              <div className="space-y-6">
-                                <div className="p-6 bg-white rounded-xl border border-slate-200 shadow-sm">
-                                  <div className="flex items-center gap-2 mb-4 text-slate-900">
-                                    <ClipboardCheck size={18} />
-                                    <span className="text-xs font-bold">Aplicação no Sistema</span>
+                          <div className="p-6 bg-[#F8FAFD]">
+                            <div className="grid md:grid-cols-2 gap-6">
+                              <div className="space-y-5">
+                                <div className="p-5 bg-white rounded-2xl border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+                                  <div className="flex items-center gap-2 mb-3 text-[#1F1F1F]">
+                                    <ClipboardCheck size={17} className="text-[var(--m3-primary)]" />
+                                    <span className="text-xs font-semibold">Aplicação no sistema</span>
                                   </div>
-                                  <p className="text-slate-600 text-sm leading-relaxed font-medium">
+                                  <p className="text-[#444746] text-sm leading-relaxed">
                                     {item.norma.aplicacao}
                                   </p>
                                 </div>
 
-                                <div className="space-y-3">
-                                  <span className="text-[10px] font-bold text-slate-400 px-1">Módulos Conectados</span>
+                                <div className="space-y-2.5">
+                                  <span className="text-[11px] font-semibold text-[#747775] px-1">Módulos conectados</span>
                                   <div className="flex flex-wrap gap-2">
                                     {item.norma.calculadoras.map((calc, i) => (
-                                      <span key={i} className="text-[11px] font-bold px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700">
+                                      <span key={i} className="text-xs font-medium px-3 py-1 rounded-full bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] text-[#444746]">
                                         {calc}
                                       </span>
                                     ))}
@@ -326,13 +330,13 @@ const BaseJuridica: React.FC<BaseJuridicaProps> = ({ onNavigate }) => {
                                 </div>
                               </div>
 
-                              <div className="space-y-6 flex flex-col justify-between">
-                                <div className="p-6 bg-slate-900 rounded-xl text-white">
-                                  <div className="flex items-center gap-2 mb-3 text-emerald-400">
+                              <div className="space-y-5 flex flex-col justify-between">
+                                <div className="p-5 bg-[var(--m3-primary-container)]/70 rounded-2xl">
+                                  <div className="flex items-center gap-2 mb-2 text-[var(--m3-on-primary-container)]">
                                     <Info size={16} />
-                                    <span className="text-[10px] font-bold">Nota técnica</span>
+                                    <span className="text-xs font-semibold">Nota técnica</span>
                                   </div>
-                                  <p className="text-slate-300 text-xs leading-relaxed italic">
+                                  <p className="text-[var(--m3-on-primary-container)]/85 text-xs leading-relaxed">
                                     Esta fundamentação é revisada por nossos especialistas contábeis e jurídicos a cada novo Diário Oficial, garantindo que o Calc 2026 esteja sempre em compliance.
                                   </p>
                                 </div>
@@ -341,9 +345,9 @@ const BaseJuridica: React.FC<BaseJuridicaProps> = ({ onNavigate }) => {
                                   href={item.norma.link}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="flex items-center justify-center gap-3 w-full py-4 bg-white hover:bg-slate-50 text-slate-900 border-2 border-slate-900 rounded-xl font-bold text-sm transition-all hover:shadow-xl active:scale-95"
+                                  className="flex items-center justify-center gap-2.5 w-full py-3 bg-[var(--m3-primary)] hover:opacity-95 text-white rounded-full font-medium text-sm transition-all"
                                 >
-                                  <ExternalLink size={18} />
+                                  <ExternalLink size={16} />
                                   Ver texto oficial no Planalto
                                 </a>
                               </div>
@@ -356,13 +360,13 @@ const BaseJuridica: React.FC<BaseJuridicaProps> = ({ onNavigate }) => {
                 );
               })
             ) : (
-              <div className="py-20 text-center">
-                <div className="w-20 h-20 bg-slate-100 rounded-xl flex items-center justify-center mx-auto mb-6">
-                  <Search className="text-slate-300" size={32} />
+              <div className="py-16 text-center bg-white rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+                <div className="w-14 h-14 bg-[#F0F4F9] rounded-full flex items-center justify-center mx-auto mb-4">
+                  <Search className="text-[#747775]" size={24} />
                 </div>
-                <h3 className="text-lg font-bold text-slate-900">Nenhuma norma encontrada</h3>
-                <p className="text-slate-500 text-sm max-w-xs mx-auto mt-2">
-                  Não encontramos resultados para "<span className="font-bold">{searchTerm}</span>". Tente outros termos.
+                <h3 className="text-base font-semibold text-[#1F1F1F]">Nenhuma norma encontrada</h3>
+                <p className="text-[#444746] text-sm max-w-xs mx-auto mt-1">
+                  Não encontramos resultados para "<span className="font-semibold">{searchTerm}</span>". Tente outros termos.
                 </p>
               </div>
             )}
@@ -370,16 +374,15 @@ const BaseJuridica: React.FC<BaseJuridicaProps> = ({ onNavigate }) => {
         </div>
 
         {/* Informational Footer Card */}
-        <div className="mt-20 p-8 rounded-xl bg-slate-900 text-white relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl -mr-32 -mt-32" />
-          <div className="flex flex-col md:flex-row gap-8 items-center relative z-10">
-            <div className="w-16 h-16 bg-white/10 rounded-xl flex items-center justify-center text-3xl">
+        <div className="mt-12 p-6 sm:p-8 rounded-2xl bg-[var(--m3-primary-container)]/60 relative overflow-hidden">
+          <div className="flex flex-col md:flex-row gap-5 items-center relative z-10">
+            <div className="w-14 h-14 bg-white/80 rounded-2xl shrink-0 flex items-center justify-center text-2xl shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
               ⚖️
             </div>
             <div className="flex-1 text-center md:text-left">
-              <h4 className="text-xl font-bold mb-2">Segurança e Compliance 2026</h4>
-              <p className="text-slate-400 text-sm leading-relaxed max-w-3xl">
-                O Calc utiliza motores de cálculo baseados em inteligência artificial que cruzam estas normas em tempo real. Nossa base de dados legislativa é espelhada nas fontes oficiais, garantindo que sua gestão esteja sempre protegida contra multas e inconsistências fiscais.
+              <h4 className="text-base font-semibold text-[var(--m3-on-primary-container)] mb-1">Segurança e Compliance 2026</h4>
+              <p className="text-[var(--m3-on-primary-container)]/80 text-sm leading-relaxed max-w-3xl">
+                O Calc utiliza motores de cálculo que cruzam estas normas em tempo real. Nossa base de dados legislativa é espelhada nas fontes oficiais, garantindo que sua gestão esteja sempre protegida contra multas e inconsistências fiscais.
               </p>
             </div>
           </div>

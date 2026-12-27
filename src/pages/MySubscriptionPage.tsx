@@ -141,49 +141,53 @@ export default function MySubscriptionPage({ onNavigate }: { onNavigate: (page: 
             : 'Inativa';
 
   return (
-    <div className="max-w-5xl mx-auto pb-20">
+    <div className="max-w-5xl mx-auto pb-16">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div className="flex items-center gap-3">
           <button
             onClick={() => onNavigate('dashboard')}
-            className="group p-2.5 bg-[var(--m3-surface-lowest)] border border-[var(--m3-outline-variant)] hover:bg-[var(--m3-surface-container)] rounded-full transition-colors"
+            className="group w-9 h-9 flex items-center justify-center bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:bg-[#F0F4F9] rounded-full transition-colors"
+            title="Voltar"
           >
-            <ArrowLeft size={18} className="text-[var(--m3-on-surface-variant)] group-hover:text-[var(--m3-on-surface)] transition-colors" />
+            <ArrowLeft size={18} className="text-[#444746] group-hover:text-[#1F1F1F] transition-colors" />
           </button>
           <div>
-            <div className="flex items-center gap-2"><h1 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Minha Assinatura</h1><PageHelp title="Minha Assinatura" description="Consulte o plano contratado, os recursos disponíveis e as informações de cobrança da conta Calc." items={["Veja o plano ativo e seus limites.", "Acesse as opções de alteração ou gerenciamento da assinatura.", "Recursos bloqueados dependem da disponibilidade do plano."]} /></div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-[22px] font-semibold tracking-tight text-[#1F1F1F]">Minha assinatura</h1>
+              <PageHelp title="Minha Assinatura" description="Consulte o plano contratado, os recursos disponíveis e as informações de cobrança da conta Calc." items={["Veja o plano ativo e seus limites.", "Acesse as opções de alteração ou gerenciamento da assinatura.", "Recursos bloqueados dependem da disponibilidade do plano."]} />
+            </div>
           </div>
         </div>
 
-        <div className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full border ${isCanceling
-          ? 'bg-[var(--m3-warning-container)] border-amber-200 text-[var(--m3-warning)]'
+        <div className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full ${isCanceling
+          ? 'bg-[#FEF7E0] text-[#7A4100]'
           : statusAtivo
-            ? 'bg-[var(--m3-success-container)] border-emerald-200 text-[var(--m3-success)]'
-            : 'bg-[var(--m3-surface-container)] border-[var(--m3-outline-variant)] text-[var(--m3-on-surface-variant)]'
+            ? 'bg-[#E6F4EA] text-[#137333]'
+            : 'bg-[#F0F4F9] text-[#444746]'
           }`}
         >
-          <div className={`size-2 rounded-full ${isCanceling ? 'bg-amber-500 animate-pulse' : statusAtivo ? 'bg-emerald-500' : 'bg-slate-400'}`} />
-          <span className="text-xs font-semibold">{statusLabel}</span>
+          <div className={`size-2 rounded-full ${isCanceling ? 'bg-[#B06000] animate-pulse' : statusAtivo ? 'bg-[#137333]' : 'bg-[#747775]'}`} />
+          <span className="text-xs font-medium">{statusLabel}</span>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="m3-card overflow-hidden flex flex-col">
+        <div className="bg-white rounded-2xl border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden flex flex-col">
           <div className="p-7 md:p-8 flex-1">
             <div className="flex items-center justify-between mb-6">
-              <span className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">Plano atual</span>
+              <span className="text-xs font-medium text-[#747775]">Plano atual</span>
               {plan?.badge && (
-                <span className={`px-3 py-1 text-[10px] font-bold rounded-md ${plan.bg} ${plan.color} border ${plan.border}`}>
+                <span className="px-3 py-1 text-xs font-medium rounded-full bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]">
                   {plan.badge}
                 </span>
               )}
             </div>
 
-            <div className="space-y-1">
-              <h2 className="text-3xl font-black text-slate-900 tracking-tighter">
+            <div className="space-y-1.5">
+              <h2 className="text-2xl sm:text-3xl font-semibold text-[#1F1F1F] tracking-tight">
                 {planStatus === 'expirado' ? 'Assinatura Expirada' : isTrial ? 'Plano Teste' : plan?.label || 'Plano básico'}
               </h2>
-              <p className="text-slate-500 text-sm font-medium">
+              <p className="text-[#444746] text-sm">
                 {planStatus === 'expirado'
                   ? 'Sua assinatura expirou. Renove agora para recuperar o acesso aos módulos e ferramentas.'
                   : isTrial
@@ -192,114 +196,117 @@ export default function MySubscriptionPage({ onNavigate }: { onNavigate: (page: 
               </p>
             </div>
 
-            <div className="mt-10 grid grid-cols-2 gap-6">
+            <div className="mt-8 pt-6 border-t border-[#eef2f6] grid grid-cols-2 gap-6">
               <div className="space-y-1">
-                <p className="text-[10px] font-bold text-slate-400 flex items-center gap-2">
-                  <Calendar size={12} /> Próxima cobrança
+                <p className="text-xs font-medium text-[#747775] flex items-center gap-1.5">
+                  <Calendar size={13} /> Próxima cobrança
                 </p>
-                <p className="text-sm font-bold text-slate-700">{renovacao}</p>
-                <p className="text-[10px] text-slate-400">{descricaoCobrancaExibida}</p>
+                <p className="text-sm font-semibold text-[#1F1F1F] tabular-nums">{renovacao}</p>
+                <p className="text-[11px] text-[#747775] leading-snug">{descricaoCobrancaExibida}</p>
               </div>
               <div className="space-y-1">
-                <p className="text-[10px] font-bold text-slate-400 flex items-center gap-2">
-                  <CreditCard size={12} /> Valor do ciclo
+                <p className="text-xs font-medium text-[#747775] flex items-center gap-1.5">
+                  <CreditCard size={13} /> Valor do ciclo
                 </p>
-                <p className="text-sm font-bold text-slate-700">{isTrial ? 'Gratuito' : plan?.price || 'R$ 0,00'}</p>
+                <p className="text-sm font-semibold text-[#1F1F1F] tabular-nums">{isTrial ? 'Gratuito' : plan?.price || 'R$ 0,00'}</p>
               </div>
             </div>
           </div>
 
-          <div className="p-6 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row gap-4">
+          <div className="p-5 sm:p-6 bg-[#F8FAFD] border-t border-[#eef2f6] flex flex-col sm:flex-row gap-3">
             <button
               onClick={abrirPortalCliente}
               disabled={portalLoading}
-              className="flex-1 bg-white border border-slate-200 text-slate-700 px-6 py-3 rounded-lg text-[11px] font-bold hover:border-slate-300 hover:shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              className="flex-1 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] text-[#444746] px-5 py-2.5 rounded-full text-xs font-medium hover:bg-[#F0F4F9] hover:text-[#1F1F1F] transition-all flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {portalLoading ? 'Processando...' : (
                 <>
                   <Settings size={14} />
-                  Gerenciar Faturamento
+                  Gerenciar faturamento
                 </>
               )}
             </button>
             <button
               onClick={() => onNavigate('pricing')}
-              className="flex-1 bg-blue-600 text-white px-6 py-3 rounded-lg text-[11px] font-bold hover:bg-blue-700 transition-all flex items-center justify-center gap-2 shadow-sm shadow-blue-600/10"
+              className="flex-1 bg-[var(--m3-primary)] text-white px-5 py-2.5 rounded-full text-xs font-medium hover:opacity-95 transition-all flex items-center justify-center gap-2"
             >
               <Zap size={14} />
-              Mudar de Plano
+              Mudar de plano
             </button>
           </div>
         </div>
 
-        <div className="space-y-6">
-          <div className="bg-white border border-slate-200 rounded-lg p-8 space-y-6">
-            <h3 className="text-sm font-bold text-slate-900">Seu kit de ferramentas</h3>
+        <div className="space-y-5">
+          <div className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl p-6 sm:p-7 space-y-5">
+            <h3 className="text-sm font-semibold text-[#1F1F1F]">Seu kit de ferramentas</h3>
 
-            <div className="space-y-4">
+            <div className="space-y-2">
               {[
                 {
                   label: 'Calculadoras',
                   desc: 'Fiscal, pessoal e gestão com atalhos mais claros para a rotina diária.',
-                  icon: <Calculator className="text-blue-500" size={18} />,
+                  icon: <Calculator className="text-[var(--m3-primary)]" size={18} />,
                 },
                 {
                   label: 'Gestão de Processos',
                   desc: 'Fluxos, responsáveis, etapas e acompanhamento por cliente em uma única trilha.',
-                  icon: <Layers className="text-emerald-500" size={18} />,
+                  icon: <Layers className="text-[#137333]" size={18} />,
                 },
                 {
                   label: 'Gestão de Obrigações',
                   desc: 'Competência, vencimento, prioridade e automação no módulo novo.',
-                  icon: <CheckCircle2 className="text-indigo-500" size={18} />,
+                  icon: <CheckCircle2 className="text-[var(--m3-primary)]" size={18} />,
                 },
                 {
                   label: 'Relatórios em PDF',
                   desc: 'Entregas com identidade visual, histórico e protocolo digital.',
-                  icon: <FileBadge2 className="text-amber-500" size={18} />,
+                  icon: <FileBadge2 className="text-[#B06000]" size={18} />,
                 },
               ].map((item, i) => (
-                <div key={i} className="flex gap-4 p-4 rounded-xl hover:bg-slate-50 transition-all border border-transparent hover:border-slate-100">
-                  <div className="size-10 rounded-lg bg-slate-50 flex items-center justify-center border border-slate-100/50">
+                <div key={i} className="flex gap-3.5 p-3 rounded-xl hover:bg-[#F8FAFD] transition-colors">
+                  <div className="size-10 rounded-xl bg-[#F0F4F9] flex items-center justify-center shrink-0">
                     {item.icon}
                   </div>
                   <div>
-                    <p className="text-sm font-bold text-slate-800">{item.label}</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">{item.desc}</p>
+                    <p className="text-sm font-semibold text-[#1F1F1F]">{item.label}</p>
+                    <p className="text-xs text-[#444746] mt-0.5 leading-relaxed">{item.desc}</p>
                   </div>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-lg p-8 relative overflow-hidden group">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full blur-2xl -mr-16 -mt-16 group-hover:bg-white/10 transition-colors" />
-            <div className="relative z-10">
-              <h3 className="text-sm font-bold text-white mb-4">Suporte Prioritário</h3>
-              <p className="text-slate-400 text-xs leading-relaxed mb-6">
-                Como assinante, você possui canal direto com nosso time para dúvidas sobre uso, implantação e operação das ferramentas.
-              </p>
-              <button className="flex items-center gap-2 text-white text-[10px] font-bold hover:text-blue-400 transition-colors">
-                Falar com consultor <ArrowLeft className="rotate-180" size={12} />
-              </button>
-            </div>
+          <div className="bg-[var(--m3-primary-container)]/70 rounded-2xl p-6 relative overflow-hidden">
+            <h3 className="text-sm font-semibold text-[var(--m3-on-primary-container)] mb-2">Suporte prioritário</h3>
+            <p className="text-[var(--m3-on-primary-container)]/80 text-xs leading-relaxed mb-5">
+              Como assinante, você possui canal direto com nosso time para dúvidas sobre uso, implantação e operação das ferramentas.
+            </p>
+            <button
+              onClick={() => onNavigate('central-ajuda')}
+              className="inline-flex items-center gap-2 bg-[var(--m3-primary)] text-white px-5 py-2 rounded-full text-xs font-medium hover:opacity-95 transition-all"
+            >
+              Falar com consultor <ArrowLeft className="rotate-180" size={13} />
+            </button>
           </div>
         </div>
       </div>
 
       {isCanceling && (
-        <div className="mt-8 bg-amber-50 border border-amber-200 rounded-lg p-6 flex flex-col md:flex-row items-center gap-6">
-          <div className="size-12 bg-amber-100 rounded-full flex items-center justify-center text-amber-600">
-            <AlertTriangle size={24} />
+        <div className="mt-6 bg-[#FEF7E0] rounded-2xl p-6 flex flex-col md:flex-row items-center gap-5">
+          <div className="size-12 bg-white/80 rounded-full flex items-center justify-center text-[#7A4100] shrink-0">
+            <AlertTriangle size={22} />
           </div>
           <div className="flex-1 text-center md:text-left">
-            <h4 className="text-sm font-bold text-amber-900 mb-1">Assinatura será encerrada</h4>
-            <p className="text-xs text-amber-700 font-medium leading-relaxed">
+            <h4 className="text-sm font-semibold text-[#7A4100] mb-1">Assinatura será encerrada</h4>
+            <p className="text-xs text-[#7A4100]/90 leading-relaxed tabular-nums">
               Seu acesso continuará disponível até {renovacao}. Após esta data, você voltará ao plano gratuito e perderá acesso aos recursos Premium.
             </p>
           </div>
-          <button className="bg-amber-600 text-white px-8 py-3 rounded-lg text-[10px] font-bold hover:bg-amber-700 shadow-lg shadow-amber-600/20 active:scale-95 transition-all">
-            Retomar Assinatura
+          <button
+            onClick={abrirPortalCliente}
+            className="bg-[#7A4100] text-white px-6 py-2.5 rounded-full text-xs font-medium hover:opacity-95 transition-all shrink-0"
+          >
+            Retomar assinatura
           </button>
         </div>
       )}

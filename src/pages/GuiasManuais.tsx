@@ -282,76 +282,78 @@ const GuiasManuais: React.FC<GuiasManuaisProps> = ({ onNavigate }) => {
   }, [searchTerm, activeTab]);
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans pb-20 selection:bg-blue-100 selection:text-blue-900">
-      {/* Header Moderno */}
-      <div className="bg-white border-b border-slate-200 sticky top-0 z-30">
-        <div className="max-w-6xl mx-auto px-6 py-8">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div>
+    <div className="pb-16 selection:bg-[var(--m3-primary-container)] selection:text-[var(--m3-on-primary-container)]">
+      {/* Header */}
+      <div className="border-b border-[#eef2f6] sticky top-0 z-30 bg-[var(--m3-surface)]/90 backdrop-blur-md">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
               <button
                 onClick={() => onNavigate('central-ajuda' as Page)}
-                className="flex items-center gap-2 text-slate-500 hover:text-blue-600 mb-4 font-bold transition-all"
+                className="w-9 h-9 flex items-center justify-center hover:bg-[#F0F4F9] rounded-full transition-colors text-[#444746]"
+                title="Voltar para Central de Ajuda"
               >
-                <ArrowLeft size={16} /> Central de Ajuda
+                <ArrowLeft size={19} />
               </button>
-                <div className="flex items-center gap-2"><h1 className="text-3xl font-extrabold text-slate-900 flex items-center gap-3">
-                  <BookOpen className="text-blue-600" size={32} />
-                  Guias e Manuais
-                </h1><PageHelp title="Guias e Manuais" description="Apresenta orientações práticas para configurar e usar os principais recursos do Calc." items={["Pesquise pelo assunto que deseja aprender.", "Siga as etapas do guia na ordem indicada.", "Consulte novamente quando houver dúvida durante uma operação."]} /></div>
-              <p className="text-slate-500 text-sm font-medium mt-1">
-                Aprenda a potencializar sua operação com o Sistema Calc.
-              </p>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-xl font-semibold text-[#1F1F1F] tracking-tight flex items-center gap-2">
+                    <BookOpen className="text-[var(--m3-primary)]" size={20} />
+                    Guias e Manuais
+                  </h1>
+                  <PageHelp title="Guias e Manuais" description="Apresenta orientações práticas para configurar e usar os principais recursos do Calc." items={["Pesquise pelo assunto que deseja aprender.", "Siga as etapas do guia na ordem indicada.", "Consulte novamente quando houver dúvida durante uma operação."]} />
+                </div>
+                <p className="text-[#444746] text-xs font-medium">
+                  Aprenda a potencializar sua operação com o Sistema Calc.
+                </p>
+              </div>
             </div>
 
-            <div className="w-full md:w-[350px] relative">
+            <div className="w-full md:w-80 relative">
               <input
                 type="text"
                 placeholder="O que você deseja aprender?"
-                className="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400 font-bold outline-none focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 shadow-inner transition-all sm:text-sm"
+                className="w-full pl-10 pr-9 py-2.5 rounded-full border-0 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] text-[#1F1F1F] placeholder:text-[#747775] font-medium outline-none focus:ring-2 focus:ring-[var(--m3-primary)]/20 transition-all text-sm"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775]" size={16} />
               {searchTerm && (
-                <button 
-                  onClick={() => setSearchTerm('')} 
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                <button
+                  onClick={() => setSearchTerm('')}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#747775] hover:text-[#1F1F1F]"
                 >
-                  <X size={16} />
+                  <X size={14} />
                 </button>
               )}
             </div>
           </div>
         </div>
-
-        {/* Categoria Tabs */}
-        <div className="bg-white border-t border-slate-100">
-          <div className="max-w-6xl mx-auto px-6 overflow-x-auto no-scrollbar py-3">
-            <div className="flex gap-2">
-              {categorias.map((cat) => {
-                const active = activeTab === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    onClick={() => setActiveTab(cat.id)}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap border ${
-                      active 
-                      ? 'bg-slate-900 border-slate-900 text-white shadow-lg' 
-                      : 'bg-white border-slate-200 text-slate-500 hover:border-slate-300 hover:bg-slate-50'
-                    }`}
-                  >
-                    {cat.icon}
-                    {cat.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
       </div>
 
-      <div className="max-w-6xl mx-auto px-6 pt-10">
-        <div className="space-y-6">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-8">
+        {/* Categoria Tabs */}
+        <div className="flex flex-wrap gap-2 mb-8 overflow-x-auto pb-1 scrollbar-hide">
+          {categorias.map((cat) => {
+            const active = activeTab === cat.id;
+            return (
+              <button
+                key={cat.id}
+                onClick={() => setActiveTab(cat.id)}
+                className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all whitespace-nowrap ${
+                  active
+                    ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
+                    : 'bg-white text-[#444746] hover:bg-[#F0F4F9] hover:text-[#1F1F1F] shadow-[0_1px_2px_rgba(15,23,42,0.04)]'
+                }`}
+              >
+                {cat.icon}
+                {cat.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="space-y-4">
           <AnimatePresence mode="popLayout">
             {filteredArtigos.length > 0 ? (
               filteredArtigos.map((item, idx) => {
@@ -362,107 +364,107 @@ const GuiasManuais: React.FC<GuiasManuaisProps> = ({ onNavigate }) => {
                 return (
                   <motion.div
                     layout
-                    initial={{ opacity: 0, y: 20 }}
+                    initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3, delay: idx * 0.05 }}
+                    transition={{ duration: 0.22, delay: idx * 0.04 }}
                     key={key}
-                    className={`bg-white rounded-xl border transition-all duration-300 ${
-                      estaAberto 
-                      ? 'border-blue-300 shadow-2xl ring-4 ring-blue-50/50' 
-                      : 'border-slate-200 shadow-sm hover:shadow-md hover:border-slate-300'
+                    className={`bg-white rounded-2xl border-0 overflow-hidden transition-all duration-300 ${
+                      estaAberto
+                        ? 'shadow-[0_4px_16px_rgba(15,23,42,0.08)] ring-1 ring-[var(--m3-primary)]/20'
+                        : 'shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:shadow-[0_3px_10px_rgba(15,23,42,0.06)]'
                     }`}
                   >
                     <button
-                      className="w-full text-left p-6 flex items-start justify-between gap-6 outline-none"
+                      className="w-full text-left p-5 sm:p-6 flex items-start justify-between gap-4 outline-none"
                       onClick={() => toggle(key)}
                     >
-                      <div className="flex-1 flex gap-5">
-                        <div className={`hidden sm:flex shrink-0 w-12 h-12 rounded-xl items-center justify-center bg-slate-50 border border-slate-100`}>
+                      <div className="flex-1 flex gap-4">
+                        <div className="hidden sm:flex shrink-0 w-11 h-11 rounded-2xl items-center justify-center bg-[#F0F4F9] text-[var(--m3-primary)]">
                           {cat.icon}
                         </div>
-                        <div className="space-y-2">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-extrabold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <span className="text-[11px] font-semibold text-[var(--m3-on-primary-container)] bg-[var(--m3-primary-container)] px-2.5 py-0.5 rounded-full">
                               {cat.label}
                             </span>
-                            <span className="flex items-center gap-1.5 text-slate-400 text-xs font-bold">
-                              <Clock size={12} className="text-slate-300" /> {item.artigo.leitura} leitura
+                            <span className="flex items-center gap-1.5 text-[#747775] text-xs font-medium tabular-nums">
+                              <Clock size={12} /> {item.artigo.leitura} leitura
                             </span>
                           </div>
-                          <h3 className="text-xl font-bold text-slate-900 tracking-tight">{item.artigo.titulo}</h3>
-                          <p className="text-slate-500 text-sm font-medium leading-relaxed">{item.artigo.resumo}</p>
+                          <h3 className="text-base sm:text-lg font-semibold text-[#1F1F1F] tracking-tight">{item.artigo.titulo}</h3>
+                          <p className="text-[#444746] text-sm leading-relaxed">{item.artigo.resumo}</p>
                         </div>
                       </div>
-                      <div className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center transition-all ${estaAberto ? 'bg-blue-600 text-white rotate-180' : 'bg-slate-100 text-slate-400'}`}>
-                        <ChevronDown size={18} />
+                      <div className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center transition-all ${estaAberto ? 'bg-[var(--m3-primary)] text-white rotate-180' : 'bg-[#F0F4F9] text-[#444746]'}`}>
+                        <ChevronDown size={17} />
                       </div>
                     </button>
 
                     <AnimatePresence>
                       {estaAberto && (
-                        <motion.div 
+                        <motion.div
                           initial={{ height: 0, opacity: 0 }}
                           animate={{ height: 'auto', opacity: 1 }}
                           exit={{ height: 0, opacity: 0 }}
-                          className="overflow-hidden border-t border-slate-100"
+                          className="overflow-hidden border-t border-[#f1f5f9]"
                         >
-                          <div className="p-8 md:pl-[100px] bg-slate-50/30">
-                            <p className="text-lg text-slate-700 mb-10 leading-relaxed font-medium italic border-l-4 border-blue-600 pl-6">
+                          <div className="p-6 sm:p-8 bg-[#F8FAFD]">
+                            <p className="text-[15px] text-[#1F1F1F] mb-8 leading-relaxed border-l-3 border-[var(--m3-primary)] pl-4">
                               {item.artigo.conteudo.intro}
                             </p>
 
-                            <div className="grid md:grid-cols-2 gap-12">
-                              <div className="space-y-8">
-                                  <div className="flex items-center gap-2">
-                                    <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white shadow-lg">
-                                      <CheckCircle2 size={18} />
-                                    </div>
-                                    <h4 className="text-base font-extrabold text-slate-900 tracking-tight">Passo a Passo</h4>
+                            <div className="grid md:grid-cols-2 gap-8">
+                              <div className="space-y-6">
+                                <div className="flex items-center gap-2.5">
+                                  <div className="w-8 h-8 rounded-full bg-[var(--m3-primary-container)] flex items-center justify-center text-[var(--m3-on-primary-container)]">
+                                    <CheckCircle2 size={17} />
                                   </div>
-                                <div className="space-y-6">
+                                  <h4 className="text-base font-semibold text-[#1F1F1F]">Passo a passo</h4>
+                                </div>
+                                <div className="space-y-5">
                                   {item.artigo.conteudo.passos.map((passo, i) => (
-                                    <div key={i} className="flex gap-4 relative">
+                                    <div key={i} className="flex gap-3.5 relative">
                                       {i !== item.artigo.conteudo.passos.length - 1 && (
-                                        <div className="absolute top-8 left-3.5 bottom-[-24px] w-px bg-slate-200" />
+                                        <div className="absolute top-8 left-3.5 bottom-[-20px] w-px bg-[#e2e8f0]" />
                                       )}
-                                      <span className="shrink-0 w-7 h-7 rounded-lg bg-slate-900 text-white flex items-center justify-center text-xs font-bold z-10">
+                                      <span className="shrink-0 w-7 h-7 rounded-full bg-[var(--m3-primary)] text-white flex items-center justify-center text-xs font-semibold tabular-nums z-10">
                                         {i + 1}
                                       </span>
-                                      <p className="text-slate-600 text-[15px] leading-relaxed pt-0.5 font-medium">{passo}</p>
+                                      <p className="text-[#444746] text-sm leading-relaxed pt-0.5">{passo}</p>
                                     </div>
                                   ))}
                                 </div>
                               </div>
 
-                              <div className="space-y-6">
-                                <div className="p-6 bg-amber-50 rounded-xl border border-amber-200">
-                                  <div className="flex items-center gap-2 mb-3">
-                                    <Lightbulb className="text-amber-600" size={20} />
-                                    <p className="text-sm font-bold text-amber-900 tracking-tighter">Inside advice</p>
+                              <div className="space-y-4">
+                                <div className="p-5 bg-[#FEF7E0] rounded-2xl border-0">
+                                  <div className="flex items-center gap-2 mb-2">
+                                    <Lightbulb className="text-[#7A4100]" size={18} />
+                                    <p className="text-xs font-semibold text-[#7A4100]">Dica prática</p>
                                   </div>
-                                  <p className="text-amber-800 text-sm leading-relaxed font-bold">
+                                  <p className="text-[#7A4100]/90 text-sm leading-relaxed">
                                     {item.artigo.conteudo.dica}
                                   </p>
                                 </div>
 
-                                <div className="p-6 bg-slate-900 rounded-xl shadow-xl">
-                                  <div className="flex items-center gap-2 mb-3">
-                                    <ShieldCheck className="text-blue-400" size={18} />
-                                    <p className="text-[10px] font-extrabold text-slate-400">Expected result</p>
+                                <div className="p-5 bg-[var(--m3-primary-container)]/70 rounded-2xl border-0">
+                                  <div className="flex items-center gap-2 mb-2">
+                                    <ShieldCheck className="text-[var(--m3-on-primary-container)]" size={18} />
+                                    <p className="text-xs font-semibold text-[var(--m3-on-primary-container)]">Resultado esperado</p>
                                   </div>
-                                  <p className="text-slate-200 text-sm leading-relaxed font-bold">
+                                  <p className="text-[var(--m3-on-primary-container)]/85 text-sm leading-relaxed">
                                     {item.artigo.conteudo.resultado}
                                   </p>
                                 </div>
                               </div>
                             </div>
-                            
-                            <div className="mt-12 flex items-center justify-center">
-                              <button 
+
+                            <div className="mt-8 flex items-center justify-center">
+                              <button
                                 onClick={() => toggle(key)}
-                                className="flex items-center gap-2 text-slate-400 hover:text-slate-600 text-xs font-bold transition-all"
+                                className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-[#F0F4F9] text-[#444746] text-xs font-medium shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all"
                               >
-                                Recolher Guia <ChevronDown size={14} className="rotate-180" />
+                                Recolher guia <ChevronDown size={14} className="rotate-180" />
                               </button>
                             </div>
                           </div>
@@ -473,10 +475,10 @@ const GuiasManuais: React.FC<GuiasManuaisProps> = ({ onNavigate }) => {
                 );
               })
             ) : (
-              <div className="py-32 text-center bg-white rounded-xl border border-slate-200 shadow-inner">
-                <Search size={48} className="text-slate-200 mx-auto mb-6" />
-                <h3 className="text-xl font-bold text-slate-900">Nenhum Guia Encontrado</h3>
-                <p className="text-slate-500 font-medium">Tente buscar por termos mais genéricos.</p>
+              <div className="py-20 text-center bg-white rounded-2xl border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+                <Search size={36} className="text-[#C4C7C5] mx-auto mb-4" />
+                <h3 className="text-base font-semibold text-[#1F1F1F]">Nenhum guia encontrado</h3>
+                <p className="text-[#444746] text-sm mt-1">Tente buscar por termos mais genéricos.</p>
               </div>
             )}
           </AnimatePresence>

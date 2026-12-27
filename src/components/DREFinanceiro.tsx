@@ -242,13 +242,13 @@ export function DREFinanceiro({ movimentacoes, config, regime, onPrint }: Props)
   return (
     <div className="space-y-4">
       {/* Filtros de Período */}
-      <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex items-center gap-2.5 flex-wrap">
         <div className="w-full sm:w-auto overflow-x-auto">
-        <div className="inline-flex min-w-max gap-0.5 bg-slate-100 rounded-lg p-0.5">
+        <div className="inline-flex min-w-max gap-1 bg-[#F0F4F9] rounded-full p-1">
           {(['mensal', 'trimestral', 'anual'] as Periodo[]).map(p => (
-            <button key={p} onClick={() => setPeriodo(p)}
-              className={`text-[11px] font-bold px-3 py-1.5 rounded-md transition-all capitalize ${periodo === p ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
-              {p}
+            <button key={p} type="button" onClick={() => setPeriodo(p)}
+              className={`text-xs font-semibold px-3.5 py-1.5 rounded-full transition-colors ${periodo === p ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]' : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)]'}`}>
+              {p === 'mensal' ? 'Mensal' : p === 'trimestral' ? 'Trimestral' : 'Anual'}
             </button>
           ))}
         </div>
@@ -256,20 +256,20 @@ export function DREFinanceiro({ movimentacoes, config, regime, onPrint }: Props)
 
         {periodo === 'mensal' && (
           <input type="month" value={mes} onChange={e => setMes(e.target.value)}
-            className="w-full sm:w-auto text-xs border border-slate-200 rounded-lg px-3 py-1.5 outline-none focus:border-blue-400 bg-white text-slate-700" />
+            className="w-full sm:w-auto text-xs border-0 bg-[#F0F4F9] rounded-full px-3.5 py-2 outline-none focus:bg-white focus:ring-2 focus:ring-[var(--m3-primary-container)] text-[var(--m3-on-surface)] font-medium tabular-nums" />
         )}
 
         {periodo === 'trimestral' && (
           <>
             <select value={trimestre} onChange={e => setTrimestre(e.target.value)}
-              className="w-full sm:w-auto text-xs border border-slate-200 rounded-lg px-3 py-1.5 outline-none focus:border-blue-400 bg-white text-slate-700">
+              className="w-full sm:w-auto text-xs border-0 bg-[#F0F4F9] rounded-full px-3.5 py-2 outline-none text-[var(--m3-on-surface)] font-medium">
               <option value="1">1º Trimestre (Jan–Mar)</option>
               <option value="2">2º Trimestre (Abr–Jun)</option>
               <option value="3">3º Trimestre (Jul–Set)</option>
               <option value="4">4º Trimestre (Out–Dez)</option>
             </select>
             <select value={ano} onChange={e => setAno(e.target.value)}
-              className="w-full sm:w-auto text-xs border border-slate-200 rounded-lg px-3 py-1.5 outline-none focus:border-blue-400 bg-white text-slate-700">
+              className="w-full sm:w-auto text-xs border-0 bg-[#F0F4F9] rounded-full px-3.5 py-2 outline-none text-[var(--m3-on-surface)] font-medium tabular-nums">
               {anos.map(a => <option key={a} value={a}>{a}</option>)}
             </select>
           </>
@@ -277,7 +277,7 @@ export function DREFinanceiro({ movimentacoes, config, regime, onPrint }: Props)
 
         {periodo === 'anual' && (
           <select value={ano} onChange={e => setAno(e.target.value)}
-            className="w-full sm:w-auto text-xs border border-slate-200 rounded-lg px-3 py-1.5 outline-none focus:border-blue-400 bg-white text-slate-700">
+            className="w-full sm:w-auto text-xs border-0 bg-[#F0F4F9] rounded-full px-3.5 py-2 outline-none text-[var(--m3-on-surface)] font-medium tabular-nums">
             {anos.map(a => <option key={a} value={a}>{a}</option>)}
           </select>
         )}
@@ -285,7 +285,7 @@ export function DREFinanceiro({ movimentacoes, config, regime, onPrint }: Props)
         <select
           value={centroCusto}
           onChange={e => setCentroCusto(e.target.value)}
-          className="w-full sm:w-auto text-xs border border-slate-200 rounded-lg px-3 py-1.5 outline-none focus:border-blue-400 bg-white text-slate-700"
+          className="w-full sm:w-auto text-xs border-0 bg-[#F0F4F9] rounded-full px-3.5 py-2 outline-none text-[var(--m3-on-surface)] font-medium"
         >
           <option value="todos">Todos os Centros</option>
           <option value="sem_centro">Sem Centro de Custo</option>
@@ -293,61 +293,66 @@ export function DREFinanceiro({ movimentacoes, config, regime, onPrint }: Props)
         </select>
 
         <button
+          type="button"
           onClick={() => onPrint(periodoLabel, dre, periodoLabel)}
           disabled={semDados}
-          className="flex w-full sm:w-auto items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-xs font-bold px-4 py-2 rounded-xl transition-all shadow-sm shadow-blue-100 active:scale-95 sm:ml-auto"
+          className="m3-btn-filled h-9 px-4 text-xs disabled:opacity-40 sm:ml-auto w-full sm:w-auto"
         >
           <Printer size={13} />
           Exportar PDF
         </button>
       </div>
 
-      {/* Cards de Margem */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="bg-white border border-slate-100 rounded-lg p-4 text-center">
-          <p className="text-[10px] font-bold text-slate-400 mb-1">Receita Bruta</p>
-          <p className="text-lg font-bold text-slate-800">{fmt(dre.totalReceitaBruta)}</p>
-        </div>
-        <div className="bg-white border border-slate-100 rounded-lg p-4 text-center">
-          <p className={`text-[10px] font-bold mb-1 ${dre.margemBruta >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>Margem Bruta</p>
-          <p className={`text-lg font-bold ${dre.margemBruta >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
-            {dre.totalReceitaBruta === 0 ? '—' : `${dre.margemBruta.toFixed(1)}%`}
-          </p>
-        </div>
-        <div className="bg-white border border-slate-100 rounded-lg p-4 text-center">
-          <p className={`text-[10px] font-bold mb-1 ${dre.margemLiquida >= 0 ? 'text-blue-600' : 'text-red-600'}`}>Margem Líquida</p>
-          <p className={`text-lg font-bold ${dre.margemLiquida >= 0 ? 'text-blue-600' : 'text-red-600'}`}>
-            {dre.totalReceitaBruta === 0 ? '—' : `${dre.margemLiquida.toFixed(1)}%`}
-          </p>
+      {/* Faixa Unificada de Margens */}
+      <div className="rounded-2xl bg-white p-5 border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="flex flex-col sm:flex-row sm:items-stretch gap-4 sm:gap-0">
+          <div className="flex-1 sm:pr-6">
+            <p className="text-xs font-medium text-[var(--m3-on-surface-variant)]">Receita Bruta</p>
+            <p className="mt-1 text-xl font-bold text-[var(--m3-on-surface)] tabular-nums">{fmt(dre.totalReceitaBruta)}</p>
+          </div>
+          <div className="h-px w-full sm:h-auto sm:w-px sm:my-1 bg-[#eef2f6] shrink-0" />
+          <div className="flex-1 sm:px-6">
+            <p className="text-xs font-medium text-[var(--m3-on-surface-variant)]">Margem Bruta</p>
+            <p className={`mt-1 text-xl font-bold tabular-nums ${dre.margemBruta >= 0 ? 'text-emerald-600' : 'text-[#B3261E]'}`}>
+              {dre.totalReceitaBruta === 0 ? '—' : `${dre.margemBruta.toFixed(1)}%`}
+            </p>
+          </div>
+          <div className="h-px w-full sm:h-auto sm:w-px sm:my-1 bg-[#eef2f6] shrink-0" />
+          <div className="flex-1 sm:pl-6">
+            <p className="text-xs font-medium text-[var(--m3-on-surface-variant)]">Margem Líquida</p>
+            <p className={`mt-1 text-xl font-bold tabular-nums ${dre.margemLiquida >= 0 ? 'text-[var(--m3-primary)]' : 'text-[#B3261E]'}`}>
+              {dre.totalReceitaBruta === 0 ? '—' : `${dre.margemLiquida.toFixed(1)}%`}
+            </p>
+          </div>
         </div>
       </div>
 
       {/* Tabela DRE */}
-      <div className="bg-white border border-slate-100 rounded-xl overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+      <div className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[#eef2f6]">
           <div>
-            <h3 className="text-sm font-bold text-slate-800">Demonstração do Resultado</h3>
-            <p className="text-[10px] text-slate-400 mt-0.5">{periodoLabel} · Base: {regime === 'caixa' ? 'Caixa (data do pagamento)' : 'Competência (data do lançamento)'}</p>
+            <h3 className="text-[15px] font-semibold text-[var(--m3-on-surface)]">Demonstração do Resultado</h3>
+            <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5">{periodoLabel} · Base: {regime === 'caixa' ? 'Caixa (data do pagamento)' : 'Competência (data do lançamento)'}</p>
           </div>
         </div>
 
         {semDados ? (
-          <div className="flex flex-col items-center justify-center py-12 text-slate-400">
-            <TrendingUp size={32} strokeWidth={1.5} className="mb-2" />
-            <p className="text-sm font-medium">Sem lançamentos no período</p>
-            <p className="text-xs mt-0.5">Selecione outro período ou adicione movimentações</p>
+          <div className="flex flex-col items-center justify-center py-14 text-slate-400">
+            <TrendingUp size={30} strokeWidth={1.5} className="mb-2.5" />
+            <p className="text-sm font-semibold text-[var(--m3-on-surface)]">Sem lançamentos no período</p>
+            <p className="text-xs mt-1 text-[var(--m3-on-surface-variant)]">Selecione outro período ou adicione movimentações</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto tabular-nums">
           <table className="w-full min-w-[520px]">
             <thead>
-              <tr className="border-b border-slate-100">
-                <th className="text-left text-[9px] font-bold text-slate-400 px-3 py-2">CONTA</th>
-                <th className="text-right text-[9px] font-bold text-slate-400 px-3 py-2">VALOR</th>
-                <th className="text-right text-[9px] font-bold text-slate-400 pl-3 pr-8 py-2 w-20">% RB</th>
+              <tr className="bg-[#F8FAFD] border-b border-[#eef2f6]">
+                <th className="text-left text-[10.5px] font-semibold text-[var(--m3-on-surface-variant)] px-4 py-3">CONTA</th>
+                <th className="text-right text-[10.5px] font-semibold text-[var(--m3-on-surface-variant)] px-4 py-3">VALOR</th>
+                <th className="text-right text-[10.5px] font-semibold text-[var(--m3-on-surface-variant)] pl-4 pr-8 py-3 w-24">% RB</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-50 px-3">
+            <tbody className="divide-y divide-[#f1f5f9] px-3">
               {/* Receita Bruta */}
               <SecaoDRE titulo="(+) Receita Bruta de Serviços" itens={dre.receitaBruta}
                 total={dre.totalReceitaBruta} base={dre.totalReceitaBruta}
