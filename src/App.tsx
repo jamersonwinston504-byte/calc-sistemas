@@ -19,12 +19,12 @@ import { Page, ReportData, OfficeData, AppThemeId } from './types';
 // Pages (Modularizadas)
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
-import { ReportsPage } from './pages/ReportsPage';
 import Financeiro from './pages/Financeiro';
 import ObrigacoesPage from './pages/Obrigacoes';
 import Processos from './pages/Processos';
 import ClientesPage from './pages/Clientes';
 import EscritorioPage from './pages/Escritorio';
+import CalculadorasPage from './pages/Calculadoras';
 import PricingPage from './pages/PricingPage';
 import MySubscriptionPage from './pages/MySubscriptionPage';
 import PoliticaDePrivacidade from './pages/PoliticaDePrivacidade';
@@ -45,12 +45,7 @@ import GenericCalculator from './components/GenericCalculator';
 import AppPrivacyPolicy from './components/AppPrivacyPolicy';
 import AppTermsOfUse from './components/AppTermsOfUse';
 import NotificationCenter from './components/NotificationCenter';
-import CalculatorsGrid from './components/CalculatorsGrid';
 import { FerramentasPdf } from './components/FerramentasPdf';
-
-import { PainelFiscal } from './components/PainelFiscal';
-import { PainelPessoal } from './components/PainelPessoal';
-import { PainelGestao } from './components/PainelGestao';
 
 const PAGE_TITLES: Record<string, string> = {
   dashboard: 'Painel de controle',
@@ -65,10 +60,11 @@ const PAGE_TITLES: Record<string, string> = {
   clientes: 'Base de clientes',
   equipe: 'Escritório — Equipe',
   departamentos: 'Escritório — Departamentos',
-  reports: 'Controle de relatórios',
+  reports: 'Calculadoras — Relatórios',
   pricing: 'Planos',
   'minha-assinatura': 'Minha assinatura',
   profile: 'Escritório — Perfil',
+  'ferramentas-pdf': 'Utilitários de Escritório',
   'Ferramentas-pdf': 'Utilitários de Escritório',
   'Central-ajuda': 'Ajuda',
   'Privacidade': 'Privacidade',
@@ -76,9 +72,10 @@ const PAGE_TITLES: Record<string, string> = {
   'portal-cliente': 'Portal do cliente',
   'base-juridica': 'Base jurídica',
   'guias-manuais': 'Guias e manuais',
-  'calculadoraFiscal': 'Módulo fiscal',
-  'calculadoraPessoal': 'Módulo DP / pessoal',
-  'gestaoAvancada': 'Gestão / contábil',
+  'calculadoras': 'Calculadoras',
+  'calculadoraFiscal': 'Calculadoras — Fiscais',
+  'calculadoraPessoal': 'Calculadoras — DP / Pessoal',
+  'gestaoAvancada': 'Calculadoras — Gestão',
   'simples-nacional': 'Simples nacional',
   'lucro-presumido': 'Lucro presumido',
   'lucro-real-trimestral': 'Lucro real',
@@ -409,39 +406,27 @@ export default function App() {
         return <AuditoriaIcmsStAlagoas />;
 
       case 'reports':
+      case 'calculadoraFiscal':
+      case 'calculadoraPessoal':
+      case 'gestaoAvancada':
+      case 'calculadoras':
         return (
-          <ReportsPage
+          <CalculadorasPage
+            activeTab={currentPage === 'calculadoras' ? 'calculadoraFiscal' : currentPage}
             onNavigate={handleNavigate}
+            lockedFiscal={lockedFiscal}
+            lockedPessoal={lockedPessoal}
+            lockedGestao={lockedGestao}
+            onBloqueado={() => handleNavigate('pricing')}
             history={history}
             setHistory={setHistory}
-            onEdit={(report) => handleNavigate(report.calculatorId as Page, report.inputData)}
-            onView={(report) => handleNavigate('report', report.detalhesCalculo)}
+            onEditReport={(report) => handleNavigate(report.calculatorId as Page, report.inputData)}
+            onViewReport={(report) => handleNavigate('report', report.detalhesCalculo)}
           />
         );
-
-      case 'calculadoraFiscal':
-        return <PainelFiscal onNavigate={handleNavigate} locked={lockedFiscal} onBloqueado={() => handleNavigate('pricing')} />;
-
-      case 'calculadoraPessoal':
-        return <PainelPessoal onNavigate={handleNavigate} locked={lockedPessoal} onBloqueado={() => handleNavigate('pricing')} />;
 
       case 'ferramentas-pdf':
         return <FerramentasPdf onNavigate={handleNavigate} />;
-
-      case 'gestaoAvancada':
-        return <PainelGestao onNavigate={handleNavigate} locked={lockedGestao} onBloqueado={() => handleNavigate('pricing')} />;
-
-      case 'calculadoras':
-        return (
-          <CalculatorsGrid
-            onNavigate={handleNavigate}
-            filter={null}
-            lockedPessoal={lockedPessoal}
-            lockedFiscal={lockedFiscal}
-            lockedGestao={lockedGestao}
-            onBloqueado={() => handleNavigate('pricing')}
-          />
-        );
 
       case 'financeiro':
         return <Financeiro onNavigate={handleNavigate} />;

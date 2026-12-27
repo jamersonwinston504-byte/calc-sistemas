@@ -17,9 +17,10 @@ interface PainelFiscalProps {
  onNavigate: (page: string) => void;
  locked?: boolean;
  onBloqueado?: () => void;
+ embedded?: boolean;
 }
 
-export function PainelFiscal({ onNavigate, locked, onBloqueado }: PainelFiscalProps) {
+export function PainelFiscal({ onNavigate, locked, onBloqueado, embedded = false }: PainelFiscalProps) {
  const cards = [
  {
  id: 'icms-st',
@@ -84,14 +85,15 @@ export function PainelFiscal({ onNavigate, locked, onBloqueado }: PainelFiscalPr
  ];
 
  return (
- <div className="max-w-6xl mx-auto w-full pb-8">
- {/* 1. Cabeçalho da Seção */}
+ <div className={embedded ? 'w-full pb-4' : 'max-w-6xl mx-auto w-full pb-8'}>
+ {!embedded && (
  <div className="flex items-center gap-4 py-6 mb-5 border-b border-[#eef2f6]">
  <div className="card-icon card-icon-green" style={{ width: 48, height: 48 }}>
  <Receipt className="w-6 h-6" />
  </div>
  <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Fiscal &amp; Tributário</h2>
  </div>
+ )}
 
  {/* 2. Grid de Cartões */}
  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">

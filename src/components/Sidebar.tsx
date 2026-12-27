@@ -99,21 +99,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const { userData, isModuloBloqueado } = useAuth();
 
-  const isOnToolsPage =
+  const isOnCalculadorasPage =
     [
       'calculadoraFiscal',
       'calculadoraPessoal',
       'gestaoAvancada',
       'reports',
-      'ferramentas-pdf',
+      'calculadoras',
     ].includes(currentPage) ||
     FISCAL_CALCULATORS.includes(currentPage) ||
     PESSOAL_CALCULATORS.includes(currentPage) ||
     GESTAO_CALCULATORS.includes(currentPage);
 
-  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
-    'tools-group': isOnToolsPage,
-  });
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
 
   const toggleSection = (id: string) => {
     if (!isSidebarOpen) {
@@ -164,18 +162,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       items: [
         { id: 'monitor-fiscal', label: 'Monitor Fiscal', icon: ShieldCheck },
         { id: 'auditoria-icms-st-al', label: 'Auditoria', icon: ScanSearch },
-        {
-          id: 'tools-group',
-          label: 'Calculadoras & PDF',
-          icon: Calculator,
-          children: [
-            { id: 'calculadoraFiscal', label: 'Fiscais', icon: Receipt },
-            { id: 'calculadoraPessoal', label: 'DP / Pessoal', icon: Contact },
-            { id: 'gestaoAvancada', label: 'Gestão / Contábil', icon: BarChart3 },
-            { id: 'reports', label: 'Relatórios', icon: FileText },
-            { id: 'ferramentas-pdf', label: 'Utilitários PDF/XML', icon: Zap },
-          ],
-        },
+        { id: 'calculadoras-hub', label: 'Calculadoras', icon: Calculator },
+        { id: 'ferramentas-pdf', label: 'Utilitários', icon: Zap },
       ],
     },
     {
@@ -192,10 +180,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const isLeafItemActive = (itemId: string): boolean => {
     if (currentPage === itemId) return true;
     if (itemId === 'dashboard' && currentPage === 'central-trabalho') return true;
+    if (itemId === 'calculadoras-hub' && isOnCalculadorasPage) return true;
     if (itemId === 'escritorio' && ['equipe', 'departamentos', 'profile'].includes(currentPage)) return true;
-    if (itemId === 'calculadoraFiscal' && FISCAL_CALCULATORS.includes(currentPage)) return true;
-    if (itemId === 'calculadoraPessoal' && PESSOAL_CALCULATORS.includes(currentPage)) return true;
-    if (itemId === 'gestaoAvancada' && GESTAO_CALCULATORS.includes(currentPage)) return true;
     return false;
   };
 
@@ -206,7 +192,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
     );
     const isExpanded = Boolean(expandedSections[item.id] || isChildActive);
     const isActive = !hasChildren ? isLeafItemActive(item.id) : isChildActive;
-    const isBlocked = !hasChildren && item.id !== 'escritorio' && isModuloBloqueado(item.id);
+    const isBlocked =
+      !hasChildren &&
+      item.id !== 'escritorio' &&
+      item.id !== 'calculadoras-hub' &&
+      isModuloBloqueado(item.id);
     const Icon = item.icon;
 
     return (
@@ -220,6 +210,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             }
             if (hasChildren) {
               toggleSection(item.id);
+            } else if (item.id === 'calculadoras-hub') {
+              onNavigate('calculadoraFiscal');
             } else if (item.id === 'escritorio') {
               const targetTab: Page = isModuloBloqueado('equipe') ? 'profile' : 'equipe';
               onNavigate(targetTab);

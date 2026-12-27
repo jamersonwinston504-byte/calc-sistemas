@@ -109,7 +109,7 @@ export default function EnviarParaPortalModal({
  <p className="text-sm font-bold text-slate-900">Enviado com sucesso!</p>
  <p className="text-xs text-slate-500">
  O tributo aparecerá no calendário do cliente em{' '}
- <span className="font-mono">clientes.calcsistemas.com.br</span>
+ <span className="font-semibold">clientes.calcsistemas.com.br</span>
  </p>
  <button
  onClick={onClose}

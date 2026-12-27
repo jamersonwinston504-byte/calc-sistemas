@@ -29,7 +29,7 @@ export default function SettingsPage({ companyInfo, setCompanyInfo, onSave }: Se
     <div className="max-w-5xl space-y-8 pb-16">
       <div>
         <div className="mb-1 flex items-center gap-2">
-          <h2 className="text-2xl font-semibold text-[#1F1F1F] tracking-tight">Configurações</h2>
+          <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Configurações</h2>
           <PageHelp title="Configurações" description="Ajuste preferências e parâmetros gerais usados pelo sistema e pela conta do escritório." items={["Revise cada opção antes de salvar.", "Algumas mudanças afetam todos os usuários do escritório.", "Configurações operacionais específicas continuam dentro de cada módulo."]} />
         </div>
         <p className="text-sm text-[#444746]">Gerencie sua conta e as preferências da plataforma.</p>
