@@ -79,54 +79,53 @@ export function FinanceiroSettings({
   };
 
   return (
-    <div className="bg-white border border-slate-100 rounded-xl overflow-hidden shadow-sm min-h-[500px] flex">
+    <div className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl overflow-hidden min-h-[500px] flex flex-col md:flex-row">
       {/* Sidebar de Navegação */}
-      <div className="w-64 border-r border-slate-50 bg-slate-50/50 p-4 space-y-1">
-        <p className="text-[10px] font-bold text-slate-400 px-3 mb-4 flex items-center gap-2">
-          <Settings2 size={12} /> Configurações
+      <div className="w-full md:w-64 border-b md:border-b-0 md:border-r border-[#eef2f6] bg-[#F8FAFD] p-4 space-y-1">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--m3-on-surface-variant)] px-3 mb-3 flex items-center gap-2">
+          <Settings2 size={13} /> Configurações
         </p>
 
-        <button onClick={() => setActiveTab('contas')}
-          className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all text-xs font-bold ${activeTab === 'contas' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:bg-slate-100'}`}>
-          <div className="flex items-center gap-2">
+        <button type="button" onClick={() => setActiveTab('contas')}
+          className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-full transition-colors text-xs font-semibold ${activeTab === 'contas' ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]' : 'text-[var(--m3-on-surface-variant)] hover:bg-white/80'}`}>
+          <div className="flex items-center gap-2.5">
             <Landmark size={14} /> Contas Bancárias
           </div>
-          <ChevronRight size={10} opacity={activeTab === 'contas' ? 1 : 0} />
+          <ChevronRight size={12} opacity={activeTab === 'contas' ? 1 : 0} />
         </button>
 
-        <button onClick={() => setActiveTab('categorias')}
-          className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all text-xs font-bold ${activeTab === 'categorias' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:bg-slate-100'}`}>
-          <div className="flex items-center gap-2">
+        <button type="button" onClick={() => setActiveTab('categorias')}
+          className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-full transition-colors text-xs font-semibold ${activeTab === 'categorias' ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]' : 'text-[var(--m3-on-surface-variant)] hover:bg-white/80'}`}>
+          <div className="flex items-center gap-2.5">
             <Tag size={14} /> Categorias
           </div>
-          <ChevronRight size={10} opacity={activeTab === 'categorias' ? 1 : 0} />
+          <ChevronRight size={12} opacity={activeTab === 'categorias' ? 1 : 0} />
         </button>
 
-        <button onClick={() => setActiveTab('centros')}
-          className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all text-xs font-bold ${activeTab === 'centros' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:bg-slate-100'}`}>
-          <div className="flex items-center gap-2">
+        <button type="button" onClick={() => setActiveTab('centros')}
+          className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-full transition-colors text-xs font-semibold ${activeTab === 'centros' ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]' : 'text-[var(--m3-on-surface-variant)] hover:bg-white/80'}`}>
+          <div className="flex items-center gap-2.5">
             <Target size={14} /> Centros de Custo
           </div>
-          <ChevronRight size={10} opacity={activeTab === 'centros' ? 1 : 0} />
+          <ChevronRight size={12} opacity={activeTab === 'centros' ? 1 : 0} />
         </button>
-
-        <ChevronRight size={10} opacity={activeTab === 'centros' ? 1 : 0} />
       </div>
 
       {/* Conteúdo Principal */}
-      <div className="flex-1 p-4 md:p-8">
+      <div className="flex-1 p-5 md:p-7">
         {activeTab === 'contas' && (
-          <div className="space-y-6">
+          <div className="space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h3 className="text-base font-bold text-slate-800">Contas e Caixas</h3>
-                <p className="text-xs text-slate-500">Gerencie suas contas correntes, poupanças e caixas físicos.</p>
+                <h3 className="text-base font-semibold text-[var(--m3-on-surface)]">Contas e Caixas</h3>
+                <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5">Gerencie suas contas correntes, poupanças e caixas físicos.</p>
               </div>
               <button
+                type="button"
                 onClick={() => onEditConta({} as any)}
-                className="bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold px-4 py-2 rounded-xl transition-all flex items-center justify-center gap-2 w-full sm:w-auto"
+                className="m3-btn-filled h-9 px-4 text-xs w-full sm:w-auto"
               >
-                <Plus size={14} /> Nova Conta
+                <Plus size={14} /> Nova conta
               </button>
             </div>
 

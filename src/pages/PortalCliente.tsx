@@ -109,10 +109,10 @@ function PortalCliente({ onNavigate, officeData: initialOfficeData }: PortalClie
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+      <div className="min-h-screen bg-[#F8FAFD] flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
-          <p className="text-sm font-bold text-slate-400 animate-pulse">Acessando Portal...</p>
+          <Loader2 className="w-8 h-8 text-[#0B57D0] animate-spin" />
+          <p className="text-sm font-medium text-[#747775] animate-pulse">Acessando portal...</p>
         </div>
       </div>
     );
@@ -120,14 +120,19 @@ function PortalCliente({ onNavigate, officeData: initialOfficeData }: PortalClie
 
   if (!portalInfo && !loading) {
     return (
-      <div className="min-h-screen bg-white flex flex-col items-center justify-center p-6 text-center">
-        <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-          className="w-20 h-20 bg-slate-100 rounded-xl flex items-center justify-center mb-6 text-slate-300">
-          <AlertCircle size={40} />
+      <div className="min-h-screen bg-[#F8FAFD] flex flex-col items-center justify-center p-6 text-center">
+        <motion.div
+          initial={{ scale: 0.92, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          className="bg-white rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-8 max-w-md w-full"
+        >
+          <div className="w-16 h-16 bg-[#F0F4F9] rounded-full flex items-center justify-center mx-auto mb-5 text-[#747775]">
+            <AlertCircle size={32} />
+          </div>
+          <h1 className="text-xl font-semibold text-[#1F1F1F]">Acesso restrito ao portal</h1>
+          <p className="text-[#444746] text-sm mt-2 leading-relaxed">Sua conta não possui permissão para acessar o Portal do Cliente. Entre em contato com seu escritório de contabilidade.</p>
+          <button onClick={handleSair} className="mt-7 px-7 py-2.5 bg-[#0B57D0] hover:bg-[#0842A0] text-white text-sm font-medium rounded-full transition-all">Sair do sistema</button>
         </motion.div>
-        <h1 className="text-2xl font-bold text-slate-800 ">Acesso Restrito ao Portal</h1>
-        <p className="text-slate-500 mt-2 max-w-sm leading-relaxed">Sua conta não possui permissão para acessar o Portal do Cliente. Entre em contato com seu escritório de contabilidade.</p>
-        <button onClick={handleSair} className="mt-10 px-8 py-3.5 bg-slate-900 hover:bg-black text-white font-bold rounded-lg transition-all shadow-xl shadow-slate-200">Sair do Sistema</button>
       </div>
     );
   }
@@ -149,60 +154,60 @@ function PortalCliente({ onNavigate, officeData: initialOfficeData }: PortalClie
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-900 pb-20">
-      {/* Header Premium */}
-      <header className="bg-white/80 backdrop-blur-md border-b border-slate-200 sticky top-0 z-50">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-4">
+    <div className="min-h-screen bg-[#F8FAFD] font-sans text-[#1F1F1F] pb-20">
+      {/* Header */}
+      <header className="bg-white/90 backdrop-blur-md border-b border-[#eef2f6] sticky top-0 z-50">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5">
             {officeLogo ? (
-              <img src={officeLogo} alt="Logo" className="h-10 w-auto object-contain" />
+              <img src={officeLogo} alt="Logo" className="h-9 w-auto object-contain" />
             ) : (
-              <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center text-white border border-blue-500/50 shadow-sm">
-                <Building2 size={20} />
+              <div className="w-9 h-9 bg-[#D3E3FD] rounded-full flex items-center justify-center text-[#041E49]">
+                <Building2 size={18} />
               </div>
             )}
             <div>
-              <h1 className="text-lg font-bold text-slate-900 leading-tight">Calc <span className="text-blue-600">Portal</span></h1>
-              <p className="text-[10px] font-bold text-slate-400 ">{officeData?.companyName || 'Portal do Cliente'}</p>
+              <h1 className="text-base font-semibold text-[#1F1F1F] leading-tight">Calc <span className="text-[#0B57D0]">Portal</span></h1>
+              <p className="text-[11px] font-medium text-[#747775]">{officeData?.companyName || 'Portal do Cliente'}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="hidden md:flex items-center gap-2 px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg">
-              <div className="w-3 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <p className="text-[10px] font-bold text-slate-600 ">Conectado</p>
+          <div className="flex items-center gap-2.5">
+            <div className="hidden md:flex items-center gap-2 px-3.5 py-1.5 bg-[#E6F4EA] rounded-full">
+              <div className="w-2 h-2 rounded-full bg-[#137333] animate-pulse" />
+              <p className="text-xs font-medium text-[#137333]">Conectado</p>
             </div>
-            <button onClick={handleSair} title="Sair" className="w-10 h-10 flex items-center justify-center bg-white border border-slate-200 text-slate-400 rounded-lg hover:bg-rose-50 hover:text-rose-600 hover:border-rose-100 transition-all">
+            <button onClick={handleSair} title="Sair" className="w-9 h-9 flex items-center justify-center bg-[#F0F4F9] text-[#444746] rounded-full hover:bg-[#FCE8E6] hover:text-[#B3261E] transition-all">
               <LogOut size={16} />
             </button>
           </div>
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-8">
         {/* Boas-vindas */}
-        <div className="mb-12">
-          <h2 className="text-2xl font-bold text-slate-900 ">Olá, {portalInfo?.nomeEmpresa}!</h2>
-          <p className="text-sm font-medium text-slate-500 mt-1">Confira o status das suas obrigações e processos abaixo.</p>
+        <div className="mb-8">
+          <h2 className="text-2xl font-semibold text-[#1F1F1F] tracking-tight">Olá, {portalInfo?.nomeEmpresa}!</h2>
+          <p className="text-sm text-[#444746] mt-1">Confira o status das suas obrigações e processos abaixo.</p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Coluna Principal: Obrigações */}
-          <div className="lg:col-span-2 space-y-8">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2 text-slate-800">
-                <Calendar className="text-blue-600" size={18} />
-                <h3 className="text-lg font-bold ">Impostos e Obrigações</h3>
+          <div className="lg:col-span-2 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-[#1F1F1F]">
+                <Calendar className="text-[#0B57D0]" size={18} />
+                <h3 className="text-base font-semibold">Impostos e obrigações</h3>
               </div>
-              <span className="text-[10px] font-bold text-slate-400 bg-white px-2 py-1 rounded-lg border border-slate-100">{obrigacoes.length} ITENS</span>
+              <span className="text-xs font-medium text-[#444746] bg-white px-3 py-1 rounded-full shadow-[0_1px_2px_rgba(15,23,42,0.04)] tabular-nums">{obrigacoes.length} itens</span>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
-              <div className="md:hidden divide-y divide-slate-100">
+            <div className="bg-white border-0 rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+              <div className="md:hidden divide-y divide-[#f1f5f9]">
                 {obrigacoes.length === 0 && (
                   <div className="py-16 text-center px-4">
-                    <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-200"><History size={24} /></div>
-                    <p className="text-sm font-bold text-slate-300 italic">Nenhuma obrigaÃ§Ã£o pendente no portal.</p>
+                    <div className="w-12 h-12 bg-[#F0F4F9] rounded-full flex items-center justify-center mx-auto mb-3 text-[#747775]"><History size={22} /></div>
+                    <p className="text-sm font-medium text-[#747775]">Nenhuma obrigação pendente no portal.</p>
                   </div>
                 )}
                 {obrigacoes.map(t => {
@@ -211,24 +216,24 @@ function PortalCliente({ onNavigate, officeData: initialOfficeData }: PortalClie
                   return (
                     <div key={t.id} className="p-4 space-y-3">
                       <div className="flex items-start gap-3">
-                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center shadow-sm shrink-0 ${isConcluido ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' : 'bg-blue-50 text-blue-600 border border-blue-100'}`}>
-                          {isConcluido ? <CheckCircle size={18} /> : <Clock size={18} />}
+                        <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${isConcluido ? 'bg-[#E6F4EA] text-[#137333]' : 'bg-[#D3E3FD] text-[#041E49]'}`}>
+                          {isConcluido ? <CheckCircle size={17} /> : <Clock size={17} />}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-bold text-slate-800 leading-tight">{t.titulo}</p>
-                          <p className="text-[10px] font-bold text-slate-400 mt-1">{getMesRef(t)}</p>
+                          <p className="text-sm font-semibold text-[#1F1F1F] leading-tight">{t.titulo}</p>
+                          <p className="text-xs text-[#747775] mt-0.5 tabular-nums">{getMesRef(t)}</p>
                         </div>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[9px] font-bold ${isConcluido ? 'bg-emerald-100 text-emerald-700' :
-                          isAtrasado ? 'bg-rose-100 text-rose-700' :
-                          t.status === 'aguardando_cliente' ? 'bg-amber-100 text-amber-700' :
-                          'bg-blue-100 text-blue-700'
+                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium ${isConcluido ? 'bg-[#E6F4EA] text-[#137333]' :
+                          isAtrasado ? 'bg-[#FCE8E6] text-[#B3261E]' :
+                          t.status === 'aguardando_cliente' ? 'bg-[#FEF7E0] text-[#7A4100]' :
+                          'bg-[#D3E3FD] text-[#041E49]'
                           }`}>
-                          {isConcluido ? 'ConcluÃ­do' : isAtrasado ? 'Atrasado' : t.status === 'aguardando_cliente' ? 'Aguardando VocÃª' : 'Em AnÃ¡lise'}
+                          {isConcluido ? 'Concluído' : isAtrasado ? 'Atrasado' : t.status === 'aguardando_cliente' ? 'Aguardando você' : 'Em análise'}
                         </span>
-                        <span className={`text-xs font-bold ${isAtrasado ? 'text-rose-600' : 'text-slate-600'}`}>
+                        <span className={`text-xs font-medium tabular-nums ${isAtrasado ? 'text-[#B3261E]' : 'text-[#444746]'}`}>
                           {t.dataVencimento ? new Date(t.dataVencimento + 'T12:00:00').toLocaleDateString('pt-BR') : 'Sem data'}
                         </span>
                       </div>
@@ -238,7 +243,7 @@ function PortalCliente({ onNavigate, officeData: initialOfficeData }: PortalClie
                           <button
                             onClick={async () => {
                               try {
-                                let ip = 'NÃ£o identificado';
+                                let ip = 'Não identificado';
                                 try {
                                   const res = await fetch('https://api.ipify.org?format=json');
                                   const data = await res.json();
@@ -255,27 +260,27 @@ function PortalCliente({ onNavigate, officeData: initialOfficeData }: PortalClie
 
                                 window.open(t.linkDocumento, '_blank');
                               } catch (err) {
-                                console.error('Erro ao confirmar ciÃªncia:', err);
+                                console.error('Erro ao confirmar ciência:', err);
                                 window.open(t.linkDocumento!, '_blank');
                               }
                             }}
-                            className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold rounded-lg transition-all active:scale-95 shadow-sm"
+                            className="inline-flex items-center gap-2 px-4 py-2 bg-[#0B57D0] hover:bg-[#0842A0] text-white text-xs font-medium rounded-full transition-all"
                           >
                             <Download size={14} /> Baixar guia
                           </button>
                         ) : isConcluido && t.semMovimento ? (
                           <div>
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-100 text-slate-500 rounded-lg text-[9px] font-bold border border-slate-200">
-                              <AlertCircle size={10} /> Sem movimento
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#F0F4F9] text-[#444746] rounded-full text-[11px] font-medium">
+                              <AlertCircle size={11} /> Sem movimento
                             </span>
                             {t.justificativaSemMovimento && (
-                              <p className="text-[9px] text-slate-400 mt-1 italic leading-tight">
+                              <p className="text-[11px] text-[#747775] mt-1 leading-tight">
                                 {t.justificativaSemMovimento}
                               </p>
                             )}
                           </div>
                         ) : (
-                          <button disabled className="px-4 py-2 bg-slate-50 text-slate-300 text-[10px] font-bold rounded-lg border border-slate-100 ">
+                          <button disabled className="px-4 py-1.5 bg-[#F0F4F9] text-[#747775] text-xs font-medium rounded-full">
                             Aguardando
                           </button>
                         )}
@@ -287,20 +292,20 @@ function PortalCliente({ onNavigate, officeData: initialOfficeData }: PortalClie
 
               <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left">
-                  <thead className="bg-slate-50/50 border-b border-slate-100">
+                  <thead className="bg-[#F8FAFD] border-b border-[#eef2f6]">
                     <tr>
-                      <th className="px-6 py-4 text-[10px] font-bold text-slate-400 ">Obrigação / Referência</th>
-                      <th className="px-6 py-4 text-[10px] font-bold text-slate-400 ">Vencimento</th>
-                      <th className="px-6 py-4 text-[10px] font-bold text-slate-400 ">Status</th>
-                      <th className="px-6 py-4 text-[10px] font-bold text-slate-400 text-right">Ação</th>
+                      <th className="px-6 py-3.5 text-xs font-medium text-[#747775]">Obrigação / Referência</th>
+                      <th className="px-6 py-3.5 text-xs font-medium text-[#747775]">Vencimento</th>
+                      <th className="px-6 py-3.5 text-xs font-medium text-[#747775]">Status</th>
+                      <th className="px-6 py-3.5 text-xs font-medium text-[#747775] text-right">Ação</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-50">
+                  <tbody className="divide-y divide-[#f1f5f9]">
                     {obrigacoes.length === 0 && (
                       <tr>
-                        <td colSpan={4} className="py-20 text-center">
-                          <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-200"><History size={24} /></div>
-                          <p className="text-sm font-bold text-slate-300 italic">Nenhuma obrigação pendente no portal.</p>
+                        <td colSpan={4} className="py-16 text-center">
+                          <div className="w-12 h-12 bg-[#F0F4F9] rounded-full flex items-center justify-center mx-auto mb-3 text-[#747775]"><History size={22} /></div>
+                          <p className="text-sm font-medium text-[#747775]">Nenhuma obrigação pendente no portal.</p>
                         </td>
                       </tr>
                     )}
@@ -308,30 +313,30 @@ function PortalCliente({ onNavigate, officeData: initialOfficeData }: PortalClie
                       const isConcluido = t.status === 'concluido';
                       const isAtrasado = t.dataVencimento && t.dataVencimento < new Date().toISOString().split('T')[0] && !isConcluido;
                       return (
-                        <tr key={t.id} className="hover:bg-slate-50/50 transition-colors group">
+                        <tr key={t.id} className="hover:bg-[#F8FAFD] transition-colors group">
                           <td className="px-6 py-4">
                             <div className="flex items-center gap-3">
-                              <div className={`w-10 h-10 rounded-lg flex items-center justify-center shadow-sm ${isConcluido ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' : 'bg-blue-50 text-blue-600 border border-blue-100'}`}>
-                                {isConcluido ? <CheckCircle size={18} /> : <Clock size={18} />}
+                              <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${isConcluido ? 'bg-[#E6F4EA] text-[#137333]' : 'bg-[#D3E3FD] text-[#041E49]'}`}>
+                                {isConcluido ? <CheckCircle size={17} /> : <Clock size={17} />}
                               </div>
                               <div>
-                                <p className="text-sm font-bold text-slate-800">{t.titulo}</p>
-                                <p className="text-[10px] font-bold text-slate-400 ">{getMesRef(t)}</p>
+                                <p className="text-sm font-semibold text-[#1F1F1F]">{t.titulo}</p>
+                                <p className="text-xs text-[#747775] tabular-nums">{getMesRef(t)}</p>
                               </div>
                             </div>
                           </td>
                           <td className="px-6 py-4">
-                            <p className={`text-xs font-bold ${isAtrasado ? 'text-rose-600' : 'text-slate-600'}`}>
+                            <p className={`text-xs font-medium tabular-nums ${isAtrasado ? 'text-[#B3261E]' : 'text-[#444746]'}`}>
                               {t.dataVencimento ? new Date(t.dataVencimento + 'T12:00:00').toLocaleDateString('pt-BR') : 'Sem data'}
                             </p>
                           </td>
                           <td className="px-6 py-4">
-                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[9px] font-bold ${isConcluido ? 'bg-emerald-100 text-emerald-700' :
-                              isAtrasado ? 'bg-rose-100 text-rose-700' :
-                              t.status === 'aguardando_cliente' ? 'bg-amber-100 text-amber-700' :
-                              'bg-blue-100 text-blue-700'
+                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium ${isConcluido ? 'bg-[#E6F4EA] text-[#137333]' :
+                              isAtrasado ? 'bg-[#FCE8E6] text-[#B3261E]' :
+                              t.status === 'aguardando_cliente' ? 'bg-[#FEF7E0] text-[#7A4100]' :
+                              'bg-[#D3E3FD] text-[#041E49]'
                               }`}>
-                              {isConcluido ? 'Concluído' : isAtrasado ? 'Atrasado' : t.status === 'aguardando_cliente' ? 'Aguardando Você' : 'Em Análise'}
+                              {isConcluido ? 'Concluído' : isAtrasado ? 'Atrasado' : t.status === 'aguardando_cliente' ? 'Aguardando você' : 'Em análise'}
                             </span>
                           </td>
                           <td className="px-6 py-4 text-right">
@@ -361,32 +366,33 @@ function PortalCliente({ onNavigate, officeData: initialOfficeData }: PortalClie
                                       window.open(t.linkDocumento!, '_blank');
                                     }
                                   }}
-                                  className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold rounded-lg transition-all active:scale-95 shadow-sm">
-                                  <Download size={14} /> Baixar guia
+                                  className="inline-flex items-center gap-2 px-4 py-1.5 bg-[#0B57D0] hover:bg-[#0842A0] text-white text-xs font-medium rounded-full transition-all"
+                                >
+                                  <Download size={13} /> Baixar guia
                                 </button>
                                 {t.lidoEm ? (
-                                  <span className="text-[9px] font-bold text-emerald-500 flex items-center gap-1">
-                                    <CheckCircle2 size={10} /> Ciência em {new Date(t.lidoEm).toLocaleDateString('pt-BR')} às {new Date(t.lidoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                                  <span className="text-[11px] font-medium text-[#137333] flex items-center gap-1 tabular-nums">
+                                    <CheckCircle2 size={11} /> Ciência em {new Date(t.lidoEm).toLocaleDateString('pt-BR')} às {new Date(t.lidoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
                                   </span>
                                 ) : (
-                                  <span className="text-[9px] font-bold text-amber-500 animate-pulse">
-                                    Ciência Pendente
+                                  <span className="text-[11px] font-medium text-[#B06000]">
+                                    Ciência pendente
                                   </span>
                                 )}
                               </div>
                             ) : isConcluido && t.semMovimento ? (
                               <div className="text-right">
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-100 text-slate-500 rounded-lg text-[9px] font-bold border border-slate-200">
-                                  <AlertCircle size={10} /> Sem movimento
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#F0F4F9] text-[#444746] rounded-full text-[11px] font-medium">
+                                  <AlertCircle size={11} /> Sem movimento
                                 </span>
                                 {t.justificativaSemMovimento && (
-                                  <p className="text-[9px] text-slate-400 mt-1 italic max-w-[150px] leading-tight text-right">
+                                  <p className="text-[11px] text-[#747775] mt-1 max-w-[160px] ml-auto leading-tight text-right">
                                     {t.justificativaSemMovimento}
                                   </p>
                                 )}
                               </div>
                             ) : (
-                              <button disabled className="px-4 py-2 bg-slate-50 text-slate-300 text-[10px] font-bold rounded-lg border border-slate-100 ">
+                              <button disabled className="px-4 py-1.5 bg-[#F0F4F9] text-[#747775] text-xs font-medium rounded-full">
                                 Aguardando
                               </button>
                             )}
@@ -398,46 +404,46 @@ function PortalCliente({ onNavigate, officeData: initialOfficeData }: PortalClie
                 </table>
               </div>
               {obrigacoes.length > 0 && (
-                <div className="p-4 bg-slate-50/50 border-t border-slate-50 text-center">
-                  <p className="text-[10px] font-bold text-slate-400 ">Mantenha seus impostos em dia para evitar multas e juros.</p>
+                <div className="p-3.5 bg-[#F8FAFD] border-t border-[#f1f5f9] text-center">
+                  <p className="text-xs text-[#747775]">Mantenha seus impostos em dia para evitar multas e juros.</p>
                 </div>
               )}
             </div>
           </div>
 
           {/* Coluna Lateral: Processos */}
-          <div className="space-y-6">
-            <div className="flex items-center gap-2 mb-2">
-              <Briefcase className="text-blue-600" size={18} />
-              <h3 className="text-lg font-bold text-slate-800 ">Seus Processos</h3>
+          <div className="space-y-5">
+            <div className="flex items-center gap-2">
+              <Briefcase className="text-[#0B57D0]" size={18} />
+              <h3 className="text-base font-semibold text-[#1F1F1F]">Seus processos</h3>
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-3">
               {processos.length === 0 && (
-                <div className="bg-white border-2 border-dashed border-slate-200 rounded-xl p-8 text-center">
-                  <p className="text-sm font-bold text-slate-300 italic">Nenhum processo em andamento.</p>
+                <div className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl p-8 text-center">
+                  <p className="text-sm text-[#747775]">Nenhum processo em andamento.</p>
                 </div>
               )}
               {processos.map(p => {
                 const progresso = calcularProgresso(p);
                 return (
-                  <div key={p.id} className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm hover:shadow-md transition-all">
-                    <div className="flex items-start justify-between mb-4">
-                      <div className="w-10 h-10 bg-slate-50 rounded-lg flex items-center justify-center text-slate-400">
-                        <PlayCircle size={20} />
+                  <div key={p.id} className="bg-white border-0 rounded-2xl p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)] transition-all">
+                    <div className="flex items-start justify-between mb-3">
+                      <div className="w-9 h-9 bg-[#F0F4F9] rounded-full flex items-center justify-center text-[#0B57D0]">
+                        <PlayCircle size={18} />
                       </div>
-                      <span className={`px-2 py-1 rounded-lg text-[9px] font-bold ${progresso === 100 ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'}`}>
+                      <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium tabular-nums ${progresso === 100 ? 'bg-[#E6F4EA] text-[#137333]' : 'bg-[#D3E3FD] text-[#041E49]'}`}>
                         {progresso}%
                       </span>
                     </div>
-                    <h4 className="text-sm font-bold text-slate-800 line-clamp-1">{p.titulo}</h4>
-                    <p className="text-[10px] text-slate-400 mt-1 font-medium">{p.etapas?.filter(e => e.concluido).length} de {p.etapas?.length} etapas concluídas</p>
+                    <h4 className="text-sm font-semibold text-[#1F1F1F] line-clamp-1">{p.titulo}</h4>
+                    <p className="text-xs text-[#747775] mt-1 tabular-nums">{p.etapas?.filter(e => e.concluido).length} de {p.etapas?.length} etapas concluídas</p>
 
-                    <div className="mt-4 h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div className="mt-3.5 h-2 bg-[#F0F4F9] rounded-full overflow-hidden">
                       <motion.div
                         initial={{ width: 0 }}
                         animate={{ width: `${progresso}%` }}
-                        className={`h-full ${progresso === 100 ? 'bg-emerald-500' : 'bg-blue-600'}`}
+                        className={`h-full rounded-full ${progresso === 100 ? 'bg-[#137333]' : 'bg-[#0B57D0]'}`}
                       />
                     </div>
                   </div>
@@ -445,57 +451,57 @@ function PortalCliente({ onNavigate, officeData: initialOfficeData }: PortalClie
               })}
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
-              <div className="p-6 border-b border-slate-100 flex items-center justify-between">
-                <h4 className="font-bold text-slate-800 text-sm">Meu Escritório</h4>
-                <ShieldCheck className="text-blue-500 w-4 h-4" />
+            <div className="bg-white border-0 rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+              <div className="px-5 py-4 border-b border-[#f1f5f9] flex items-center justify-between">
+                <h4 className="font-semibold text-[#1F1F1F] text-sm">Meu escritório</h4>
+                <ShieldCheck className="text-[#0B57D0] w-4 h-4" />
               </div>
-              <div className="p-6 space-y-5">
-                <div className="flex items-center gap-4">
+              <div className="p-5 space-y-4">
+                <div className="flex items-center gap-3.5">
                   {officeLogo ? (
-                    <img src={officeLogo} alt="Logo" className="w-12 h-12 object-contain bg-slate-50 p-2 rounded-lg border border-slate-100" />
+                    <img src={officeLogo} alt="Logo" className="w-11 h-11 object-contain bg-[#F8FAFD] p-1.5 rounded-xl" />
                   ) : (
-                    <div className="w-12 h-12 bg-slate-50 rounded-lg flex items-center justify-center text-slate-400 border border-slate-100">
+                    <div className="w-11 h-11 bg-[#F0F4F9] rounded-xl flex items-center justify-center text-[#444746]">
                       <Building2 size={20} />
                     </div>
                   )}
                   <div>
-                    <p className="text-sm font-bold text-slate-800 leading-tight ">
+                    <p className="text-sm font-semibold text-[#1F1F1F] leading-tight">
                       {officeData?.companyName || 'Seu Contador'}
                     </p>
-                    <p className="text-[10px] font-bold text-slate-400 mt-0.5">Gestor de Contas</p>
+                    <p className="text-xs text-[#747775] mt-0.5">Gestor de contas</p>
                   </div>
                 </div>
 
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   <a
                     href={`https://wa.me/${(officeData?.whatsapp || officeData?.phone || '').toString().replace(/\D/g, '')}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-between p-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg border border-emerald-100 transition-all group"
+                    className="flex items-center justify-between px-4 py-2.5 bg-[#E6F4EA] hover:bg-[#CEEAD6] text-[#137333] rounded-full transition-all group"
                   >
-                    <div className="flex items-center gap-3">
-                      <MessageSquare size={16} />
-                      <span className="text-[11px] font-bold ">WhatsApp Oficial</span>
+                    <div className="flex items-center gap-2.5">
+                      <MessageSquare size={15} />
+                      <span className="text-xs font-medium">WhatsApp oficial</span>
                     </div>
-                    <ChevronRight size={14} className="opacity-0 group-hover:opacity-100 transition-all" />
+                    <ChevronRight size={14} className="opacity-70 group-hover:translate-x-0.5 transition-all" />
                   </a>
 
                   <a
                     href={`tel:${(officeData?.phone || '').toString().replace(/\D/g, '')}`}
-                    className="flex items-center justify-between p-3 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-lg border border-slate-100 transition-all group"
+                    className="flex items-center justify-between px-4 py-2.5 bg-[#F0F4F9] hover:bg-[#E1E7F0] text-[#1F1F1F] rounded-full transition-all group"
                   >
-                    <div className="flex items-center gap-3">
-                      <Phone size={16} />
-                      <span className="text-[11px] font-bold ">Ligar no Escritório</span>
+                    <div className="flex items-center gap-2.5">
+                      <Phone size={15} />
+                      <span className="text-xs font-medium">Ligar no escritório</span>
                     </div>
-                    <ChevronRight size={14} className="opacity-0 group-hover:opacity-100 transition-all" />
+                    <ChevronRight size={14} className="opacity-70 group-hover:translate-x-0.5 transition-all" />
                   </a>
                 </div>
 
-                <div className="pt-2">
-                  <p className="text-[9px] font-bold text-slate-300 text-center leading-relaxed">
-                    Atendimento de Segunda a Sexta<br />das 08h às 18h
+                <div className="pt-2 border-t border-[#f1f5f9]">
+                  <p className="text-[11px] text-[#747775] text-center leading-relaxed">
+                    Atendimento de segunda a sexta<br />das 08h às 18h
                   </p>
                 </div>
               </div>
@@ -505,9 +511,9 @@ function PortalCliente({ onNavigate, officeData: initialOfficeData }: PortalClie
       </main>
 
       {/* Botão flutuante Notificações */}
-      <button className="fixed bottom-8 right-8 w-14 h-14 bg-white border border-slate-200 rounded-xl shadow-xl flex items-center justify-center text-blue-600 hover:scale-110 transition-all z-40 group">
-        <Bell size={20} className="group-hover:animate-bounce" />
-        <div className="absolute top-0 right-0 w-3 h-3 bg-rose-500 rounded-full border-2 border-white" />
+      <button className="fixed bottom-6 right-6 w-12 h-12 bg-white border-0 rounded-full shadow-[0_4px_16px_rgba(15,23,42,0.12)] flex items-center justify-center text-[#0B57D0] hover:bg-[#F0F4F9] transition-all z-40 group">
+        <Bell size={19} />
+        <div className="absolute top-0.5 right-0.5 w-2.5 h-2.5 bg-[#B3261E] rounded-full border-2 border-white" />
       </button>
     </div>
   );

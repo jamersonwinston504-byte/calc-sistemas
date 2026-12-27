@@ -23,21 +23,21 @@ interface FAQItemProps {
 function FaqItem({ question, answer, isOpen = false }: FAQItemProps) {
   const [open, setOpen] = useState(isOpen);
   return (
-    <div className="py-6">
+    <div className="px-6 py-5">
       <button
         onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between text-left group"
+        className="w-full flex items-center justify-between text-left group gap-4"
       >
-        <span className="text-sm font-bold text-slate-700 group-hover:text-blue-600 transition-colors">
+        <span className="text-sm font-semibold text-[#1F1F1F] group-hover:text-[var(--m3-primary)] transition-colors">
           {question}
         </span>
         <ChevronDown
           size={18}
-          className={`text-slate-400 transition-transform duration-300 ${open ? 'rotate-180 text-blue-600' : ''}`}
+          className={`text-[#747775] shrink-0 transition-transform duration-300 ${open ? 'rotate-180 text-[var(--m3-primary)]' : ''}`}
         />
       </button>
-      <div className={`overflow-hidden transition-all duration-300 ${open ? 'max-h-40 opacity-100 mt-4' : 'max-h-0 opacity-0'}`}>
-        <p className="text-xs text-slate-500 leading-relaxed">
+      <div className={`overflow-hidden transition-all duration-300 ${open ? 'max-h-48 opacity-100 mt-3' : 'max-h-0 opacity-0'}`}>
+        <p className="text-sm text-[#444746] leading-relaxed">
           {answer}
         </p>
       </div>
@@ -125,22 +125,25 @@ export default function PricingPage({
   ];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      <div className="text-center mb-14 space-y-3">
-        <div className="flex items-center justify-center gap-2"><h1 className="text-3xl md:text-4xl font-bold text-slate-900">Planos e assinaturas</h1><PageHelp title="Planos e assinaturas" description="Compare os planos do Calc e escolha os recursos adequados ao tamanho e à rotina do escritório." items={["Confira recursos e limites incluídos em cada opção.", "A contratação libera os módulos correspondentes ao plano.", "A assinatura pode ser gerenciada posteriormente em Minha Assinatura."]} /></div>
-        <p className="text-base text-slate-500 font-medium max-w-2xl mx-auto">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 pb-16">
+      <div className="text-center mb-12 space-y-3">
+        <div className="flex items-center justify-center gap-2">
+          <h1 className="text-2xl md:text-3xl font-semibold text-[#1F1F1F] tracking-tight">Planos e assinaturas</h1>
+          <PageHelp title="Planos e assinaturas" description="Compare os planos do Calc e escolha os recursos adequados ao tamanho e à rotina do escritório." items={["Confira recursos e limites incluídos em cada opção.", "A contratação libera os módulos correspondentes ao plano.", "A assinatura pode ser gerenciada posteriormente em Minha Assinatura."]} />
+        </div>
+        <p className="text-sm sm:text-base text-[#444746] max-w-2xl mx-auto">
           Escolha o plano ideal para impulsionar o seu escritório e centralizar sua gestão contábil.
         </p>
 
         {isTrialActive && diasRestantesTrial !== null && (
-          <div className="inline-flex items-center gap-2 bg-blue-50 border border-blue-100/50 text-blue-600 text-[10px] font-bold px-4 py-1.5 rounded-full shadow-sm">
-            <Sparkles size={14} className="text-blue-500" />
+          <div className="inline-flex items-center gap-2 bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] text-xs font-medium px-4 py-1.5 rounded-full tabular-nums">
+            <Sparkles size={14} />
             Você está no Teste Grátis — {diasRestantesTrial} dia{diasRestantesTrial !== 1 ? 's' : ''} restante{diasRestantesTrial !== 1 ? 's' : ''}
           </div>
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8 max-w-5xl mx-auto items-stretch">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-8 max-w-5xl mx-auto items-stretch">
         {PRICING_PLANS.map((plan) => {
           const key = plan.planKey || '';
           const isThisPlanActive = hasActivePlan && planStatus === key;
@@ -150,56 +153,50 @@ export default function PricingPage({
           return (
             <div
               key={plan.name}
-              className={`rounded-xl p-6 relative flex flex-col w-full transition-all duration-300 border ${isThisPlanActive
-                  ? 'bg-blue-50 border-blue-500 shadow-md shadow-blue-100'
+              className={`rounded-2xl p-6 sm:p-7 relative flex flex-col w-full transition-all duration-300 border-0 ${isThisPlanActive
+                  ? 'bg-[var(--m3-primary-container)]/50 ring-2 ring-[var(--m3-primary)] shadow-[0_4px_16px_rgba(15,23,42,0.08)]'
                   : plan.isPopular
-                    ? 'bg-slate-900 border-blue-600 shadow-xl'
-                    : 'bg-white border-slate-200 shadow-sm'
+                    ? 'bg-white ring-2 ring-[var(--m3-primary)] shadow-[0_6px_20px_rgba(15,23,42,0.08)]'
+                    : 'bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:shadow-[0_4px_14px_rgba(15,23,42,0.07)]'
                 }`}
             >
               {isThisPlanActive && (
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-blue-600 text-white text-[9px] font-bold px-3 py-1 rounded-full whitespace-nowrap flex items-center gap-1 shadow-sm">
-                  <CheckCircle2 size={10} /> Plano ativo
+                <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[var(--m3-primary)] text-white text-[11px] font-medium px-3.5 py-1 rounded-full whitespace-nowrap flex items-center gap-1.5 shadow-sm">
+                  <CheckCircle2 size={12} /> Plano ativo
                 </div>
               )}
               {!isThisPlanActive && plan.isPopular && (
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-blue-600 text-white text-[9px] font-bold px-3 py-1 rounded-full whitespace-nowrap">
+                <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[var(--m3-primary)] text-white text-[11px] font-medium px-3.5 py-1 rounded-full whitespace-nowrap shadow-sm">
                   Mais popular
                 </div>
               )}
 
-              <div className="mb-1">
-                <h3 className={`text-[11px] font-bold mb-1 ${isThisPlanActive ? 'text-blue-700' : plan.isPopular ? 'text-blue-300' : 'text-slate-500'
-                  }`}>
+              <div className="mb-2">
+                <h3 className={`text-xs font-semibold mb-2 ${isThisPlanActive || plan.isPopular ? 'text-[var(--m3-primary)]' : 'text-[#444746]'}`}>
                   {plan.name}
                 </h3>
-                <div className="flex items-baseline gap-0.5 my-1">
-                  <span className={`text-[2rem] font-bold leading-none ${isThisPlanActive ? 'text-blue-900' : plan.isPopular ? 'text-white' : 'text-slate-900'
-                    }`}>
+                <div className="flex items-baseline gap-0.5 my-1 tabular-nums">
+                  <span className="text-[2rem] font-semibold leading-none text-[#1F1F1F] tracking-tight">
                     R$ {reais}
                   </span>
-                  <span className={`text-base font-semibold ${plan.isPopular ? 'text-slate-400' : 'text-slate-500'}`}>
-                    ,{centavos}<span className="text-[11px] font-normal">/mês</span>
+                  <span className="text-base font-medium text-[#444746]">
+                    ,{centavos}<span className="text-xs font-normal text-[#747775]">/mês</span>
                   </span>
                 </div>
-                <p className={`text-[11px] leading-relaxed mt-2 ${isThisPlanActive ? 'text-blue-600' : plan.isPopular ? 'text-blue-200' : 'text-slate-400'
-                  }`}>
+                <p className="text-xs leading-relaxed mt-2.5 text-[#444746]">
                   {plan.description}
                 </p>
               </div>
 
-              <hr className={`my-3 ${isThisPlanActive ? 'border-blue-200' : plan.isPopular ? 'border-white/10' : 'border-slate-100'
-                }`} />
+              <hr className="my-4 border-[#eef2f6]" />
 
-              <ul className="space-y-2.5 flex-1 mb-5">
+              <ul className="space-y-3 flex-1 mb-6">
                 {plan.features.map((feature, idx) => (
-                  <li key={idx} className="flex items-start gap-2">
-                    <div className={`w-[15px] h-[15px] rounded-full flex items-center justify-center shrink-0 mt-0.5 text-[8px] font-bold ${isThisPlanActive ? 'bg-blue-100 text-blue-600' : plan.isPopular ? 'bg-blue-500/40 text-white' : 'bg-blue-50 text-blue-600'
-                      }`}>
+                  <li key={idx} className="flex items-start gap-2.5">
+                    <div className="w-4 h-4 rounded-full flex items-center justify-center shrink-0 mt-0.5 text-[10px] font-bold bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]">
                       ✓
                     </div>
-                    <span className={`text-[11px] leading-snug ${isThisPlanActive ? 'text-blue-900' : plan.isPopular ? 'text-white' : 'text-slate-700'
-                      }`}>
+                    <span className="text-xs leading-snug text-[#444746]">
                       {feature.text}
                     </span>
                   </li>
@@ -208,20 +205,20 @@ export default function PricingPage({
 
               <div className="mt-auto">
                 {isThisPlanActive ? (
-                  <div className="w-full py-2.5 px-4 rounded-xl text-[12px] font-bold flex items-center justify-center gap-2 bg-blue-600 text-white cursor-default">
+                  <div className="w-full py-2.5 px-5 rounded-full text-xs font-medium flex items-center justify-center gap-2 bg-[var(--m3-primary)] text-white cursor-default">
                     <CheckCircle2 size={14} /> Plano ativo
                   </div>
                 ) : (
                   <button
                     disabled={!!loadingPlan}
                     onClick={() => iniciarCheckout(key)}
-                    className={`w-full py-2.5 px-4 rounded-xl transition-all duration-200 text-[12px] font-bold flex items-center justify-center gap-2 ${plan.isPopular
-                        ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-600/20'
-                        : 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm shadow-blue-600/20'
+                    className={`w-full py-2.5 px-5 rounded-full transition-all duration-200 text-xs font-medium flex items-center justify-center gap-2 ${plan.isPopular
+                        ? 'bg-[var(--m3-primary)] hover:opacity-95 text-white'
+                        : 'bg-[var(--m3-primary-container)] hover:bg-[var(--m3-primary)] text-[var(--m3-on-primary-container)] hover:text-white'
                       } ${isThisPlanLoading ? 'opacity-70 cursor-wait' : ''} disabled:opacity-60`}
                   >
                     {isThisPlanLoading && (
-                      <div className="size-3.5 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                      <div className="size-3.5 rounded-full border-2 border-current/30 border-t-current animate-spin" />
                     )}
                     {isThisPlanLoading ? 'Redirecionando...' : (hasHadSubscription ? 'Renovar' : 'Assinar')}
                   </button>
@@ -234,29 +231,32 @@ export default function PricingPage({
 
       {!hasActivePlan && isTrialActive && !hasHadSubscription && (
         <div className="mt-8 max-w-5xl mx-auto">
-          <div className="bg-gradient-to-r from-blue-600 to-indigo-600 rounded-xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4 text-white">
+          <div className="bg-[var(--m3-primary-container)] rounded-2xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-[var(--m3-on-primary-container)]">
             <div>
-              <p className="font-bold text-sm">7 dias de Teste Grátis — Plano Escritório completo</p>
-              <p className="text-blue-100 text-xs mt-1">Sem cartão de crédito. Sem compromisso. Todos os módulos liberados.</p>
+              <p className="font-semibold text-sm">7 dias de Teste Grátis — Plano Escritório completo</p>
+              <p className="opacity-80 text-xs mt-1">Sem cartão de crédito. Sem compromisso. Todos os módulos liberados.</p>
             </div>
-            <button className="shrink-0 bg-white text-blue-600 hover:bg-blue-50 font-bold text-xs px-6 py-2.5 rounded-lg transition-all whitespace-nowrap">
+            <button
+              onClick={() => onNavigate('dashboard')}
+              className="shrink-0 bg-[var(--m3-primary)] text-white hover:opacity-95 font-medium text-xs px-6 py-2.5 rounded-full transition-all whitespace-nowrap"
+            >
               Começar teste grátis
             </button>
           </div>
         </div>
       )}
 
-      <div className="flex flex-wrap justify-center items-center gap-x-12 gap-y-4 mb-24 mt-16 py-6 border-y border-slate-100 text-slate-500 font-medium text-xs">
-        <div className="flex items-center gap-2"><Lock size={14} className="text-blue-500" /> Pagamento 100% Seguro</div>
-        <div className="flex items-center gap-2"><XCircle size={14} className="text-red-500" /> Cancele quando quiser</div>
-        <div className="flex items-center gap-2"><Zap size={14} className="text-blue-500" /> Liberação imediata</div>
+      <div className="flex flex-wrap justify-center items-center gap-x-10 gap-y-4 my-14 py-5 border-y border-[#eef2f6] text-[#444746] font-medium text-xs">
+        <div className="flex items-center gap-2"><Lock size={14} className="text-[var(--m3-primary)]" /> Pagamento 100% seguro</div>
+        <div className="flex items-center gap-2"><XCircle size={14} className="text-[#B3261E]" /> Cancele quando quiser</div>
+        <div className="flex items-center gap-2"><Zap size={14} className="text-[var(--m3-primary)]" /> Liberação imediata</div>
       </div>
 
-      <div className="max-w-4xl mx-auto mb-20">
-        <h2 className="text-2xl font-bold text-slate-800 text-center mb-10">Perguntas frequentes</h2>
-        <div className="space-y-2 bg-white rounded-xl overflow-hidden border border-slate-200 shadow-sm p-2">
+      <div className="max-w-4xl mx-auto">
+        <h2 className="text-xl font-semibold text-[#1F1F1F] text-center mb-6">Perguntas frequentes</h2>
+        <div className="bg-white rounded-2xl overflow-hidden border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] divide-y divide-[#f1f5f9]">
           {faqData.map((item, index) => (
-            <div key={index} className={index !== 0 ? 'border-t border-slate-100' : ''}>
+            <div key={index}>
               <FaqItem question={item.question} answer={item.answer} />
             </div>
           ))}

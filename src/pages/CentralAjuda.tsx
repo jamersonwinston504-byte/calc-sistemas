@@ -63,38 +63,42 @@ const CentralAjuda: React.FC<CentralAjudaProps> = ({ onNavigate, onNavigateBack 
   );
 
   return (
-    <div className="min-h-screen bg-slate-50/50 pb-20 selection:bg-blue-100 selection:text-blue-900">
-      {/* Header Premium - Sticky & Compacto */}
-      <div className="bg-white border-b border-slate-200/60 sticky top-0 z-50 backdrop-blur-md bg-white/80">
-        <div className="max-w-7xl mx-auto px-6 py-4">
+    <div className="pb-16 selection:bg-[var(--m3-primary-container)] selection:text-[var(--m3-on-primary-container)]">
+      {/* Header */}
+      <div className="border-b border-[#eef2f6] sticky top-0 z-30 bg-[var(--m3-surface)]/90 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3.5">
               <button
                 onClick={() => onNavigateBack ? onNavigateBack() : onNavigate('dashboard')}
-                className="p-2 hover:bg-slate-100 rounded-xl transition-colors text-slate-500"
+                className="w-9 h-9 flex items-center justify-center hover:bg-[#F0F4F9] rounded-full transition-colors text-[#444746]"
+                title="Voltar"
               >
-                <ArrowLeft size={20} />
+                <ArrowLeft size={19} />
               </button>
               <div>
-                <div className="flex items-center gap-2"><h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-                  <HelpCircle size={22} className="text-blue-600" />
-                  Central de Ajuda
-                </h1><PageHelp title="Central de Ajuda" description="Encontre respostas rápidas sobre os módulos, cálculos e rotinas disponíveis no Sistema Calc." items={["Pesquise pelo nome do recurso ou pela sua dúvida.", "Consulte as perguntas frequentes por categoria.", "Use os guias para aprender os fluxos passo a passo."]} /></div>
-                <p className="text-slate-500 text-xs font-medium">Tudo o que você precisa para dominar o Sistema Calc</p>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-xl font-semibold text-[#1F1F1F] tracking-tight flex items-center gap-2">
+                    <HelpCircle size={20} className="text-[var(--m3-primary)]" />
+                    Central de Ajuda
+                  </h1>
+                  <PageHelp title="Central de Ajuda" description="Encontre respostas rápidas sobre os módulos, cálculos e rotinas disponíveis no Sistema Calc." items={["Pesquise pelo nome do recurso ou pela sua dúvida.", "Consulte as perguntas frequentes por categoria.", "Use os guias para aprender os fluxos passo a passo."]} />
+                </div>
+                <p className="text-[#444746] text-xs font-medium">Tudo o que você precisa para dominar o Sistema Calc</p>
               </div>
             </div>
 
             <div className="relative w-full md:w-80">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775]" size={16} />
               <input
                 type="text"
                 placeholder="Buscar por 'Rescisão', 'DAS', 'Obrigação'..."
-                className="w-full pl-10 pr-4 py-2 bg-slate-100 border-none rounded-xl text-sm focus:ring-2 focus:ring-blue-500/10 transition-all outline-none font-medium placeholder:text-slate-400"
+                className="w-full pl-10 pr-9 py-2.5 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] border-0 rounded-full text-sm text-[#1F1F1F] focus:ring-2 focus:ring-[var(--m3-primary)]/20 transition-all outline-none font-medium placeholder:text-[#747775]"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
               {searchTerm && (
-                <button onClick={() => setSearchTerm('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+                <button onClick={() => setSearchTerm('')} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#747775] hover:text-[#1F1F1F]">
                   <X size={14} />
                 </button>
               )}
@@ -103,69 +107,68 @@ const CentralAjuda: React.FC<CentralAjudaProps> = ({ onNavigate, onNavigateBack 
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-6 pt-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-8">
         {/* Quick Access Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-16">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-12">
           <motion.div
-            whileHover={{ y: -5 }}
-            className="bg-white p-8 rounded-2xl border border-slate-200/60 shadow-sm hover:shadow-xl hover:border-blue-200 transition-all group cursor-pointer"
+            whileHover={{ y: -2 }}
+            className="bg-white p-6 rounded-2xl border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:shadow-[0_4px_14px_rgba(15,23,42,0.07)] transition-all group cursor-pointer"
             onClick={() => onNavigate('guias-manuais')}
           >
-            <div className="w-14 h-14 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mb-6 group-hover:bg-blue-600 group-hover:text-white transition-colors">
-              <BookOpen size={28} />
+            <div className="w-12 h-12 bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] rounded-2xl flex items-center justify-center mb-5 group-hover:bg-[var(--m3-primary)] group-hover:text-white transition-colors">
+              <BookOpen size={24} />
             </div>
-            <h3 className="text-lg font-bold text-slate-900 mb-2">Guias e Manuais</h3>
-            <p className="text-slate-500 text-sm font-medium leading-relaxed">
+            <h3 className="text-base font-semibold text-[#1F1F1F] mb-1.5">Guias e Manuais</h3>
+            <p className="text-[#444746] text-sm leading-relaxed">
               Tutoriais passo a passo para dominar cada funcionalidade e calculadora do sistema.
             </p>
           </motion.div>
 
           <motion.div
-            whileHover={{ y: -5 }}
-            className="bg-white p-8 rounded-2xl border border-slate-200/60 shadow-sm hover:shadow-xl hover:border-emerald-200 transition-all group cursor-pointer"
+            whileHover={{ y: -2 }}
+            className="bg-white p-6 rounded-2xl border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:shadow-[0_4px_14px_rgba(15,23,42,0.07)] transition-all group cursor-pointer"
             onClick={() => onNavigate('base-juridica')}
           >
-            <div className="w-14 h-14 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mb-6 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
-              <FileText size={28} />
+            <div className="w-12 h-12 bg-[#E6F4EA] text-[#137333] rounded-2xl flex items-center justify-center mb-5 group-hover:bg-[#137333] group-hover:text-white transition-colors">
+              <FileText size={24} />
             </div>
-            <h3 className="text-lg font-bold text-slate-900 mb-2">Base Jurídica</h3>
-            <p className="text-slate-500 text-sm font-medium leading-relaxed">
+            <h3 className="text-base font-semibold text-[#1F1F1F] mb-1.5">Base Jurídica</h3>
+            <p className="text-[#444746] text-sm leading-relaxed">
               Consulte as legislações, súmulas e tabelas que fundamentam nossos motores de cálculo.
             </p>
           </motion.div>
 
           <motion.div
-            whileHover={{ y: -5 }}
-            className="bg-slate-900 p-8 rounded-2xl border border-slate-800 shadow-2xl transition-all group relative overflow-hidden"
+            whileHover={{ y: -2 }}
+            className="bg-[var(--m3-primary-container)] p-6 rounded-2xl border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all group relative overflow-hidden"
           >
-            <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-3xl -mr-16 -mt-16"></div>
-            <div className="w-14 h-14 bg-white/10 text-white rounded-2xl flex items-center justify-center mb-6 group-hover:bg-blue-600 transition-colors">
-              <ShieldCheck size={28} />
+            <div className="w-12 h-12 bg-white/80 text-[var(--m3-primary)] rounded-2xl flex items-center justify-center mb-5">
+              <ShieldCheck size={24} />
             </div>
-            <h3 className="text-lg font-bold text-white mb-2">Segurança de Dados</h3>
-            <p className="text-slate-400 text-sm font-medium leading-relaxed">
+            <h3 className="text-base font-semibold text-[var(--m3-on-primary-container)] mb-1.5">Segurança de Dados</h3>
+            <p className="text-[var(--m3-on-primary-container)]/80 text-sm leading-relaxed">
               Saiba como protegemos as informações transacionais e respeitamos a LGPD em todos os módulos.
             </p>
           </motion.div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* FAQ Engine */}
           <div className="lg:col-span-8">
-            <h2 className="text-xl font-bold text-slate-900 mb-8 flex items-center gap-3">
-              <HelpCircle className="text-blue-600" size={24} />
-              Perguntas Frequentes
+            <h2 className="text-lg font-semibold text-[#1F1F1F] mb-5 flex items-center gap-2.5">
+              <HelpCircle className="text-[var(--m3-primary)]" size={20} />
+              Perguntas frequentes
             </h2>
 
             {/* Navigation Tabs */}
-            <div className="flex flex-wrap items-center gap-2 mb-10 overflow-x-auto pb-2 scrollbar-hide">
+            <div className="flex flex-wrap items-center gap-2 mb-6 overflow-x-auto pb-1 scrollbar-hide">
               {tabs.map((tab) => (
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap ${activeTab === tab.id
-                    ? 'bg-blue-600 text-white shadow-xl shadow-blue-200/40 scale-105'
-                    : 'bg-white text-slate-500 hover:bg-slate-100 hover:text-slate-900 border border-slate-200'
+                  className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all whitespace-nowrap ${activeTab === tab.id
+                    ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
+                    : 'bg-white text-[#444746] hover:bg-[#F0F4F9] hover:text-[#1F1F1F] shadow-[0_1px_2px_rgba(15,23,42,0.04)]'
                     }`}
                 >
                   {tab.icon}
@@ -174,43 +177,43 @@ const CentralAjuda: React.FC<CentralAjudaProps> = ({ onNavigate, onNavigateBack 
               ))}
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-3">
               <AnimatePresence mode="wait">
                 {filteredFaq.length > 0 ? (
                   filteredFaq.map((item, idx) => (
                     <motion.div
                       key={`${activeTab}-${idx}`}
-                      initial={{ opacity: 0, y: 10 }}
+                      initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: idx * 0.05 }}
-                      className={`bg-white rounded-xl border transition-all ${openItems.includes(`${activeTab}-${idx}`)
-                        ? 'border-blue-600 shadow-xl shadow-blue-900/5 ring-4 ring-blue-500/5'
-                        : 'border-slate-200 hover:border-slate-300 shadow-sm'
+                      transition={{ delay: idx * 0.04 }}
+                      className={`bg-white rounded-2xl border-0 transition-all overflow-hidden ${openItems.includes(`${activeTab}-${idx}`)
+                        ? 'shadow-[0_4px_14px_rgba(15,23,42,0.07)] ring-1 ring-[var(--m3-primary)]/20'
+                        : 'shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:shadow-[0_3px_10px_rgba(15,23,42,0.06)]'
                         }`}
                     >
                       <button
                         onClick={() => toggleItem(`${activeTab}-${idx}`)}
-                        className="w-full flex items-center justify-between p-6 text-left outline-none"
+                        className="w-full flex items-center justify-between px-6 py-5 text-left outline-none"
                       >
-                        <span className="text-slate-900 font-bold pr-8">{item.q}</span>
+                        <span className="text-[#1F1F1F] font-semibold text-[15px] pr-6">{item.q}</span>
                         <ChevronDown
-                          size={20}
-                          className={`text-slate-400 transition-transform duration-300 ${openItems.includes(`${activeTab}-${idx}`) ? 'rotate-180 text-blue-600' : ''
+                          size={18}
+                          className={`text-[#747775] shrink-0 transition-transform duration-300 ${openItems.includes(`${activeTab}-${idx}`) ? 'rotate-180 text-[var(--m3-primary)]' : ''
                             }`}
                         />
                       </button>
 
                       <div className={`transition-all duration-300 overflow-hidden ${openItems.includes(`${activeTab}-${idx}`) ? 'max-h-96' : 'max-h-0'
                         }`}>
-                        <div className="p-6 pt-0 text-slate-600 text-sm font-medium leading-relaxed border-t border-slate-50 bg-slate-50/50">
+                        <div className="px-6 pb-5 pt-4 text-[#444746] text-sm leading-relaxed border-t border-[#f1f5f9] bg-[#F8FAFD]">
                           {item.r}
                         </div>
                       </div>
                     </motion.div>
                   ))
                 ) : (
-                  <div className="py-20 text-center">
-                    <p className="text-slate-400 font-bold">Nenhum resultado para sua busca.</p>
+                  <div className="py-16 text-center bg-white rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+                    <p className="text-[#747775] font-medium">Nenhum resultado para sua busca.</p>
                   </div>
                 )}
               </AnimatePresence>
@@ -220,33 +223,28 @@ const CentralAjuda: React.FC<CentralAjudaProps> = ({ onNavigate, onNavigateBack 
           {/* Contact & Support Panel */}
           <div className="lg:col-span-4">
             <div className="sticky top-24">
-              <div className="bg-slate-900 rounded-2xl p-8 text-white shadow-2xl shadow-slate-900/30 relative overflow-hidden border border-slate-800">
-                <div className="absolute top-0 right-0 w-48 h-48 bg-white/5 rounded-full blur-3xl -mr-24 -mt-24"></div>
-                <div className="absolute bottom-0 left-0 w-32 h-32 bg-blue-500/10 rounded-full blur-2xl -ml-16 -mb-16"></div>
+              <div className="bg-white rounded-2xl p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] border-0">
+                <div className="w-12 h-12 bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] rounded-2xl flex items-center justify-center mb-5">
+                  <MessageSquare size={22} />
+                </div>
+                <h3 className="text-lg font-semibold text-[#1F1F1F] mb-2">Ainda precisa de ajuda personalizada?</h3>
+                <p className="text-[#444746] text-sm mb-6 leading-relaxed">
+                  Nossa equipe de especialistas de suporte está disponível para resolver sua dúvida técnica ou comercial em tempo recorde.
+                </p>
 
-                <div className="relative z-10">
-                  <div className="w-14 h-14 bg-white/20 rounded-xl flex items-center justify-center mb-8">
-                    <MessageSquare size={28} />
-                  </div>
-                  <h3 className="text-xl font-bold mb-4">Ainda precisa de ajuda personalizada?</h3>
-                  <p className="text-slate-300 text-sm font-medium mb-10 leading-relaxed">
-                    Nossa equipe de especialistas de suporte está disponível para resolver sua dúvida técnica ou comercial em tempo recorde.
-                  </p>
+                <div className="space-y-3 mb-6">
+                  <a
+                    href="mailto:contato@calcsistemas.com.br"
+                    className="flex items-center justify-center gap-2.5 px-5 py-3 rounded-full bg-[var(--m3-primary)] hover:opacity-95 text-white transition-all font-medium text-sm"
+                  >
+                    <Mail size={16} />
+                    <span className="truncate">contato@calcsistemas.com.br</span>
+                  </a>
+                </div>
 
-                  <div className="space-y-4 mb-8">
-                    <a
-                      href="mailto:contato@calcsistemas.com.br"
-                      className="flex items-center gap-3 p-4 rounded-xl bg-white/10 hover:bg-white/20 transition-all font-bold group"
-                    >
-                      <Mail size={18} className="text-slate-300" />
-                      <span className="truncate text-sm">contato@calcsistemas.com.br</span>
-                    </a>
-                  </div>
-
-                  <div className="flex items-center gap-3 text-[10px] font-bold text-slate-300">
-                    <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></div>
-                    Suporte operacional: Seg a Sex, 08h-18h
-                  </div>
+                <div className="flex items-center gap-2.5 pt-4 border-t border-[#f1f5f9] text-xs font-medium text-[#444746]">
+                  <div className="w-2 h-2 rounded-full bg-[#137333] animate-pulse shrink-0"></div>
+                  Suporte operacional: Seg a Sex, 08h–18h
                 </div>
               </div>
 
