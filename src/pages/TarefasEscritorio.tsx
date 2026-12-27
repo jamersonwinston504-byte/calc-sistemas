@@ -167,14 +167,11 @@ export default function TarefasEscritorio({ initialTaskId }: { initialTaskId?: s
   return (
     <div className="space-y-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Tarefas do Escritório</h2>
-              <PageHelp title="Tarefas do Escritório" description="Use para ações internas e pontuais que precisam ser executadas uma vez, estejam ou não ligadas a clientes." items={["Pode ser uma tarefa geral do escritório.", "Também pode acompanhar a execução cliente por cliente.", "Não cria recorrência automática nem substitui obrigações legais."]} />
-            </div>
-            <p className="mt-0.5 text-[13px] text-slate-500">Ações pontuais da equipe, com ou sem acompanhamento por cliente.</p>
+          <div className="flex items-center gap-2">
+            <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Tarefas do Escritório</h2>
+            <PageHelp title="Tarefas do Escritório" description="Use para ações internas e pontuais que precisam ser executadas uma vez, estejam ou não ligadas a clientes." items={["Pode ser uma tarefa geral do escritório.", "Também pode acompanhar a execução cliente por cliente.", "Não cria recorrência automática nem substitui obrigações legais."]} />
           </div>
-          <button onClick={() => setModalNova(true)} className="m3-btn-filled">
+          <button onClick={() => setModalNova(true)} className="m3-btn-filled h-10 px-5 text-xs">
             <Plus size={15} /> Nova tarefa
           </button>
         </div>
@@ -208,8 +205,8 @@ export default function TarefasEscritorio({ initialTaskId }: { initialTaskId?: s
         <div className="m3-card overflow-hidden">
           <div className="p-4 sm:px-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between border-b border-[var(--m3-surface-low)]">
             <div className="relative flex-1 max-w-md">
-              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input value={busca} onChange={event => setBusca(event.target.value)} placeholder="Buscar tarefa, responsável ou departamento..." className="m3-input-pill w-full py-2 pl-10 pr-4 text-[13px]" />
+              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775] pointer-events-none" />
+              <input value={busca} onChange={event => setBusca(event.target.value)} placeholder="Buscar tarefa, responsável ou departamento..." className="m3-input-pill w-full pl-10 pr-4" />
             </div>
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
               {[
@@ -236,13 +233,13 @@ export default function TarefasEscritorio({ initialTaskId }: { initialTaskId?: s
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-[var(--m3-surface-low)] text-[11.5px] font-medium text-slate-500">
-                    <th className="py-3 px-5 font-medium">Tarefa</th>
-                    <th className="py-3 px-3 font-medium">Prioridade</th>
-                    <th className="py-3 px-3 font-medium hidden md:table-cell">Responsável</th>
-                    <th className="py-3 px-3 font-medium hidden lg:table-cell">Departamento</th>
-                    <th className="py-3 px-3 font-medium">Prazo</th>
-                    <th className="py-3 px-3 font-medium">Progresso</th>
-                    <th className="py-3 px-5 font-medium text-right">Ação</th>
+                    <th className="py-3 pl-5 pr-2 font-medium">Tarefa</th>
+                    <th className="py-3 px-2.5 font-medium">Prioridade</th>
+                    <th className="py-3 px-2.5 font-medium hidden md:table-cell">Responsável</th>
+                    <th className="py-3 px-2.5 font-medium hidden xl:table-cell">Departamento</th>
+                    <th className="py-3 px-2.5 font-medium">Prazo</th>
+                    <th className="py-3 px-2.5 font-medium">Progresso</th>
+                    <th className="py-3 pl-2 pr-5 font-medium text-right">Ação</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--m3-surface-low)] text-[13px]">
@@ -256,7 +253,7 @@ export default function TarefasEscritorio({ initialTaskId }: { initialTaskId?: s
                         onClick={() => setTarefaSelecionadaId(tarefa.id)}
                         className="cursor-pointer hover:bg-[var(--m3-surface-low)]/60 transition-colors"
                       >
-                        <td className="py-3.5 px-5 max-w-[300px]">
+                        <td className="py-3.5 pl-5 pr-2 max-w-[260px]">
                           <div className="flex items-start gap-3">
                             <span className={`mt-1 size-4 rounded-full border shrink-0 flex items-center justify-center ${isConcluida ? 'border-[var(--m3-success)] bg-[var(--m3-success)] text-white' : 'border-slate-300'}`}>
                               {isConcluida && <CheckCircle2 size={11} />}
@@ -269,29 +266,29 @@ export default function TarefasEscritorio({ initialTaskId }: { initialTaskId?: s
                             </div>
                           </div>
                         </td>
-                        <td className="py-3.5 px-3 whitespace-nowrap">
+                        <td className="py-3.5 px-2.5 whitespace-nowrap">
                           <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${prioridadeConfig[tarefa.prioridade].classe}`}>
                             {prioridadeConfig[tarefa.prioridade].label}
                           </span>
                         </td>
-                        <td className="py-3.5 px-3 text-slate-600 hidden md:table-cell whitespace-nowrap">
+                        <td className="py-3.5 px-2.5 text-slate-600 hidden md:table-cell whitespace-nowrap">
                           {tarefa.responsavelNome || 'Sem responsável'}
                         </td>
-                        <td className="py-3.5 px-3 text-slate-500 hidden lg:table-cell whitespace-nowrap">
+                        <td className="py-3.5 px-2.5 text-slate-500 hidden xl:table-cell whitespace-nowrap">
                           {tarefa.departamentoNome || 'Geral'}
                         </td>
-                        <td className={`py-3.5 px-3 tabular-nums font-medium whitespace-nowrap ${atrasada ? 'text-[var(--m3-error)]' : isConcluida ? 'text-[var(--m3-success)]' : 'text-[var(--m3-warning)]'}`}>
+                        <td className={`py-3.5 px-2.5 tabular-nums font-medium whitespace-nowrap ${atrasada ? 'text-[var(--m3-error)]' : isConcluida ? 'text-[var(--m3-success)]' : 'text-[var(--m3-warning)]'}`}>
                           {formatarData(tarefa.prazo)}
                         </td>
-                        <td className="py-3.5 px-3 whitespace-nowrap">
-                          <div className="flex items-center gap-2.5 min-w-[110px]">
+                        <td className="py-3.5 px-2.5 whitespace-nowrap">
+                          <div className="flex items-center gap-2 min-w-[96px]">
                             <div className="h-1.5 flex-1 rounded-full bg-[var(--m3-surface-container)] overflow-hidden">
                               <div className={`h-full rounded-full ${progresso === 100 ? 'bg-[var(--m3-success)]' : 'bg-[var(--m3-primary)]'}`} style={{ width: `${progresso}%` }} />
                             </div>
                             <span className="text-xs font-medium text-slate-500 tabular-nums">{progresso}%</span>
                           </div>
                         </td>
-                        <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                        <td className="py-3.5 pl-2 pr-5 text-right whitespace-nowrap">
                           <span className="text-xs font-semibold text-[var(--m3-primary)] hover:underline">Abrir</span>
                         </td>
                       </tr>
@@ -411,7 +408,7 @@ function NovaTarefaModal({ clientes, departamentos, responsaveis, officeId, auto
         </div></div>
         {escopo === 'clientes' && <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-bold text-slate-800">Clientes afetados</p><p className="text-xs text-slate-500">Selecione, por exemplo, somente as empresas que possuem funcionários.</p></div><button onClick={() => setClienteIds(clienteIds.length === clientesAtivos.length ? [] : clientesAtivos.map(item => item.id))} className="text-xs font-bold text-blue-600 hover:text-blue-700">{clienteIds.length === clientesAtivos.length ? 'Limpar seleção' : 'Selecionar todos os ativos'}</button></div>
-          <div className="relative mt-3"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input value={buscaCliente} onChange={event => setBuscaCliente(event.target.value)} placeholder="Buscar empresa ou CNPJ..." className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm outline-none focus:border-blue-400" /></div>
+          <div className="relative mt-3"><Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775] pointer-events-none" /><input value={buscaCliente} onChange={event => setBuscaCliente(event.target.value)} placeholder="Buscar empresa ou CNPJ..." className="m3-input-pill w-full pl-10 pr-4" /></div>
           <div className="mt-3 max-h-56 space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2">{clientesFiltrados.map(cliente => { const selecionado = clienteIds.includes(cliente.id); return <button key={cliente.id} onClick={() => setClienteIds(selecionado ? clienteIds.filter(id => id !== cliente.id) : [...clienteIds, cliente.id])} className={`flex w-full items-center gap-3 rounded-lg p-2.5 text-left transition ${selecionado ? 'bg-blue-50' : 'hover:bg-slate-50'}`}><span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border ${selecionado ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300'}`}>{selecionado && <Check size={13} />}</span><span className="min-w-0"><span className="block truncate text-xs font-bold text-slate-800">{cliente.nome_empresa}</span><span className="block text-[10px] text-slate-400">{cliente.cnpj || cliente.cpf || 'Sem documento'}</span></span></button>; })}</div>
           <p className="mt-2 text-right text-xs font-bold text-blue-700">{clienteIds.length} cliente(s) selecionado(s)</p>
         </div>}

@@ -177,54 +177,45 @@ export default function DepartamentosPage({ onNavigate, embedded = false }: Depa
 
   return (
     <div className={embedded ? 'space-y-5' : 'max-w-7xl mx-auto space-y-5 pb-12'}>
-      {/* Cabeçalho */}
-      {embedded ? (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p className="text-[var(--m3-on-surface-variant)] text-[13px] tabular-nums">
-            {departamentos.length} departamento{departamentos.length !== 1 ? 's' : ''} para organização da equipe
-          </p>
+      {/* Cabeçalho standalone */}
+      {!embedded && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Departamentos</h2>
+            <PageHelp title="Departamentos" description="Organize a estrutura do escritório para classificar atividades e facilitar a distribuição por área responsável." items={["Use departamentos como Fiscal, Contábil, Pessoal ou Societário.", "Eles aparecem em cadastros, filtros e relatórios.", "A organização por área melhora a visão da carga de trabalho."]} />
+          </div>
           <button
             onClick={handleNovo}
-            className="m3-btn-filled h-9 px-4 text-xs self-start sm:self-auto"
+            className="m3-btn-filled h-10 px-5 text-xs w-full sm:w-auto"
           >
             <FolderPlus size={15} />
             Novo departamento
           </button>
         </div>
-      ) : (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Departamentos</h2>
-              <PageHelp title="Departamentos" description="Organize a estrutura do escritório para classificar atividades e facilitar a distribuição por área responsável." items={["Use departamentos como Fiscal, Contábil, Pessoal ou Societário.", "Eles aparecem em cadastros, filtros e relatórios.", "A organização por área melhora a visão da carga de trabalho."]} />
-            </div>
-            <p className="text-[var(--m3-on-surface-variant)] text-[13px] mt-0.5 tabular-nums">
-              {departamentos.length} departamento{departamentos.length !== 1 ? 's' : ''} para organização da equipe
-            </p>
+      )}
+
+      {/* Barra de busca padronizada */}
+      <div className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl p-4">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <div className="relative flex-1">
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775] pointer-events-none" />
+            <input
+              type="text"
+              value={busca}
+              onChange={e => setBusca(e.target.value)}
+              placeholder="Pesquisar departamento..."
+              className="m3-input-pill w-full pl-10 pr-4"
+            />
           </div>
-          <div className="flex items-center gap-3 w-full sm:w-auto">
+          {embedded && (
             <button
               onClick={handleNovo}
-              className="m3-btn-filled h-9 px-4 text-xs w-full sm:w-auto"
+              className="m3-btn-filled h-10 px-5 text-xs shrink-0"
             >
               <FolderPlus size={15} />
               Novo departamento
             </button>
-          </div>
-        </div>
-      )}
-
-      {/* Filtro e Buscador */}
-      <div className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl p-4">
-        <div className="relative flex-1 group">
-          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" />
-          <input
-            type="text"
-            value={busca}
-            onChange={e => setBusca(e.target.value)}
-            placeholder="Pesquisar departamento..."
-            className="m3-input-pill w-full pl-9 pr-4 text-xs"
-          />
+          )}
         </div>
       </div>
 

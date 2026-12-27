@@ -807,7 +807,7 @@ export default function App() {
         )}
 
         {/* Page Content */}
-        <div className="mx-auto w-full max-w-7xl min-w-0 flex-1 overflow-x-hidden p-4 print:block print:w-full print:max-w-none print:p-0 sm:p-6 lg:p-8">
+        <div className="mx-auto w-full max-w-7xl min-w-0 flex-1 overflow-x-hidden p-4 print:block print:w-full print:max-w-none print:p-0 sm:p-5 lg:p-6">
           <AnimatePresence mode="wait">
             <motion.div
               key={currentPage}

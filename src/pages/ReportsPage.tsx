@@ -504,38 +504,35 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
   return (
     <div className={embedded ? 'space-y-5 pb-4' : 'max-w-7xl mx-auto space-y-5 pb-8'}>
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
+        <div className="flex items-center gap-2.5 flex-wrap">
           {!embedded && (
             <div className="flex items-center gap-2"><h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Central de relatórios</h2><PageHelp title="Central de relatórios" description="Reúne relatórios operacionais e gerenciais para acompanhar clientes, obrigações, processos e desempenho do escritório." items={["Escolha o relatório conforme a análise desejada.", "Use filtros antes de gerar ou exportar o resultado.", "Os dados refletem as informações registradas nos módulos do Calc."]} /></div>
           )}
-          <p className={`text-[var(--m3-on-surface-variant)] text-[13px] ${embedded ? '' : 'mt-0.5'}`}>
-            Gerencie e visualize todo o histórico de cálculos do sistema.{' '}
-            <span className="text-[var(--m3-primary)] font-semibold tabular-nums">
-              Retenção: {retentionDays} dias{planStatus !== 'escritorio' ? ' · Plano Escritório amplia para 365 dias' : ''}.
-            </span>
-          </p>
+          <span className="inline-flex items-center rounded-full bg-[var(--m3-primary-container)]/70 px-3 py-1 text-xs font-semibold text-[var(--m3-on-primary-container)] tabular-nums">
+            Retenção: {retentionDays} dias
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative group flex-1 sm:flex-none">
-            <div className="absolute inset-y-0 left-3.5 flex items-center pointer-events-none text-[var(--m3-on-surface-variant)]">
-              <Search size={15} />
+            <div className="absolute inset-y-0 left-3.5 flex items-center pointer-events-none text-[#747775]">
+              <Search size={16} />
             </div>
             <input
               type="text"
               placeholder="Buscar relatórios..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="m3-input-pill pl-10 pr-4 py-2 text-xs w-full sm:w-64"
+              className="m3-input-pill pl-10 pr-4 w-full sm:w-64 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
             />
           </div>
-          <div className="flex items-center gap-1 p-1 bg-[var(--m3-surface-low)] rounded-full">
+          <div className="flex items-center gap-1 p-1 bg-white rounded-full shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
             {(['all', 'pessoal', 'fiscal', 'gestao'] as const).map(v => (
               <button
                 key={v}
                 type="button"
                 onClick={() => { setFilterType(v); setCurrentPageIndex(1); }}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors ${filterType === v ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]' : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)]'}`}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors ${filterType === v ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]' : 'text-[var(--m3-on-surface-variant)] hover:bg-[#F0F4F9] hover:text-[var(--m3-on-surface)]'}`}
               >
                 {v === 'all' ? 'Todos' : v === 'pessoal' ? 'Pessoal' : v === 'fiscal' ? 'Fiscal' : 'Gestão'}
               </button>
@@ -545,7 +542,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
             type="button"
             onClick={() => setShowFilters(!showFilters)}
             aria-label="Filtros avançados"
-            className={`p-2.5 rounded-full transition-colors ${showFilters ? 'bg-[var(--m3-primary)] text-white' : 'bg-white text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-low)] shadow-[0_1px_3px_rgba(15,23,42,0.04)]'}`}
+            className={`h-10 w-10 flex items-center justify-center rounded-full transition-colors ${showFilters ? 'bg-[var(--m3-primary)] text-white' : 'bg-white text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-low)] shadow-[0_1px_3px_rgba(15,23,42,0.04)]'}`}
           >
             <Filter size={16} />
           </button>

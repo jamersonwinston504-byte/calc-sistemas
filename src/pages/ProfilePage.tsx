@@ -142,12 +142,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
   return (
     <div className={embedded ? 'space-y-5' : 'max-w-5xl mx-auto space-y-6 pb-20'}>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        {embedded ? (
-          <p className="text-[var(--m3-on-surface-variant)] text-[13px]">
-            Gerencie suas informações pessoais e os dados institucionais do escritório.
-          </p>
-        ) : (
+      <div className={`flex flex-col sm:flex-row sm:items-center gap-3 ${embedded ? 'justify-start' : 'justify-between'}`}>
+        {!embedded && (
           <div className="flex items-center gap-3">
             <button
               onClick={() => onNavigate('dashboard')}
@@ -155,9 +151,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             >
               <ArrowLeft size={18} className="text-[var(--m3-on-surface-variant)] group-hover:text-[var(--m3-on-surface)] transition-colors" />
             </button>
-            <div>
-              <div className="flex items-center gap-2"><h1 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Perfil</h1><PageHelp title="Perfil do escritório" description="Mantenha os dados institucionais usados na identificação do escritório e na comunicação com os clientes." items={["Revise contatos, endereço e informações cadastrais.", "Esses dados podem aparecer no portal e em documentos gerados.", "Mantenha as informações atualizadas para facilitar o atendimento."]} /></div>
-              <p className="text-[var(--m3-on-surface-variant)] text-[13px] mt-0.5">Gerencie suas informações e as do seu escritório</p>
+            <div className="flex items-center gap-2">
+              <h1 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Perfil</h1>
+              <PageHelp title="Perfil do escritório" description="Mantenha os dados institucionais usados na identificação do escritório e na comunicação com os clientes." items={["Revise contatos, endereço e informações cadastrais.", "Esses dados podem aparecer no portal e em documentos gerados.", "Mantenha as informações atualizadas para facilitar o atendimento."]} />
             </div>
           </div>
         )}

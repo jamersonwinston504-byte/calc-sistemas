@@ -264,9 +264,6 @@ export default function MonitorFiscal() {
               ]}
             />
           </div>
-          <p className="mt-0.5 max-w-2xl text-[13px] text-[var(--m3-on-surface-variant)]">
-            Acompanhamento em tempo real da situação cadastral e do enquadramento tributário da carteira Calc.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -278,7 +275,7 @@ export default function MonitorFiscal() {
             <button
               type="button"
               onClick={pararConsulta}
-              className="inline-flex items-center gap-2 rounded-full bg-[#FCE8E6] px-4 py-2 text-xs font-semibold text-[#B3261E] hover:opacity-90 transition-all"
+              className="inline-flex h-10 items-center gap-2 rounded-full bg-[#FCE8E6] px-4 text-xs font-semibold text-[#B3261E] hover:opacity-90 transition-all"
             >
               <Square size={13} fill="currentColor" />
               Parar consulta
@@ -290,7 +287,7 @@ export default function MonitorFiscal() {
                   type="button"
                   onClick={() => iniciarConsultaEmLote(clientesPendentesComCnpj)}
                   disabled={Boolean(consultandoClienteId)}
-                  className="m3-btn-tonal h-9 px-4 text-xs disabled:opacity-60 tabular-nums"
+                  className="m3-btn-tonal h-10 px-4 text-xs disabled:opacity-60 tabular-nums"
                 >
                   <RefreshCw size={14} />
                   Consultar pendentes ({clientesPendentesComCnpj.length})
@@ -300,7 +297,7 @@ export default function MonitorFiscal() {
                 type="button"
                 onClick={() => iniciarConsultaEmLote(clientes)}
                 disabled={carregando || Boolean(consultandoClienteId) || clientesComCnpj.length === 0}
-                className="m3-btn-filled h-9 px-4 text-xs disabled:cursor-not-allowed disabled:opacity-60"
+                className="m3-btn-filled h-10 px-5 text-xs disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Play size={14} />
                 Consultar carteira
@@ -413,25 +410,25 @@ export default function MonitorFiscal() {
           <div>
             <h3 className="text-[16px] font-semibold text-[var(--m3-on-surface)]">Carteira fiscal</h3>
             <p className="mt-0.5 text-xs text-[var(--m3-on-surface-variant)] tabular-nums">
-              {clientesFiltrados.length} de {clientes.length} clientes ativos · Consulta pública BrasilAPI / CNPJ.ws (sem certificado digital)
+              {clientesFiltrados.length} de {clientes.length} clientes ativos
             </p>
           </div>
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row">
             <div className="relative min-w-0 sm:w-64">
-              <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775]" />
+              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775] pointer-events-none" />
               <input
                 value={busca}
                 onChange={event => setBusca(event.target.value)}
-                placeholder="Buscar por empresa ou CNPJ"
-                className="m3-input-pill h-9 w-full pl-9 pr-4 text-xs"
+                placeholder="Buscar por empresa ou CNPJ..."
+                className="m3-input-pill w-full pl-10 pr-4"
               />
             </div>
             <div className="relative">
-              <Filter size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775]" />
+              <Filter size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775]" />
               <select
                 value={filtro}
                 onChange={event => setFiltro(event.target.value as FiltroSituacao)}
-                className="h-9 w-full appearance-none rounded-full bg-[#F0F4F9] border-0 pl-9 pr-8 text-xs font-semibold text-[var(--m3-on-surface)] outline-none focus:ring-2 focus:ring-[var(--m3-primary)]/20 sm:w-48 cursor-pointer"
+                className="m3-select-pill w-full pl-9 sm:w-52"
               >
                 <option value="todos">Todas as situações</option>
                 <option value="regular">Enquadramento confirmado</option>
@@ -439,7 +436,6 @@ export default function MonitorFiscal() {
                 <option value="critico">Exclusão / Irregular</option>
                 <option value="nao_monitorado">Ainda não consultados</option>
               </select>
-              <ChevronRight size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rotate-90 text-[#747775]" />
             </div>
           </div>
         </div>

@@ -46,24 +46,19 @@ export default function EscritorioPage({
     <div className="max-w-7xl mx-auto space-y-6 pb-12">
       {/* Cabeçalho unificado do Escritório */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">
-              Escritório
-            </h1>
-            <PageHelp
-              title="Escritório"
-              description="Centralize a gestão do seu escritório em um só lugar: cadastre colaboradores, organize departamentos e atualize os dados institucionais."
-              items={[
-                'Equipe: controle colaboradores, cargos e níveis de acesso ao sistema.',
-                'Departamentos: organize áreas como Fiscal, Contábil, Pessoal e Societário.',
-                'Perfil: mantenha logo, dados do escritório e informações pessoais atualizados.',
-              ]}
-            />
-          </div>
-          <p className="text-[var(--m3-on-surface-variant)] text-[13px] mt-0.5">
-            Gerencie equipe, departamentos e perfil do escritório em um único lugar.
-          </p>
+        <div className="flex items-center gap-2">
+          <h1 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">
+            Escritório
+          </h1>
+          <PageHelp
+            title="Escritório"
+            description="Centralize a gestão do seu escritório em um só lugar: cadastre colaboradores, organize departamentos e atualize os dados institucionais."
+            items={[
+              'Equipe: controle colaboradores, cargos e níveis de acesso ao sistema.',
+              'Departamentos: organize áreas como Fiscal, Contábil, Pessoal e Societário.',
+              'Perfil: mantenha logo, dados do escritório e informações pessoais atualizados.',
+            ]}
+          />
         </div>
 
         {/* Abas em pílula Material Design 3 */}

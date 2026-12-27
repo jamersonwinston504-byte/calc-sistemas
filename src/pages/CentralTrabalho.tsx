@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import {
   AlertTriangle, ArrowRight, BriefcaseBusiness, CalendarClock, CalendarDays,
-  CheckCircle2, ChevronDown, Circle, Clock3, Filter, Layers3,
+  CheckCircle2, Circle, Clock3, Filter, Layers3,
   ListChecks, Search, UserRound, UsersRound,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -239,14 +239,11 @@ export default function CentralTrabalho({
   return <div className="space-y-5">
       {!embedded && (
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Central de Trabalho</h2>
-              <PageHelp title="Central de Trabalho" description="Reúne em uma única agenda tudo o que exige atenção do escritório, sem substituir os módulos de origem." items={["Obrigações aparecem pela data de vencimento.", "Processos aparecem pela próxima etapa pendente.", "Tarefas pontuais aparecem pelo prazo definido pela equipe."]} />
-            </div>
-            <p className="mt-0.5 text-[13px] text-slate-500">Obrigações, próximas etapas de processos e tarefas em uma única agenda.</p>
+          <div className="flex items-center gap-2">
+            <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Central de Trabalho</h2>
+            <PageHelp title="Central de Trabalho" description="Reúne em uma única agenda tudo o que exige atenção do escritório, sem substituir os módulos de origem." items={["Obrigações aparecem pela data de vencimento.", "Processos aparecem pela próxima etapa pendente.", "Tarefas pontuais aparecem pelo prazo definido pela equipe."]} />
           </div>
-          <button onClick={() => onNavigate('tarefas-escritorio')} className="m3-btn-filled"><ListChecks size={15} /> Nova tarefa</button>
+          <button onClick={() => onNavigate('tarefas-escritorio')} className="m3-btn-filled h-10 px-5 text-xs"><ListChecks size={15} /> Nova tarefa</button>
         </div>
       )}
 
@@ -272,32 +269,26 @@ export default function CentralTrabalho({
       <div className="m3-card p-4">
         <div className="grid gap-2.5 lg:grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center">
           <div className="relative min-w-0">
-            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" />
-            <input value={busca} onChange={event => setBusca(event.target.value)} placeholder="Buscar por atividade, cliente ou responsável..." className="m3-input-pill w-full py-2 pl-10 pr-4 text-[13px]" />
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775] pointer-events-none" />
+            <input value={busca} onChange={event => setBusca(event.target.value)} placeholder="Buscar por atividade, cliente ou responsável..." className="m3-input-pill w-full pl-10 pr-4" />
           </div>
-          <div className="relative">
-            <select
-              value={clienteId}
-              onChange={event => setClienteId(event.target.value)}
-              className="w-full lg:w-auto max-w-[230px] appearance-none rounded-full border border-transparent bg-[#F0F4F9] hover:bg-[var(--m3-surface-container)] pl-4 pr-9 py-2 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:bg-white focus:border-[var(--m3-primary)] transition-colors cursor-pointer truncate"
-            >
-              <option value="">Todos os clientes</option>
-              {clientes.filter(item => item.status !== 'inativo').sort((a, b) => a.nome_empresa.localeCompare(b.nome_empresa)).map(item => <option key={item.id} value={item.id}>{item.nome_empresa}</option>)}
-            </select>
-            <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" />
-          </div>
-          <div className="relative">
-            <select
-              value={responsavelId}
-              onChange={event => setResponsavelId(event.target.value)}
-              className="w-full lg:w-auto max-w-[220px] appearance-none rounded-full border border-transparent bg-[#F0F4F9] hover:bg-[var(--m3-surface-container)] pl-4 pr-9 py-2 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:bg-white focus:border-[var(--m3-primary)] transition-colors cursor-pointer truncate"
-            >
-              <option value="">Todos os responsáveis</option>
-              {responsaveis.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}
-            </select>
-            <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" />
-          </div>
-          <button onClick={() => setMinhaFila(value => !value)} className={`m3-pill h-9 px-4 whitespace-nowrap ${minhaFila ? 'm3-pill-active' : ''}`}>
+          <select
+            value={clienteId}
+            onChange={event => setClienteId(event.target.value)}
+            className="m3-select-pill w-full lg:w-auto max-w-[230px] truncate"
+          >
+            <option value="">Todos os clientes</option>
+            {clientes.filter(item => item.status !== 'inativo').sort((a, b) => a.nome_empresa.localeCompare(b.nome_empresa)).map(item => <option key={item.id} value={item.id}>{item.nome_empresa}</option>)}
+          </select>
+          <select
+            value={responsavelId}
+            onChange={event => setResponsavelId(event.target.value)}
+            className="m3-select-pill w-full lg:w-auto max-w-[220px] truncate"
+          >
+            <option value="">Todos os responsáveis</option>
+            {responsaveis.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}
+          </select>
+          <button onClick={() => setMinhaFila(value => !value)} className={`m3-pill h-10 px-4 whitespace-nowrap ${minhaFila ? 'm3-pill-active' : ''}`}>
             <UserRound size={14} /> Minha fila
           </button>
         </div>
@@ -321,7 +312,7 @@ export default function CentralTrabalho({
         </div>
       </div>
 
-      {loading ? <div className="flex min-h-72 items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--m3-primary)] border-t-transparent" /></div> : <div className="grid gap-5 xl:grid-cols-[minmax(540px,1fr)_minmax(340px,0.75fr)]">
+      {loading ? <div className="flex min-h-72 items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--m3-primary)] border-t-transparent" /></div> : <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(300px,0.75fr)]">
         <StandardMonthCalendar
           year={ano}
           month={mes}

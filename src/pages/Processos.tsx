@@ -287,14 +287,11 @@ export default function Processos({ onNavigate, initialAction }: ProcessosPagePr
   return (
   <div className="space-y-5 pb-20">
   <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-  <div>
   <div className="flex items-center gap-2">
   <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">
   Fluxo de processos
   </h2>
   <PageHelp title="Fluxo de processos" description="Use para serviços que passam por várias etapas até a entrega, normalmente vinculados a um cliente." items={["Cada processo segue um modelo de etapas e checklist.", "Permite controlar responsável, prazo, impedimentos e progresso.", "O cliente pode acompanhar o andamento quando essa opção estiver habilitada."]} />
-  </div>
-  <p className="text-[13px] text-slate-500 mt-0.5">Controle de jornadas e checklists inteligentes</p>
   </div>
 
   <div className="flex flex-wrap items-center gap-2">
@@ -364,11 +361,11 @@ export default function Processos({ onNavigate, initialAction }: ProcessosPagePr
   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
   <div className="flex flex-col sm:flex-row flex-1 items-stretch sm:items-center gap-2.5">
   <div className="relative flex-1 max-w-sm">
-  <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+  <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775] pointer-events-none" />
   <input
   type="text" value={busca} onChange={e => setBusca(e.target.value)}
   placeholder="Buscar por cliente ou título do processo..."
-  className="m3-input-pill w-full pl-10 pr-4 py-2 text-[13px]"
+  className="m3-input-pill w-full pl-10 pr-4"
   />
   </div>
 
@@ -893,15 +890,15 @@ function PipelineView({ processos, clientes, onEdit }: any) {
   ];
 
   return (
-  <div className="flex gap-6 overflow-x-auto pb-8 min-h-[600px] scrollbar-thin scrollbar-thumb-slate-200">
+  <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 pb-8 min-h-[540px]">
   {colunas.map(col => (
-  <div key={col.id} className="flex-1 min-w-[300px] space-y-4">
+  <div key={col.id} className="min-w-0 space-y-4">
   <div className="flex items-center justify-between px-2">
   <div className="flex items-center gap-2">
-  <div className={`w-1 h-3 rounded-full ${col.id === 'concluido' ? 'bg-emerald-500' : col.id === 'suspenso' ? 'bg-rose-500' : 'bg-blue-500'}`} />
-  <h4 className="text-[10px] font-bold text-slate-500">{col.label}</h4>
+  <div className={`w-1.5 h-3.5 rounded-full ${col.id === 'concluido' ? 'bg-[#137333]' : col.id === 'suspenso' ? 'bg-[#B3261E]' : 'bg-[var(--m3-primary)]'}`} />
+  <h4 className="text-xs font-semibold text-[var(--m3-on-surface)]">{col.label}</h4>
   </div>
-  <span className="text-[10px] font-bold text-slate-400 bg-slate-50 px-2 py-0.5 rounded-md border border-slate-100">{processos.filter((p: any) => p.status === col.id || (col.id === 'pendente' && !p.status)).length}</span>
+  <span className="text-[11px] font-semibold text-[var(--m3-on-surface-variant)] bg-white px-2.5 py-0.5 rounded-full shadow-[0_1px_2px_rgba(15,23,42,0.04)] tabular-nums">{processos.filter((p: any) => p.status === col.id || (col.id === 'pendente' && !p.status)).length}</span>
   </div>
 
   <div className="space-y-4">

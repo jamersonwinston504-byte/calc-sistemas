@@ -322,22 +322,19 @@ export default function AuditoriaIcmsStAlagoas() {
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Auditoria Tributária — Alagoas</h2>
-            <PageHelp
-              title="Auditoria Tributária de Entradas - Alagoas"
-              description="Classifica e recalcula automaticamente ICMS-ST, ICMS Antecipado, DIFAL e FECOEP a partir dos XMLs, confrontando os valores com a cobrança da SEFAZ/AL."
-              items={[
-                'O processamento ocorre somente no navegador.',
-                'O NCM e a descrição identificam a regra legal; o CEST do XML é conferido e divergências são exibidas.',
-                'Relatórios de Antecipado, ST e DIFAL podem ser carregados juntos para conciliação da mesma NF-e.',
-                'Quando o XML não permite conhecer a finalidade contábil da compra, o sistema sinaliza a confirmação necessária.',
-                'A legislação aplicável e a recomendação de correção acompanham cada item.',
-              ]}
-            />
-          </div>
-          <p className="mt-0.5 text-[13px] text-slate-500">Conferência técnica entre NF-e, cálculo legal e cobrança estadual.</p>
+        <div className="flex items-center gap-2">
+          <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Auditoria Tributária — Alagoas</h2>
+          <PageHelp
+            title="Auditoria Tributária de Entradas - Alagoas"
+            description="Classifica e recalcula automaticamente ICMS-ST, ICMS Antecipado, DIFAL e FECOEP a partir dos XMLs, confrontando os valores com a cobrança da SEFAZ/AL."
+            items={[
+              'O processamento ocorre somente no navegador.',
+              'O NCM e a descrição identificam a regra legal; o CEST do XML é conferido e divergências são exibidas.',
+              'Relatórios de Antecipado, ST e DIFAL podem ser carregados juntos para conciliação da mesma NF-e.',
+              'Quando o XML não permite conhecer a finalidade contábil da compra, o sistema sinaliza a confirmação necessária.',
+              'A legislação aplicável e a recomendação de correção acompanham cada item.',
+            ]}
+          />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={clearAudit} disabled={loadingXml || loadingReport} className="m3-btn-outlined !py-2 !px-3.5 !text-xs hover:!text-[var(--m3-error)] disabled:opacity-40"><XCircle size={14} /> Limpar</button>

@@ -31,8 +31,7 @@ export default function CalculatorsGrid({
   return (
     <div className="max-w-6xl space-y-16">
       <div className="mb-10">
-        <div className="mb-2 flex items-center gap-2"><h2 className="text-2xl font-bold text-slate-900">Calculadoras Contábeis</h2><PageHelp title="Calculadoras Contábeis" description="Reúne ferramentas de cálculo fiscal, trabalhista e gerencial para apoiar simulações e conferências do escritório." items={["Escolha a área e depois a calculadora desejada.", "Revise os dados informados antes de usar o resultado.", "Os cálculos são auxiliares e devem ser validados conforme a legislação aplicável."]} /></div>
-        <p className="text-slate-500 text-sm max-w-2xl">Simplifique processos complexos com nossas ferramentas de alta precisão técnica.</p>
+        <div className="flex items-center gap-2"><h2 className="text-2xl font-bold text-slate-900">Calculadoras Contábeis</h2><PageHelp title="Calculadoras Contábeis" description="Reúne ferramentas de cálculo fiscal, trabalhista e gerencial para apoiar simulações e conferências do escritório." items={["Escolha a área e depois a calculadora desejada.", "Revise os dados informados antes de usar o resultado.", "Os cálculos são auxiliares e devem ser validados conforme a legislação aplicável."]} /></div>
       </div>
 
       {categories.map(cat => (

@@ -779,12 +779,9 @@ export default function Financeiro({ onNavigate }: FinanceiroProps) {
     <div className="space-y-5">
       {/* Cabeçalho — Google Material 3 */}
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-[22px] font-bold text-[var(--m3-on-surface)] tracking-tight">Financeiro</h2>
-            <PageHelp title="Financeiro" description="Controle as receitas, despesas, contas e movimentações financeiras do escritório." items={["Acompanhe saldos e resultados por período.", "Cadastre contas e classifique cada movimentação.", "Use os gráficos e filtros para analisar o fluxo financeiro."]} />
-          </div>
-          <p className="text-[13px] text-slate-500 mt-0.5">Controle de caixa e fluxo financeiro</p>
+        <div className="flex items-center gap-2">
+          <h2 className="text-[22px] font-bold text-[var(--m3-on-surface)] tracking-tight">Financeiro</h2>
+          <PageHelp title="Financeiro" description="Controle as receitas, despesas, contas e movimentações financeiras do escritório." items={["Acompanhe saldos e resultados por período.", "Cadastre contas e classifique cada movimentação.", "Use os gráficos e filtros para analisar o fluxo financeiro."]} />
         </div>
         <div className="flex flex-wrap gap-2 w-full sm:w-auto">
           {abaPrincipal === 'dashboard' && (
@@ -1024,13 +1021,13 @@ export default function Financeiro({ onNavigate }: FinanceiroProps) {
             <h2 className="text-[15px] font-semibold text-[var(--m3-on-surface)]">Movimentações</h2>
             <div className="flex gap-2 items-center flex-wrap">
               <select value={filtroStatus} onChange={e => setFiltroStatus(e.target.value as any)}
-                className="text-xs border-0 bg-[#F0F4F9] rounded-full px-3.5 py-2 outline-none text-[var(--m3-on-surface)] font-medium cursor-pointer">
+                className="m3-select-pill">
                 <option value="todos">Todos</option>
                 <option value="pendente">Pendentes</option>
                 <option value="pago">Recebidos/Pagos</option>
               </select>
               <select value={filtroCategoria} onChange={e => setFiltroCategoria(e.target.value)}
-                className="text-xs border-0 bg-[#F0F4F9] rounded-full px-3.5 py-2 outline-none text-[var(--m3-on-surface)] font-medium cursor-pointer">
+                className="m3-select-pill">
                 <option value="todas">Todas categorias</option>
                 {todasCategorias.map(c => <option key={c} value={c}>{c}</option>)}
               </select>
