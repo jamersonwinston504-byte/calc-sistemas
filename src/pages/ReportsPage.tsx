@@ -18,10 +18,11 @@ interface ReportsPageProps {
   onView: (report: SimulationHistoryItem) => void;
   history: SimulationHistoryItem[];
   setHistory: React.Dispatch<React.SetStateAction<SimulationHistoryItem[]>>;
+  embedded?: boolean;
 }
 
 export const ReportsPage: React.FC<ReportsPageProps> = ({ 
-  onNavigate, onEdit, onView, history, setHistory 
+  onNavigate, onEdit, onView, history, setHistory, embedded = false
 }) => {
   const { planStatus, currentUser, userData } = useAuth();
   const retentionDays = planStatus === 'escritorio' ? 365 : 90;
@@ -501,11 +502,13 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
   };
 
   return (
-    <div className="max-w-7xl mx-auto space-y-5 pb-8">
+    <div className={embedded ? 'space-y-5 pb-4' : 'max-w-7xl mx-auto space-y-5 pb-8'}>
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2"><h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Central de relatórios</h2><PageHelp title="Central de relatórios" description="Reúne relatórios operacionais e gerenciais para acompanhar clientes, obrigações, processos e desempenho do escritório." items={["Escolha o relatório conforme a análise desejada.", "Use filtros antes de gerar ou exportar o resultado.", "Os dados refletem as informações registradas nos módulos do Calc."]} /></div>
-          <p className="text-[var(--m3-on-surface-variant)] text-[13px] mt-0.5">
+          {!embedded && (
+            <div className="flex items-center gap-2"><h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Central de relatórios</h2><PageHelp title="Central de relatórios" description="Reúne relatórios operacionais e gerenciais para acompanhar clientes, obrigações, processos e desempenho do escritório." items={["Escolha o relatório conforme a análise desejada.", "Use filtros antes de gerar ou exportar o resultado.", "Os dados refletem as informações registradas nos módulos do Calc."]} /></div>
+          )}
+          <p className={`text-[var(--m3-on-surface-variant)] text-[13px] ${embedded ? '' : 'mt-0.5'}`}>
             Gerencie e visualize todo o histórico de cálculos do sistema.{' '}
             <span className="text-[var(--m3-primary)] font-semibold tabular-nums">
               Retenção: {retentionDays} dias{planStatus !== 'escritorio' ? ' · Plano Escritório amplia para 365 dias' : ''}.
@@ -629,7 +632,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
                 {paginatedReports.map((report) => (
                   <tr key={report.id} className={`group transition-all duration-300 hover:bg-blue-50/30 ${selectedIds.includes(report.id) ? 'bg-blue-50/50' : ''}`}>
                     <td className="pl-6 pr-3 py-3 text-center"><input type="checkbox" className="size-4 rounded border-2 border-slate-300 text-blue-600 cursor-pointer" checked={selectedIds.includes(report.id)} onChange={() => toggleSelect(report.id)} /></td>
-                    <td className="px-4 py-3"><span className="text-[10px] font-bold font-mono text-slate-400 bg-slate-50 px-2 py-1 rounded-md border border-slate-100">{report.id}</span></td>
+                    <td className="px-4 py-3"><span className="text-[11px] font-semibold tabular-nums text-[var(--m3-on-surface-variant)] bg-[#F0F4F9] px-2.5 py-1 rounded-full">{report.id}</span></td>
                     <td className="px-4 py-3"><div className="flex flex-col"><span className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition-colors">{report.client}</span><span className="text-[10px] text-slate-400 font-medium mt-0.5">{report.calculatorId}</span></div></td>
                     <td className="px-4 py-3 text-center"><div className="flex flex-col items-center gap-1">{getModuleBadge(report.module)}<span className="text-[10px] font-bold text-slate-400 ">{report.type}</span></div></td>
                     <td className="px-4 py-3 text-center"><span className="text-xs font-medium text-slate-600">{report.date}</span></td>

@@ -139,7 +139,7 @@ export function ClienteSelector({ onClienteSelect, clienteSelecionado, label = '
  </span>
  )}
  {(clienteSelecionado.cpf || clienteSelecionado.cnpj) && (
- <span className="text-[10px] text-slate-400 font-mono">{clienteSelecionado.cpf || clienteSelecionado.cnpj}</span>
+ <span className="text-[10px] text-slate-400 tabular-nums">{clienteSelecionado.cpf || clienteSelecionado.cnpj}</span>
  )}
  </div>
  )}

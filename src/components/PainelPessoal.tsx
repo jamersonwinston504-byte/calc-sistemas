@@ -18,9 +18,10 @@ interface PainelPessoalProps {
  onNavigate: (page: string) => void;
  locked?: boolean;
  onBloqueado?: () => void;
+ embedded?: boolean;
 }
 
-export function PainelPessoal({ onNavigate, locked, onBloqueado }: PainelPessoalProps) {
+export function PainelPessoal({ onNavigate, locked, onBloqueado, embedded = false }: PainelPessoalProps) {
  const cards = [
  {
  id: 'rescisao',
@@ -85,14 +86,15 @@ export function PainelPessoal({ onNavigate, locked, onBloqueado }: PainelPessoal
  ];
 
  return (
- <div className="max-w-6xl mx-auto w-full pb-8">
- {/* 1. Cabeçalho da Seção */}
+ <div className={embedded ? 'w-full pb-4' : 'max-w-6xl mx-auto w-full pb-8'}>
+ {!embedded && (
  <div className="flex items-center gap-4 py-6 mb-5 border-b border-[#eef2f6]">
  <div className="card-icon card-icon-red" style={{ width: 48, height: 48 }}>
  <Users className="w-6 h-6" />
  </div>
  <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Pessoal &amp; Folha</h2>
  </div>
+ )}
 
  {/* 2. Grid de Cartões */}
  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">

@@ -197,7 +197,7 @@ const BaseJuridica: React.FC<BaseJuridicaProps> = ({ onNavigate }) => {
               </button>
               <div>
                 <div className="flex items-center gap-2">
-                  <h1 className="text-xl font-semibold text-[#1F1F1F] tracking-tight flex items-center gap-2">
+                  <h1 className="text-[22px] font-bold text-[var(--m3-on-surface)] tracking-tight flex items-center gap-2">
                     <Gavel size={20} className="text-[var(--m3-primary)]" />
                     Base Jurídica
                   </h1>

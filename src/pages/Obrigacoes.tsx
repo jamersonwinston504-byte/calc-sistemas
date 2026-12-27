@@ -3744,16 +3744,16 @@ function VinculadorTab({ modelos, clientes, obrigacoes, userData, initialKey = '
               </div>
             ) : (
               <table className="w-full text-left border-collapse">
-                <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 z-10">
+                <thead className="sticky top-0 bg-[#F8FAFD] border-b border-[#eef2f6] z-10">
                   <tr>
-                    <th className="px-6 py-3 text-[9px] font-black uppercase tracking-wider text-slate-500">Cliente / Empresa</th>
-                    <th className="px-6 py-3 text-[9px] font-black uppercase tracking-wider text-slate-500">Modelo vinculado</th>
-                    <th className="px-6 py-3 text-[9px] font-black uppercase tracking-wider text-slate-500 text-center">Recorrência</th>
-                    <th className="px-6 py-3 text-[9px] font-black uppercase tracking-wider text-slate-500 text-center">Automação</th>
-                    <th className="px-6 py-3 text-[9px] font-black uppercase tracking-wider text-slate-500 w-10 text-right">Ações</th>
+                    <th className="px-6 py-3 text-[11px] font-semibold text-[#747775]">Cliente / Empresa</th>
+                    <th className="px-6 py-3 text-[11px] font-semibold text-[#747775]">Modelo vinculado</th>
+                    <th className="px-6 py-3 text-[11px] font-semibold text-[#747775] text-center">Recorrência</th>
+                    <th className="px-6 py-3 text-[11px] font-semibold text-[#747775] text-center">Automação</th>
+                    <th className="px-6 py-3 text-[11px] font-semibold text-[#747775] w-10 text-right">Ações</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#f1f5f9]">
                   {vinculosFiltrados.map(v => {
                     const c = clientes.find(client => client.id === v.clienteId);
                     const m = modelos.find(model => model.id === v.modeloId);
@@ -3764,19 +3764,19 @@ function VinculadorTab({ modelos, clientes, obrigacoes, userData, initialKey = '
                       : (v.startMonth || dataInicio);
                     const competenciaEmJanela = competenciaPreGeracaoGlobal && competenciaPreGeracaoGlobal === proximaCompetencia;
                     return (
-                      <tr key={v.id} className="hover:bg-slate-50/50 transition-colors group">
+                      <tr key={v.id} className="hover:bg-[#F8FAFD] transition-colors group">
                         <td className="px-6 py-4">
-                          <p className="text-xs font-bold text-slate-800">{c?.nome_empresa || 'Cliente não encontrado'}</p>
-                          <p className="text-[9px] text-slate-400 font-bold">{c?.cnpj}</p>
+                          <p className="text-xs font-semibold text-[#1F1F1F]">{c?.nome_empresa || 'Cliente não encontrado'}</p>
+                          <p className="text-[11px] text-[#747775] tabular-nums">{c?.cnpj}</p>
                         </td>
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-2">
-                            <div className="size-2 rounded-full bg-blue-500" />
-                            <span className="text-xs font-bold text-slate-700">{m?.titulo || 'Modelo não encontrado'}</span>
+                            <div className="size-2 rounded-full bg-[var(--m3-primary)]" />
+                            <span className="text-xs font-semibold text-[#303030]">{m?.titulo || 'Modelo não encontrado'}</span>
                           </div>
                         </td>
                         <td className="px-6 py-4 text-center">
-                          <span className="text-[10px] bg-slate-100 px-2.5 py-1 rounded-md font-black text-slate-500 uppercase tracking-tighter">
+                          <span className="text-[11px] bg-[#F0F4F9] px-2.5 py-1 rounded-full font-semibold text-[#444746] capitalize">
                             {v.recorrencia || 'mensal'}
                           </span>
                         </td>
@@ -3784,19 +3784,19 @@ function VinculadorTab({ modelos, clientes, obrigacoes, userData, initialKey = '
                           <div className="flex flex-col items-center gap-2">
                             <button
                               onClick={() => toggleAutoGenerate(v.id!, !!v.autoGenerate)}
-                              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all border ${v.autoGenerate ? 'bg-emerald-50 border-emerald-100 text-emerald-700' : 'bg-slate-50 border-slate-100 text-slate-400'}`}
+                              className={`flex items-center gap-2 px-3 py-1 rounded-full transition-all ${v.autoGenerate ? 'bg-[#E6F4EA] text-[#137333]' : 'bg-[#F0F4F9] text-[#747775]'}`}
                             >
-                              <div className={`size-2.5 rounded-full transition-all ${v.autoGenerate ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]' : 'bg-slate-300'}`} />
-                              <span className="text-[10px] font-black uppercase tracking-tight">{v.autoGenerate ? 'Ativo' : 'Pausado'}</span>
+                              <div className={`size-2 rounded-full transition-all ${v.autoGenerate ? 'bg-[#137333]' : 'bg-[#C4C7C5]'}`} />
+                              <span className="text-[11px] font-semibold">{v.autoGenerate ? 'Ativo' : 'Pausado'}</span>
                             </button>
-                            <div className="space-y-1 text-center">
-                              <p className="text-[10px] font-bold text-slate-500">
-                                Última: <span className="text-slate-700">{ultimaCompetencia ? formatCompetenciaLabel(ultimaCompetencia) : 'Ainda não gerada'}</span>
+                            <div className="space-y-0.5 text-center tabular-nums">
+                              <p className="text-[11px] font-medium text-[#747775]">
+                                Última: <span className="text-[#303030] font-semibold">{ultimaCompetencia ? formatCompetenciaLabel(ultimaCompetencia) : 'Ainda não gerada'}</span>
                               </p>
-                              <p className="text-[10px] font-bold text-slate-500">
-                                Próxima: <span className="text-slate-700">{formatCompetenciaLabel(proximaCompetencia)}</span>
+                              <p className="text-[11px] font-medium text-[#747775]">
+                                Próxima: <span className="text-[#303030] font-semibold">{formatCompetenciaLabel(proximaCompetencia)}</span>
                               </p>
-                              <p className={`text-[9px] font-black uppercase tracking-tight ${competenciaEmJanela ? 'text-blue-600' : 'text-slate-400'}`}>
+                              <p className={`text-[10px] font-semibold ${competenciaEmJanela ? 'text-[var(--m3-primary)]' : 'text-[#747775]'}`}>
                                 {competenciaEmJanela ? 'Na janela dos 10 dias' : 'Fora da janela global'}
                               </p>
                             </div>

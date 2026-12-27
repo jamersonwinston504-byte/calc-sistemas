@@ -345,7 +345,7 @@ export default function ClientesPage({ onNavigate }: ClientesPageProps) {
                         {c.nome_empresa}
                       </p>
                       {(c.cnpj || c.cpf) && (
-                        <p className="text-[11px] text-[var(--m3-on-surface-variant)] font-mono mt-0.5 tabular-nums">{c.cpf || c.cnpj}</p>
+                        <p className="text-[11px] text-[var(--m3-on-surface-variant)] mt-0.5 tabular-nums">{c.cpf || c.cnpj}</p>
                       )}
                     </div>
                   </div>
@@ -758,13 +758,13 @@ function PortalClienteModal({ cliente, onClose }: PortalClienteModalProps) {
                 {portalData ? (
                   <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 text-xs text-blue-700">
                     <p className="font-bold">Acesso ativo</p>
-                    <p className="mt-0.5">E-mail atual: <span className="font-mono">{portalData.email}</span></p>
+                    <p className="mt-0.5">E-mail atual: <span className="font-semibold">{portalData.email}</span></p>
                     <p className="mt-1 text-blue-600">Preencha abaixo para atualizar o e-mail ou redefinir a senha.</p>
                   </div>
                 ) : (
                   <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 text-xs text-blue-700">
                     <p className="font-bold">Este cliente ainda não tem acesso ao portal</p>
-                    <p className="mt-0.5">Defina um e-mail e senha temporária. O cliente acessa em <span className="font-mono">clientes.calcsistemas.com.br</span></p>
+                    <p className="mt-0.5">Defina um e-mail e senha temporária. O cliente acessa em <span className="font-semibold">clientes.calcsistemas.com.br</span></p>
                   </div>
                 )}
 

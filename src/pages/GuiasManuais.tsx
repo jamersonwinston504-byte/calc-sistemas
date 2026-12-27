@@ -297,7 +297,7 @@ const GuiasManuais: React.FC<GuiasManuaisProps> = ({ onNavigate }) => {
               </button>
               <div>
                 <div className="flex items-center gap-2">
-                  <h1 className="text-xl font-semibold text-[#1F1F1F] tracking-tight flex items-center gap-2">
+                  <h1 className="text-[22px] font-bold text-[var(--m3-on-surface)] tracking-tight flex items-center gap-2">
                     <BookOpen className="text-[var(--m3-primary)]" size={20} />
                     Guias e Manuais
                   </h1>

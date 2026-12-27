@@ -153,7 +153,7 @@ export default function MySubscriptionPage({ onNavigate }: { onNavigate: (page: 
           </button>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-[22px] font-semibold tracking-tight text-[#1F1F1F]">Minha assinatura</h1>
+              <h1 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Minha assinatura</h1>
               <PageHelp title="Minha Assinatura" description="Consulte o plano contratado, os recursos disponíveis e as informações de cobrança da conta Calc." items={["Veja o plano ativo e seus limites.", "Acesse as opções de alteração ou gerenciamento da assinatura.", "Recursos bloqueados dependem da disponibilidade do plano."]} />
             </div>
           </div>
