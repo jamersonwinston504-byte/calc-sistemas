@@ -4,11 +4,12 @@ import { db, auth } from '../services/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import {
   Building2, Phone, Mail, Globe, MapPin,
-  MessageCircle, ArrowLeft, Users, LogOut,
+  ArrowLeft, Users, LogOut,
 } from 'lucide-react';
 import { signOut } from 'firebase/auth';
 import type { PageName, FuncionarioPortal } from '../types';
 import { formatCep } from '../utils/portalFormatters';
+import WhatsAppIcon from '../components/WhatsAppIcon';
 
 interface MeuContadorProps {
   onNavigate: (page: PageName) => void;
@@ -193,9 +194,9 @@ export default function MeuContador({ onNavigate }: MeuContadorProps) {
               <div className="mt-5 pt-5 border-t border-[#eef2f6]">
                 <button
                   onClick={() => handleWhatsApp(telefone)}
-                  className="inline-flex items-center gap-2 bg-[#146C2E] hover:bg-[#0F5223] text-white font-semibold text-xs px-5 h-10 rounded-full transition-colors"
+                  className="inline-flex items-center gap-2 bg-[#25D366] hover:bg-[#1EBE5D] text-white font-semibold text-xs px-5 h-10 rounded-full shadow-[0_2px_10px_rgba(37,211,102,0.28)] transition-all active:scale-95"
                 >
-                  <MessageCircle size={15} /> Falar com o escritório no WhatsApp
+                  <WhatsAppIcon size={15} /> Falar com o escritório no WhatsApp
                 </button>
               </div>
             )}
@@ -253,9 +254,9 @@ export default function MeuContador({ onNavigate }: MeuContadorProps) {
                       {(f.whatsapp || f.telefone) && (
                         <button
                           onClick={() => handleWhatsApp(f.whatsapp || f.telefone)}
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--m3-success)] bg-[var(--m3-success-container)] hover:brightness-95 px-3.5 h-8 rounded-full transition-all"
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#137333] bg-[#E6F4EA] hover:bg-[#CEEAD6] px-3.5 h-8 rounded-full transition-colors"
                         >
-                          <MessageCircle size={13} /> WhatsApp
+                          <WhatsAppIcon size={13} /> WhatsApp
                         </button>
                       )}
                       {f.email && (

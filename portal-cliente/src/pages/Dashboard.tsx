@@ -4,7 +4,7 @@ import {
 } from 'firebase/firestore';
 import {
   CalendarDays, LogOut, History, ChevronLeft, ChevronRight, X,
-  MessageCircle, ExternalLink, Building2, Briefcase,
+  ExternalLink, Building2, Briefcase,
   Search, AlertCircle, Clock, CheckCircle2,
   FileText, Download, Users, LayoutDashboard, FileUp, Landmark, Calculator, Menu, Eye,
 } from 'lucide-react';
@@ -17,6 +17,7 @@ import TributoCard from '../components/TributoCard';
 import CalendarioMes from '../components/CalendarioMes';
 import PortalOverview from '../components/PortalOverview';
 import PortalNotificationCenter from '../components/PortalNotificationCenter';
+import WhatsAppIcon from '../components/WhatsAppIcon';
 import { formatCompetenciaBR, formatDataBR, formatTituloObrigacao } from '../utils/portalFormatters';
 import { statusHistoricoObrigacao, type StatusHistoricoObrigacao } from '../utils/obrigacaoStatus';
 
@@ -980,17 +981,24 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
           </AnimatePresence>
         </div>
 
-        {/* Botão flutuante WhatsApp em pílula M3 */}
+        {/* Botão flutuante WhatsApp — estilo M3 refinado */}
         {linkWhats && (
           <div className="fixed bottom-5 right-5 z-40">
             <motion.button
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               onClick={handleAbrirSuporte}
-              className="inline-flex items-center gap-2 rounded-full bg-[#146C2E] hover:bg-[#0F5223] text-white px-5 h-11 text-xs font-semibold shadow-[0_6px_20px_rgba(20,108,46,0.28)] transition-all active:scale-95"
+              title="Falar com o escritório no WhatsApp"
+              aria-label="Falar com o escritório no WhatsApp"
+              className="group inline-flex items-center gap-2.5 rounded-full bg-white hover:bg-[#F0FDF4] text-[#1F1F1F] p-1.5 sm:pl-2 sm:pr-4 shadow-[0_6px_24px_rgba(15,23,42,0.12)] ring-1 ring-black/[0.06] transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(37,211,102,0.22)] active:scale-95"
             >
-              <MessageCircle size={17} />
-              <span>WhatsApp</span>
+              <span className="relative flex h-9 w-9 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white shadow-[0_2px_8px_rgba(37,211,102,0.38)] transition-transform group-hover:scale-105">
+                <WhatsAppIcon size={17} />
+                <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#25D366]" />
+              </span>
+              <span className="hidden sm:inline text-xs font-semibold tracking-tight text-[#1F1F1F]">
+                WhatsApp
+              </span>
             </motion.button>
           </div>
         )}
