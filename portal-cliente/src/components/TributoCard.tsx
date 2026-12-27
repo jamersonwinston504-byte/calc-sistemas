@@ -2,19 +2,62 @@ import { useState } from 'react';
 import { doc, updateDoc, serverTimestamp, arrayUnion } from 'firebase/firestore';
 import {
   CheckCircle2, Clock, AlertCircle, Check,
-  Download, ShieldCheck,
+  Download, Eye, ShieldCheck,
 } from 'lucide-react';
 import { db } from '../services/firebase';
+import { useAuth } from '../contexts/AuthContext';
 import type { TributoCalendario } from '../types';
 import UploadComprovante from './UploadComprovante';
 import { formatCompetenciaBR, formatDataBR, formatTituloObrigacao } from '../utils/portalFormatters';
+import {
+  getDataCienciaCliente,
+  isObrigacaoSemPagamento,
+  labelDocumentoSemPagamento,
+} from '../utils/obrigacaoStatus';
+import { registrarCienciaDocumento } from '../utils/cienciaPortal';
 
 interface TributoCardProps {
   tributo: TributoCalendario;
   compact?: boolean;
 }
 
-function resolverStatusVisual(t: any) {
+function formatarCienciaLabel(iso?: string | null): string | null {
+  if (!iso || iso === 'confirmado') return null;
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return null;
+  return `${dt.toLocaleDateString('pt-BR')} às ${dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+function resolverStatusVisual(t: TributoCalendario, semValorGuia: boolean, dataCiencia: string | null) {
+  if (semValorGuia) {
+    if (dataCiencia) {
+      return {
+        label: 'Visualizado',
+        cls: 'bg-[var(--m3-success-container)] text-[var(--m3-success)]',
+        icon: CheckCircle2,
+      };
+    }
+    if (t.status === 'concluido') {
+      return {
+        label: 'Disponível',
+        cls: 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]',
+        icon: CheckCircle2,
+      };
+    }
+    if (t.status === 'aguardando_cliente' || t.aguardandoCliente) {
+      return {
+        label: 'Pendente com você',
+        cls: 'bg-[var(--m3-warning-container)] text-[var(--m3-warning)]',
+        icon: AlertCircle,
+      };
+    }
+    return {
+      label: 'Em processamento',
+      cls: 'bg-[var(--m3-surface-low)] text-[var(--m3-on-surface-variant)]',
+      icon: Clock,
+    };
+  }
+
   if (t.pagoPeloCliente || t.status === 'pago') {
     return {
       label: 'Pagamento informado',
@@ -46,39 +89,36 @@ function resolverStatusVisual(t: any) {
   };
 }
 
-function isDocumentoSemValorGuia(t: TributoCalendario): boolean {
-  const tipoDocumento = (t.tipoDocumento || '').toLowerCase();
-  const tipoObrigacao = (t.tipoObrigacao || '').toLowerCase();
-  const titulo = (t.titulo || '').toLowerCase();
-
-  return (
-    ['declaracao', 'recibo', 'folha'].includes(tipoDocumento) ||
-    tipoObrigacao === 'entrega' ||
-    t.geraGuiaPagamento === false ||
-    titulo.includes('declara') ||
-    titulo.includes('certidao') ||
-    titulo.includes('certidão')
-  );
-}
-
 export default function TributoCard({ tributo, compact = false }: TributoCardProps) {
-  const visual = resolverStatusVisual(tributo);
+  const { activeClienteData } = useAuth();
   const isConcluido = tributo.status === 'concluido' || tributo.status === 'pago';
   const isPago = Boolean(tributo.pagoPeloCliente || tributo.status === 'pago');
-  const semValorGuia = isDocumentoSemValorGuia(tributo);
+  const semValorGuia = isObrigacaoSemPagamento(tributo);
 
   const [marcando, setMarcando] = useState(false);
   const [pagoAgora, setPagoAgora] = useState(false);
   const [confirmandoPagamento, setConfirmandoPagamento] = useState(false);
   const [erroPagamento, setErroPagamento] = useState('');
   const [baixadoLocal, setBaixadoLocal] = useState(false);
+  const [cienciaLocal, setCienciaLocal] = useState<string | null>(null);
+
+  const dataCiencia = cienciaLocal || getDataCienciaCliente(tributo);
+  const visual = resolverStatusVisual(tributo, semValorGuia, dataCiencia);
   const baixaRegistrada = isPago || baixadoLocal;
+  const cienciaFormatada = formatarCienciaLabel(dataCiencia);
+
+  const handleRegistrarCiencia = async () => {
+    const registrada = await registrarCienciaDocumento(tributo, activeClienteData?.nomeEmpresa);
+    if (registrada) setCienciaLocal(registrada);
+  };
 
   const handleMarcarPago = async () => {
     setMarcando(true);
     setErroPagamento('');
     try {
-      const agora = new Date().toLocaleString('pt-BR');
+      const agora = new Date();
+      const agoraIso = agora.toISOString();
+      const agoraBr = agora.toLocaleString('pt-BR');
       const colecao = tributo.origemColecao || 'obrigacoes';
       if (colecao === 'tributos_calendario') {
         await updateDoc(doc(db, colecao, tributo.id), {
@@ -90,14 +130,17 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
       } else {
         await updateDoc(doc(db, colecao, tributo.id), {
           pagoPeloCliente: true,
-          dataPagamentoCliente: new Date().toISOString(),
+          dataPagamentoCliente: agoraIso,
           updatedAt: serverTimestamp(),
           historico: arrayUnion({
-            texto: `${semValorGuia ? 'Obrigação concluída' : 'Pagamento confirmado'} pelo cliente em ${agora}`,
-            data: new Date().toISOString(),
+            texto: `Pagamento confirmado pelo cliente em ${agoraBr}`,
+            data: agoraIso,
             autor: 'Cliente (Portal)',
           }),
         });
+      }
+      if (!dataCiencia) {
+        void handleRegistrarCiencia();
       }
       setBaixadoLocal(true);
       setPagoAgora(true);
@@ -117,7 +160,7 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
         <div className="absolute inset-0 bg-[var(--m3-primary)] flex items-center justify-center z-10 animate-in fade-in duration-300">
           <div className="text-white text-center">
             <Check size={32} className="mx-auto mb-1" />
-            <p className="font-semibold text-sm">{semValorGuia ? 'Obrigação concluída' : 'Pagamento informado'}</p>
+            <p className="font-semibold text-sm">Pagamento informado</p>
           </div>
         </div>
       )}
@@ -163,7 +206,9 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
             ) : (
               <div className="flex flex-col">
                 <span className="text-[11px] font-medium text-[#747775]">Documento</span>
-                <span className="text-sm font-semibold text-[var(--m3-on-surface)] mt-0.5">Declaração disponível</span>
+                <span className="text-sm font-semibold text-[var(--m3-on-surface)] mt-0.5">
+                  {labelDocumentoSemPagamento(tributo)}
+                </span>
               </div>
             )}
 
@@ -172,7 +217,10 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
                 href={tributo.linkDocumento}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={e => e.stopPropagation()}
+                onClick={e => {
+                  e.stopPropagation();
+                  void handleRegistrarCiencia();
+                }}
                 className="m3-btn-filled h-9 px-4 text-xs"
               >
                 <Download size={14} />
@@ -200,7 +248,10 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
                   href={guia.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={e => e.stopPropagation()}
+                  onClick={e => {
+                    e.stopPropagation();
+                    void handleRegistrarCiencia();
+                  }}
                   className="m3-btn-outlined h-8 px-3.5 text-xs"
                 >
                   <Download size={13} />
@@ -223,8 +274,35 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
           </p>
         )}
 
-        {/* Confirmação de baixa e comprovante */}
-        {!compact && (
+        {/* Rodapé de Ciência (para certidões/declarações) ou Baixa de Pagamento (para guias) */}
+        {!compact && semValorGuia && isConcluido && (
+          <div className="pt-1">
+            {dataCiencia ? (
+              <div className="flex items-center gap-3 bg-[var(--m3-success-container)] text-[var(--m3-success)] rounded-2xl px-4 py-3.5">
+                <CheckCircle2 size={18} className="shrink-0" />
+                <div>
+                  <span className="text-xs font-semibold block">Visualização confirmada</span>
+                  <p className="text-[11px] opacity-80 tabular-nums">
+                    {cienciaFormatada
+                      ? `Documento visualizado em ${cienciaFormatada}.`
+                      : 'Ciência registrada no portal. Este documento não possui guia de pagamento.'}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void handleRegistrarCiencia()}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[var(--m3-primary-container)] hover:brightness-95 text-[var(--m3-on-primary-container)] px-4 h-10 text-xs font-semibold transition-all"
+              >
+                <Eye size={15} />
+                Confirmar visualização
+              </button>
+            )}
+          </div>
+        )}
+
+        {!compact && !semValorGuia && (
           <div className="flex flex-col gap-3 pt-1">
             {!baixaRegistrada && !pagoAgora ? (
               confirmandoPagamento ? (
@@ -232,11 +310,9 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
                   <div className="flex items-start gap-3">
                     <AlertCircle size={18} className="mt-0.5 shrink-0 text-[var(--m3-warning)]" />
                     <div>
-                      <p className="text-sm font-semibold text-[#7A4100]">{semValorGuia ? 'Confirmar conclusão?' : 'Confirmar baixa?'}</p>
+                      <p className="text-sm font-semibold text-[#7A4100]">Confirmar baixa?</p>
                       <p className="mt-1 text-xs leading-relaxed text-[#7A4100]/90">
-                        {semValorGuia
-                          ? 'Confirme somente depois que esta obrigação tiver sido atendida.'
-                          : 'Confirme somente depois que o pagamento tiver sido realizado. Em seguida, você poderá anexar o comprovante.'}
+                        Confirme somente depois que o pagamento tiver sido realizado. Em seguida, você poderá anexar o comprovante.
                       </p>
                     </div>
                   </div>
@@ -254,7 +330,7 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
                       className="inline-flex items-center justify-center gap-2 rounded-full bg-[var(--m3-success)] hover:brightness-95 px-4 h-9 text-xs font-semibold text-white transition disabled:opacity-60"
                     >
                       {marcando ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <Check size={14} />}
-                      {semValorGuia ? 'Sim, concluída' : 'Sim, foi pago'}
+                      Sim, foi pago
                     </button>
                   </div>
                 </div>
@@ -264,7 +340,7 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
                   className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[var(--m3-success-container)] hover:brightness-95 text-[var(--m3-success)] px-4 h-10 text-xs font-semibold transition-all"
                 >
                   <Check size={15} />
-                  {semValorGuia ? 'Dar baixa na obrigação' : 'Informar pagamento / dar baixa'}
+                  Informar pagamento / dar baixa
                 </button>
               )
             ) : (
@@ -272,19 +348,17 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
                 <div className="flex items-center gap-3 text-[var(--m3-success)] min-w-0">
                   <ShieldCheck size={18} className="shrink-0" />
                   <div>
-                    <span className="text-xs font-semibold block">{semValorGuia ? 'Obrigação concluída' : 'Pagamento informado'}</span>
+                    <span className="text-xs font-semibold block">Pagamento informado</span>
                     <p className="text-[11px] opacity-80">
-                      {semValorGuia ? 'Baixa registrada pelo portal.' : tributo.comprovanteUrl ? 'Comprovante registrado.' : 'Anexe o comprovante para completar o registro.'}
+                      {tributo.comprovanteUrl ? 'Comprovante registrado.' : 'Anexe o comprovante para completar o registro.'}
                     </p>
                   </div>
                 </div>
-                {!semValorGuia && (
-                  <UploadComprovante
-                    tributoId={tributo.id}
-                    comprovanteUrl={tributo.comprovanteUrl}
-                    collectionName={tributo.origemColecao || 'obrigacoes'}
-                  />
-                )}
+                <UploadComprovante
+                  tributoId={tributo.id}
+                  comprovanteUrl={tributo.comprovanteUrl}
+                  collectionName={tributo.origemColecao || 'obrigacoes'}
+                />
               </div>
             )}
 

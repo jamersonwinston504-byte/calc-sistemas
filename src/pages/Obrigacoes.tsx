@@ -95,7 +95,46 @@ function formatCompetenciaMesAno(competencia: string | null | undefined) {
 }
 
 function isTipoDocumentoSemValorTributo(tipoDocumento: string | undefined) {
-  return ['recibo', 'declaracao', 'folha'].includes((tipoDocumento || '').toLowerCase());
+  return ['recibo', 'declaracao', 'folha', 'certidao'].includes((tipoDocumento || '').toLowerCase());
+}
+
+function isObrigacaoSemPagamento(obrigacao: any): boolean {
+  const tipoDoc = (obrigacao?.tipoDocumento || '').toLowerCase();
+  const tipoObr = (obrigacao?.tipoObrigacao || '').toLowerCase();
+  const titulo = (obrigacao?.titulo || '').toLowerCase();
+
+  return (
+    isTipoDocumentoSemValorTributo(tipoDoc) ||
+    tipoObr === 'entrega' ||
+    tipoObr === 'certidão' ||
+    tipoObr === 'certidao' ||
+    obrigacao?.geraGuiaPagamento === false ||
+    titulo.includes('declara') ||
+    titulo.includes('certidao') ||
+    titulo.includes('certidão') ||
+    titulo.includes('recibo') ||
+    /\bcnd\b|\bcrf\b/.test(titulo)
+  );
+}
+
+function getDataCienciaCliente(obrigacao: any): string | null {
+  if (obrigacao?.lidoEm) return String(obrigacao.lidoEm);
+
+  if (Array.isArray(obrigacao?.historico)) {
+    const evento = [...obrigacao.historico]
+      .reverse()
+      .find((item: any) =>
+        item?.tipo === 'ciencia_portal' ||
+        (typeof item?.texto === 'string' && item.texto.toLowerCase().includes('visualizado pelo cliente'))
+      );
+    if (evento?.data) return String(evento.data);
+  }
+
+  if (isObrigacaoSemPagamento(obrigacao) && obrigacao?.pagoPeloCliente) {
+    return obrigacao?.dataPagamentoCliente ? String(obrigacao.dataPagamentoCliente) : 'confirmado';
+  }
+
+  return null;
 }
 
 function obrigacaoTemAnexo(t: Obrigacao) {
@@ -2229,29 +2268,38 @@ function FluxoView({
                             {nomeCliente(t.clienteId)}
                           </p>
 
-                          {(t.pagoPeloCliente || (t.status === 'concluido' && !t.semMovimento)) && (
-                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                              {t.pagoPeloCliente && (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--m3-primary)] bg-[var(--m3-primary-container)]/60 px-2 py-0.5 rounded-full whitespace-nowrap">
-                                  Pago
-                                </span>
-                              )}
-                              {t.status === 'concluido' && !t.semMovimento && (
-                                t.lidoEm ? (
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--m3-primary)] bg-[var(--m3-primary-container)]/60 px-2 py-0.5 rounded-full whitespace-nowrap" title={`O cliente visualizou este documento no portal em ${new Date(t.lidoEm).toLocaleString()}`}>
-                                    Visualizado
+                          {(() => {
+                            const semPagamento = isObrigacaoSemPagamento(t);
+                            const mostrarPago = Boolean(t.pagoPeloCliente && !semPagamento);
+                            const dataCiencia = getDataCienciaCliente(t);
+                            const cienciaTooltip = dataCiencia && dataCiencia !== 'confirmado'
+                              ? `O cliente visualizou este documento no portal em ${new Date(dataCiencia).toLocaleString('pt-BR')}`
+                              : 'O cliente visualizou este documento no portal';
+                            if (!mostrarPago && !(t.status === 'concluido' && !t.semMovimento)) return null;
+                            return (
+                              <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                {mostrarPago && (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--m3-primary)] bg-[var(--m3-primary-container)]/60 px-2 py-0.5 rounded-full whitespace-nowrap">
+                                    Pago
                                   </span>
-                                ) : (
-                                  <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap ${t.dataVencimento && (new Date(t.dataVencimento).getTime() - new Date().getTime() < 48 * 3600000)
-                                    ? 'bg-[#FCE8E6] text-[#B3261E]'
-                                    : 'bg-[#FEF7E0] text-[#B06000]'
-                                    }`} title="O cliente ainda não clicou em visualizar no portal dele">
-                                    <EyeOff size={10} className="shrink-0" /> Ciência Pendente
-                                  </span>
-                                )
-                              )}
-                            </div>
-                          )}
+                                )}
+                                {t.status === 'concluido' && !t.semMovimento && (
+                                  dataCiencia ? (
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--m3-success)] bg-[var(--m3-success-container)] px-2 py-0.5 rounded-full whitespace-nowrap" title={cienciaTooltip}>
+                                      Visualizado
+                                    </span>
+                                  ) : (
+                                    <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap ${t.dataVencimento && (new Date(t.dataVencimento).getTime() - new Date().getTime() < 48 * 3600000)
+                                      ? 'bg-[#FCE8E6] text-[#B3261E]'
+                                      : 'bg-[#FEF7E0] text-[#B06000]'
+                                      }`} title="O cliente ainda não clicou em visualizar no portal dele">
+                                      <EyeOff size={10} className="shrink-0" /> Ciência Pendente
+                                    </span>
+                                  )
+                                )}
+                              </div>
+                            );
+                          })()}
                         </div>
                       </td>
                       <td className="px-6 py-4">
@@ -5168,12 +5216,23 @@ function ModalObrigacaoDetalhes({
                           </p>
                           {obrigacao.concluidoPor && <p className="mt-1 text-[9px] font-medium text-slate-500">Por {obrigacao.concluidoPor}</p>}
                         </div>
-                        {possuiProtocolo && obrigacao.exibirPortalCliente && <div className="bg-slate-50/50 border border-slate-100 p-4 rounded-lg">
-                          <p className="text-[9px] text-slate-400 font-bold mb-2">Ciência do Cliente</p>
-                          <p className="text-xs font-bold text-slate-700">
-                            {obrigacao.lidoEm ? `${formatDate(obrigacao.lidoEm.split('T')[0])} às ${obrigacao.lidoEm.split('T')[1].substring(0, 5)}` : 'Aguardando Leitura'}
-                          </p>
-                        </div>}
+                        {possuiProtocolo && obrigacao.exibirPortalCliente && (() => {
+                          const cienciaIso = getDataCienciaCliente(obrigacao);
+                          const cienciaDt = cienciaIso && cienciaIso !== 'confirmado' ? new Date(cienciaIso) : null;
+                          const cienciaValida = cienciaDt && !Number.isNaN(cienciaDt.getTime());
+                          return (
+                            <div className="bg-slate-50/50 border border-slate-100 p-4 rounded-lg">
+                              <p className="text-[9px] text-slate-400 font-bold mb-2">Ciência do Cliente</p>
+                              <p className="text-xs font-bold text-slate-700 tabular-nums">
+                                {cienciaValida
+                                  ? `${cienciaDt.toLocaleDateString('pt-BR')} às ${cienciaDt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+                                  : cienciaIso
+                                    ? 'Visualizado no portal'
+                                    : 'Aguardando Leitura'}
+                              </p>
+                            </div>
+                          );
+                        })()}
                         {!possuiProtocolo && <div className="bg-emerald-50/70 border border-emerald-100 p-4 rounded-lg">
                           <p className="text-[9px] text-emerald-700 font-bold mb-2">Tipo de conclusão</p>
                           <p className="text-xs font-bold text-emerald-800">Interna — sem envio ao cliente</p>
