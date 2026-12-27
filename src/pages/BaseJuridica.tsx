@@ -195,26 +195,23 @@ const BaseJuridica: React.FC<BaseJuridicaProps> = ({ onNavigate }) => {
               >
                 <ArrowLeft size={19} />
               </button>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="text-[22px] font-bold text-[var(--m3-on-surface)] tracking-tight flex items-center gap-2">
-                    <Gavel size={20} className="text-[var(--m3-primary)]" />
-                    Base Jurídica
-                  </h1>
-                  <PageHelp title="Base Jurídica" description="Reúne referências legais para apoiar a consulta das regras usadas nas rotinas e calculadoras do Calc." items={["Pesquise normas por assunto ou identificação.", "Abra a fonte oficial para conferir o texto vigente.", "A base é informativa e não substitui análise profissional específica."]} />
-                </div>
-                <p className="text-[#444746] text-xs font-medium">Fundamentação legal atualizada para 2026</p>
+              <div className="flex items-center gap-2">
+                <h1 className="text-[22px] font-bold text-[var(--m3-on-surface)] tracking-tight flex items-center gap-2">
+                  <Gavel size={20} className="text-[var(--m3-primary)]" />
+                  Base Jurídica
+                </h1>
+                <PageHelp title="Base Jurídica" description="Reúne referências legais para apoiar a consulta das regras usadas nas rotinas e calculadoras do Calc." items={["Pesquise normas por assunto ou identificação.", "Abra a fonte oficial para conferir o texto vigente.", "A base é informativa e não substitui análise profissional específica."]} />
               </div>
             </div>
 
             <div className="relative w-full md:w-80">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775]" size={16} />
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775] pointer-events-none" size={16} />
               <input
                 type="text"
                 placeholder="Pesquisar norma ou lei..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-9 py-2.5 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] border-0 rounded-full text-sm text-[#1F1F1F] placeholder:text-[#747775] focus:ring-2 focus:ring-[var(--m3-primary)]/20 transition-all outline-none"
+                className="m3-input-pill w-full pl-10 pr-9"
               />
               {searchTerm && (
                 <button onClick={() => setSearchTerm('')} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#747775] hover:text-[#1F1F1F]">

@@ -76,24 +76,21 @@ const CentralAjuda: React.FC<CentralAjudaProps> = ({ onNavigate, onNavigateBack 
               >
                 <ArrowLeft size={19} />
               </button>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="text-[22px] font-bold text-[var(--m3-on-surface)] tracking-tight flex items-center gap-2">
-                    <HelpCircle size={20} className="text-[var(--m3-primary)]" />
-                    Central de Ajuda
-                  </h1>
-                  <PageHelp title="Central de Ajuda" description="Encontre respostas rápidas sobre os módulos, cálculos e rotinas disponíveis no Sistema Calc." items={["Pesquise pelo nome do recurso ou pela sua dúvida.", "Consulte as perguntas frequentes por categoria.", "Use os guias para aprender os fluxos passo a passo."]} />
-                </div>
-                <p className="text-[#444746] text-xs font-medium">Tudo o que você precisa para dominar o Sistema Calc</p>
+              <div className="flex items-center gap-2">
+                <h1 className="text-[22px] font-bold text-[var(--m3-on-surface)] tracking-tight flex items-center gap-2">
+                  <HelpCircle size={20} className="text-[var(--m3-primary)]" />
+                  Central de Ajuda
+                </h1>
+                <PageHelp title="Central de Ajuda" description="Encontre respostas rápidas sobre os módulos, cálculos e rotinas disponíveis no Sistema Calc." items={["Pesquise pelo nome do recurso ou pela sua dúvida.", "Consulte as perguntas frequentes por categoria.", "Use os guias para aprender os fluxos passo a passo."]} />
               </div>
             </div>
 
             <div className="relative w-full md:w-80">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775]" size={16} />
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775] pointer-events-none" size={16} />
               <input
                 type="text"
                 placeholder="Buscar por 'Rescisão', 'DAS', 'Obrigação'..."
-                className="w-full pl-10 pr-9 py-2.5 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] border-0 rounded-full text-sm text-[#1F1F1F] focus:ring-2 focus:ring-[var(--m3-primary)]/20 transition-all outline-none font-medium placeholder:text-[#747775]"
+                className="m3-input-pill w-full pl-10 pr-9"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />

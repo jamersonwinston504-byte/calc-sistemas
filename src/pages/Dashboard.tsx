@@ -349,11 +349,11 @@ export default function Dashboard({
               />
             )}
           </div>
-          <p className="text-[13px] text-slate-500 mt-0.5">
-            {activeTab === 'visao_geral'
-              ? `${officeName} · Competência ${competenciaAtualLabel} · ${dataHojeLabel}`
-              : 'Obrigações, próximas etapas de processos e tarefas em uma única agenda.'}
-          </p>
+          {activeTab === 'visao_geral' && (
+            <p className="text-[13px] text-slate-500 mt-0.5">
+              {`${officeName} · Competência ${competenciaAtualLabel} · ${dataHojeLabel}`}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center flex-wrap gap-2.5">
@@ -495,7 +495,7 @@ export default function Dashboard({
           </div>
 
           {/* Grade Principal 2 Colunas (Lista Prioritária + Departamentos | Mini-Calendário + Acesso Rápido) */}
-          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_316px] gap-5 items-start">
+          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_284px] gap-5 items-start">
             {/* Coluna Esquerda */}
             <div className="space-y-5 min-w-0">
               {/* Obrigações Prioritárias */}
@@ -553,16 +553,16 @@ export default function Dashboard({
                   )}
                 </div>
 
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
+                <div className="w-full overflow-x-auto">
+                  <table className="w-full table-fixed text-left border-collapse">
                     <thead>
                       <tr className="border-y border-[var(--m3-surface-low)] text-[11.5px] font-medium text-slate-500">
-                        <th className="py-2.5 px-5 font-medium">Obrigação</th>
-                        <th className="py-2.5 px-3 font-medium">Cliente</th>
-                        <th className="py-2.5 px-3 font-medium hidden md:table-cell">Responsável</th>
-                        <th className="py-2.5 px-3 font-medium">Vencimento</th>
-                        <th className="py-2.5 px-3 font-medium">Situação</th>
-                        <th className="py-2.5 px-5 font-medium text-right">Ação</th>
+                        <th className="py-2.5 pl-5 pr-2 font-medium w-[27%]">Obrigação</th>
+                        <th className="py-2.5 px-2 font-medium w-[33%]">Cliente</th>
+                        <th className="py-2.5 px-2 font-medium hidden 2xl:table-cell w-[12%]">Responsável</th>
+                        <th className="py-2.5 px-2 font-medium w-[92px]">Vencimento</th>
+                        <th className="py-2.5 px-2 font-medium w-[96px]">Situação</th>
+                        <th className="py-2.5 pl-2 pr-5 font-medium text-right w-[72px]">Ação</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--m3-surface-low)] text-[13px]">
@@ -587,17 +587,17 @@ export default function Dashboard({
                               onClick={() => onNavigate('obrigacoes', { selectedObrigacao: ob })}
                               className="cursor-pointer hover:bg-[var(--m3-surface-low)]/60 transition-colors"
                             >
-                              <td className="py-3 px-5 font-semibold text-[var(--m3-on-surface)] max-w-[200px] truncate">
+                              <td className="py-3 pl-5 pr-2 font-semibold text-[var(--m3-on-surface)] truncate" title={ob.titulo}>
                                 {ob.titulo}
                               </td>
-                              <td className="py-3 px-3 text-slate-600 max-w-[220px] truncate">
+                              <td className="py-3 px-2 text-slate-600 truncate" title={clienteNome}>
                                 {clienteNome}
                               </td>
-                              <td className="py-3 px-3 text-slate-500 hidden md:table-cell max-w-[140px] truncate">
+                              <td className="py-3 px-2 text-slate-500 hidden 2xl:table-cell truncate" title={responsavel}>
                                 {responsavel}
                               </td>
                               <td
-                                className={`py-3 px-3 tabular-nums font-medium ${
+                                className={`py-3 px-2 tabular-nums font-medium whitespace-nowrap ${
                                   isOverdue
                                     ? 'text-[var(--m3-error)]'
                                     : isDone
@@ -607,7 +607,7 @@ export default function Dashboard({
                               >
                                 {formatDateBr(ob.dataVencimento)}
                               </td>
-                              <td className="py-3 px-3 whitespace-nowrap">
+                              <td className="py-3 px-2 whitespace-nowrap">
                                 <span
                                   className={`inline-flex items-center gap-1.5 text-xs font-medium ${
                                     isOverdue
@@ -618,7 +618,7 @@ export default function Dashboard({
                                   }`}
                                 >
                                   <span
-                                    className={`size-1.5 rounded-full ${
+                                    className={`size-1.5 rounded-full shrink-0 ${
                                       isOverdue
                                         ? 'bg-[var(--m3-error)]'
                                         : isDone
@@ -629,7 +629,7 @@ export default function Dashboard({
                                   {isOverdue ? 'Atrasado' : isDone ? 'Concluído' : 'Pendente'}
                                 </span>
                               </td>
-                              <td className="py-3 px-5 text-right whitespace-nowrap">
+                              <td className="py-3 pl-2 pr-5 text-right whitespace-nowrap">
                                 <span className="text-xs font-semibold text-[var(--m3-primary)] hover:underline">
                                   {isDone ? 'Abrir' : 'Concluir'}
                                 </span>

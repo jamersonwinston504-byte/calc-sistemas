@@ -295,29 +295,24 @@ const GuiasManuais: React.FC<GuiasManuaisProps> = ({ onNavigate }) => {
               >
                 <ArrowLeft size={19} />
               </button>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="text-[22px] font-bold text-[var(--m3-on-surface)] tracking-tight flex items-center gap-2">
-                    <BookOpen className="text-[var(--m3-primary)]" size={20} />
-                    Guias e Manuais
-                  </h1>
-                  <PageHelp title="Guias e Manuais" description="Apresenta orientações práticas para configurar e usar os principais recursos do Calc." items={["Pesquise pelo assunto que deseja aprender.", "Siga as etapas do guia na ordem indicada.", "Consulte novamente quando houver dúvida durante uma operação."]} />
-                </div>
-                <p className="text-[#444746] text-xs font-medium">
-                  Aprenda a potencializar sua operação com o Sistema Calc.
-                </p>
+              <div className="flex items-center gap-2">
+                <h1 className="text-[22px] font-bold text-[var(--m3-on-surface)] tracking-tight flex items-center gap-2">
+                  <BookOpen className="text-[var(--m3-primary)]" size={20} />
+                  Guias e Manuais
+                </h1>
+                <PageHelp title="Guias e Manuais" description="Apresenta orientações práticas para configurar e usar os principais recursos do Calc." items={["Pesquise pelo assunto que deseja aprender.", "Siga as etapas do guia na ordem indicada.", "Consulte novamente quando houver dúvida durante uma operação."]} />
               </div>
             </div>
 
             <div className="w-full md:w-80 relative">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775] pointer-events-none" size={16} />
               <input
                 type="text"
                 placeholder="O que você deseja aprender?"
-                className="w-full pl-10 pr-9 py-2.5 rounded-full border-0 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] text-[#1F1F1F] placeholder:text-[#747775] font-medium outline-none focus:ring-2 focus:ring-[var(--m3-primary)]/20 transition-all text-sm"
+                className="m3-input-pill w-full pl-10 pr-9"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775]" size={16} />
               {searchTerm && (
                 <button
                   onClick={() => setSearchTerm('')}

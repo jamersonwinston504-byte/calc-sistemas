@@ -269,19 +269,19 @@ export default function ClientesPage({ onNavigate }: ClientesPageProps) {
 
         <div className="flex flex-col sm:flex-row gap-2.5 flex-1 lg:max-w-xl">
           <div className="relative flex-1">
-            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775] pointer-events-none" />
             <input
               type="text"
               value={busca}
               onChange={e => setBusca(e.target.value)}
               placeholder="Buscar por nome, CPF/CNPJ ou e-mail..."
-              className="m3-input-pill w-full pl-10 pr-4 py-2 text-[13px]"
+              className="m3-input-pill w-full pl-10 pr-4"
             />
           </div>
           <select
             value={filtroRegime}
             onChange={e => setFiltroRegime(e.target.value)}
-            className="w-full sm:w-auto rounded-full border border-[var(--m3-outline-variant)] px-4 py-2 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:border-[var(--m3-primary)] bg-white sm:min-w-[180px] cursor-pointer"
+            className="m3-select-pill w-full sm:w-auto sm:min-w-[185px]"
           >
             <option value="">Todos os regimes</option>
             {REGIMES.map(r => <option key={r} value={r}>{r}</option>)}

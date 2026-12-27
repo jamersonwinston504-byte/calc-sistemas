@@ -1389,26 +1389,23 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
       {/* Cabeçalho Unificado — Google Material 3 */}
       <div className="space-y-3.5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">{viewMeta[view].title}</h2>
-              <PageHelp
-                title={viewMeta[view].title}
-                description={view === 'fluxo'
-                  ? 'Controle aqui as obrigações contábeis, fiscais e trabalhistas geradas para cada cliente e competência.'
-                  : view === 'matriz'
-                    ? 'Use esta visão para comparar clientes e obrigações, identificando rapidamente volume, pendências e atrasos.'
-                    : view === 'robo'
-                      ? 'Envie várias guias, recibos, declarações e certidões em lote. O sistema extrai os dados automaticamente, deixa pendente o que precisar de ajuste e protocola tudo em 1 clique.'
-                      : 'Defina os modelos, vínculos e regras que determinam quais obrigações serão geradas para cada cliente.'}
-                items={view === 'fluxo'
-                  ? ['Acompanhe vencimento, responsável e situação.', 'Registre andamento, conclusão, protocolo e documentos.', 'Obrigações recorrentes são geradas pelos vínculos configurados.']
+          <div className="flex items-center gap-2">
+            <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">{viewMeta[view].title}</h2>
+            <PageHelp
+              title={viewMeta[view].title}
+              description={view === 'fluxo'
+                ? 'Controle aqui as obrigações contábeis, fiscais e trabalhistas geradas para cada cliente e competência.'
+                : view === 'matriz'
+                  ? 'Use esta visão para comparar clientes e obrigações, identificando rapidamente volume, pendências e atrasos.'
                   : view === 'robo'
-                    ? ['Arraste vários PDFs de uma vez (DAS, DARF, FGTS, DCTFWeb, PGDAS, Certidões, Folha e Recibos).', 'Revise empresa, obrigação, valor e escolha se envia ao Portal do Cliente ou salva só no sistema.', 'Valide e protocole tudo em lote com 1 clique.']
-                    : []}
-              />
-            </div>
-            <p className="mt-0.5 max-w-2xl text-[13px] text-[var(--m3-on-surface-variant)]">{viewMeta[view].description}</p>
+                    ? 'Envie várias guias, recibos, declarações e certidões em lote. O sistema extrai os dados automaticamente, deixa pendente o que precisar de ajuste e protocola tudo em 1 clique.'
+                    : 'Defina os modelos, vínculos e regras que determinam quais obrigações serão geradas para cada cliente.'}
+              items={view === 'fluxo'
+                ? ['Acompanhe vencimento, responsável e situação.', 'Registre andamento, conclusão, protocolo e documentos.', 'Obrigações recorrentes são geradas pelos vínculos configurados.']
+                : view === 'robo'
+                  ? ['Arraste vários PDFs de uma vez (DAS, DARF, FGTS, DCTFWeb, PGDAS, Certidões, Folha e Recibos).', 'Revise empresa, obrigação, valor e escolha se envia ao Portal do Cliente ou salva só no sistema.', 'Valide e protocole tudo em lote com 1 clique.']
+                  : []}
+            />
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -1588,20 +1585,20 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
         <div className="flex-1 min-w-0 space-y-6">
           <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
             {isPainelOperacional && (
-              <div className="hidden md:flex flex-1 gap-3 items-center">
+              <div className="hidden md:flex flex-1 gap-2.5 items-center">
                 <div className="relative flex-1 group">
-                  <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
+                  <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775] pointer-events-none" />
                   <input type="text" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Pesquisar por obrigação, cliente ou descrição..."
-                    className="w-full pl-12 pr-4 py-2.5 border border-slate-200 rounded-lg text-sm text-slate-700 font-medium outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50 transition-all bg-white" />
+                    className="m3-input-pill w-full pl-10 pr-4 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]" />
                 </div>
                 <button
                   onClick={() => setShowMobileFilters(true)}
-                  className="hidden lg:flex items-center gap-2 px-4 py-2.5 border border-slate-200 rounded-lg bg-white text-sm font-bold text-slate-600 hover:border-blue-300 hover:text-blue-600 hover:bg-blue-50/40 transition-all"
+                  className="hidden lg:inline-flex m3-btn-outlined h-10 px-4 text-xs border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
                 >
                   <Filter size={15} />
                   Filtro avançado
                   {(filtroCliente || filtroDepartamento || filtroPrioridade || filtroTag || filtroStatusPainel || filtroComprovante || filtroForaMeta) && (
-                    <span className="size-2 rounded-full bg-blue-500" />
+                    <span className="size-2 rounded-full bg-[var(--m3-primary)]" />
                   )}
                 </button>
               </div>
@@ -1612,14 +1609,14 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
             {/* Mobile Navigation / Actions */}
             <div className="flex md:hidden items-center gap-2">
               <div className="relative flex-1">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input type="text" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar..." className="w-full pl-9 pr-3 py-2.5 border border-slate-200 rounded-lg text-xs bg-white outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50" />
+                <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775] pointer-events-none" />
+                <input type="text" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar..." className="m3-input-pill w-full pl-10 pr-3 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]" />
               </div>
-              <button onClick={() => setShowMobileFilters(true)} className="p-2.5 bg-white border border-slate-200 rounded-lg text-slate-600 shadow-sm active:scale-95 transition-all">
-                <Filter size={18} />
+              <button onClick={() => setShowMobileFilters(true)} className="h-10 w-10 flex items-center justify-center bg-white rounded-full text-[var(--m3-on-surface-variant)] shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+                <Filter size={16} />
               </button>
-              <button onClick={() => setShowCalendarWidget(!showCalendarWidget)} className={`p-2.5 rounded-lg border transition-all active:scale-95 ${dataFiltroInicio ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-200 text-slate-600'}`}>
-                <Calendar size={18} />
+              <button onClick={() => setShowCalendarWidget(!showCalendarWidget)} className={`h-10 w-10 flex items-center justify-center rounded-full shadow-[0_1px_3px_rgba(15,23,42,0.04)] ${dataFiltroInicio ? 'bg-[var(--m3-primary)] text-white' : 'bg-white text-[var(--m3-on-surface-variant)]'}`}>
+                <Calendar size={16} />
               </button>
             </div>
           </div>
@@ -2681,26 +2678,23 @@ function ModelosTab({ modelos, clientes, funcionarios, vinculos, onUsar, onVincu
           {/* Esquerda: Busca + Select de Departamento */}
           <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0">
             <div className="relative flex-1 min-w-0 max-w-md">
-              <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" />
+              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775] pointer-events-none" />
               <input
                 type="text"
                 value={filtro}
                 onChange={e => setFiltro(e.target.value)}
                 placeholder="Filtrar por nome ou apelido..."
-                className="m3-input-pill w-full pl-9 pr-4 py-2 text-xs"
+                className="m3-input-pill w-full pl-10 pr-4"
               />
             </div>
-            <div className="relative shrink-0">
-              <select
-                value={filtroDepartamentoBiblioteca}
-                onChange={e => setFiltroDepartamentoBiblioteca(e.target.value)}
-                className="w-full sm:w-auto appearance-none rounded-full border border-transparent bg-[#F0F4F9] hover:bg-[var(--m3-surface-container)] pl-4 pr-9 py-2 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:bg-white focus:border-[var(--m3-primary)] transition-colors cursor-pointer"
-              >
-                <option value="">Todos os departamentos</option>
-                {departamentos.map(d => <option key={d.id} value={d.nome}>{d.nome}</option>)}
-              </select>
-              <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" />
-            </div>
+            <select
+              value={filtroDepartamentoBiblioteca}
+              onChange={e => setFiltroDepartamentoBiblioteca(e.target.value)}
+              className="m3-select-pill w-full sm:w-auto shrink-0"
+            >
+              <option value="">Todos os departamentos</option>
+              {departamentos.map(d => <option key={d.id} value={d.nome}>{d.nome}</option>)}
+            </select>
           </div>
 
           {/* Direita: Criar modelos padrão + Exportar PDF na mesma linha */}
@@ -3460,26 +3454,23 @@ function VinculadorTab({ modelos, clientes, obrigacoes, userData, initialKey = '
             </div>
             <div className="flex gap-2">
               <div className="relative flex-1 min-w-0">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" size={14} />
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775] pointer-events-none" size={16} />
                 <input
                   type="text"
                   placeholder="Pesquisar obrigação..."
                   value={searchModelo}
                   onChange={e => setSearchModelo(e.target.value)}
-                  className="m3-input-pill w-full pl-9 pr-4 py-2 text-xs"
+                  className="m3-input-pill w-full pl-10 pr-4"
                 />
               </div>
-              <div className="relative shrink-0">
-                <select
-                  value={filtroDepartamentoModelo}
-                  onChange={e => setFiltroDepartamentoModelo(e.target.value)}
-                  className="appearance-none rounded-full border border-transparent bg-[#F0F4F9] hover:bg-[var(--m3-surface-container)] pl-3.5 pr-8 py-2 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:bg-white focus:border-[var(--m3-primary)] transition-colors cursor-pointer min-w-[130px]"
-                >
-                  <option value="">Depts...</option>
-                  {departamentos.map(d => <option key={d.id} value={d.nome}>{d.nome}</option>)}
-                </select>
-                <ChevronDown size={13} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" />
-              </div>
+              <select
+                value={filtroDepartamentoModelo}
+                onChange={e => setFiltroDepartamentoModelo(e.target.value)}
+                className="m3-select-pill shrink-0 min-w-[140px]"
+              >
+                <option value="">Depts...</option>
+                {departamentos.map(d => <option key={d.id} value={d.nome}>{d.nome}</option>)}
+              </select>
             </div>
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-1 custom-scrollbar">
@@ -3537,13 +3528,13 @@ function VinculadorTab({ modelos, clientes, obrigacoes, userData, initialKey = '
             </div>
 
             <div className="relative">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" size={14} />
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775] pointer-events-none" size={16} />
               <input
                 type="text"
                 placeholder="Pesquisar cliente ou CNPJ..."
                 value={searchCliente}
                 onChange={e => setSearchCliente(e.target.value)}
-                className="m3-input-pill w-full pl-9 pr-4 py-2 text-xs"
+                className="m3-input-pill w-full pl-10 pr-4"
               />
             </div>
           </div>
@@ -3716,14 +3707,14 @@ function VinculadorTab({ modelos, clientes, obrigacoes, userData, initialKey = '
               <p className="text-[10px] text-slate-400 font-medium tracking-tight">Cada vínculo conecta cliente e modelo para gerar obrigações por competência</p>
             </div>
           </div>
-          <div className="relative">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <div className="relative w-full sm:w-72">
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775] pointer-events-none" />
             <input
               type="text"
               placeholder="Buscar por cliente ou modelo..."
               value={searchVinculo}
               onChange={e => setSearchVinculo(e.target.value)}
-              className="bg-white border border-slate-200 rounded-lg pl-9 pr-4 py-1.5 text-[11px] font-bold text-slate-700 outline-none focus:border-blue-500 w-64 transition-all"
+              className="m3-input-pill w-full pl-10 pr-4"
             />
           </div>
         </div>

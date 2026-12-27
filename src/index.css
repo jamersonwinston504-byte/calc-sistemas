@@ -509,15 +509,56 @@
 }
 
 .m3-input-pill {
+  height: 2.5rem;
+  min-height: 2.5rem;
   background-color: var(--m3-surface-low, #F0F4F9);
   color: var(--m3-on-surface, #1F1F1F);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.25rem;
   border: 1px solid transparent;
   border-radius: 9999px;
   transition: background-color 120ms ease-out, border-color 120ms ease-out, box-shadow 120ms ease-out;
   outline: none;
 }
 
+.m3-input-pill::placeholder {
+  color: #747775;
+  font-weight: 400;
+}
+
 .m3-input-pill:focus {
+  background-color: var(--m3-surface-lowest, #FFFFFF);
+  border-color: var(--m3-primary, #0B57D0);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--m3-primary, #0B57D0) 14%, transparent);
+}
+
+.m3-select-pill {
+  height: 2.5rem;
+  min-height: 2.5rem;
+  appearance: none;
+  background-color: var(--m3-surface-low, #F0F4F9);
+  color: var(--m3-on-surface, #1F1F1F);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  padding: 0 2.25rem 0 1rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235F6368' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 15px 15px;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, box-shadow 120ms ease-out;
+  outline: none;
+}
+
+.m3-select-pill:hover {
+  background-color: var(--m3-surface-container, #E9EEF6);
+}
+
+.m3-select-pill:focus {
   background-color: var(--m3-surface-lowest, #FFFFFF);
   border-color: var(--m3-primary, #0B57D0);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--m3-primary, #0B57D0) 14%, transparent);

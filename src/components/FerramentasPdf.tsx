@@ -635,7 +635,7 @@ export function FerramentasPdf({ onNavigate }: FerramentasPdfProps) {
   return (
     <div className="max-w-5xl mx-auto pb-10">
       {/* Header */}
-      <div className="flex items-center gap-3 mb-1.5">
+      <div className="flex items-center gap-3 mb-5">
         <button
           onClick={() => (activeTool ? handleToolSelect(null) : onNavigate('dashboard'))}
           className="p-2 hover:bg-[var(--m3-surface-container)] rounded-full transition-colors border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-lowest)]"
@@ -653,9 +653,6 @@ export function FerramentasPdf({ onNavigate }: FerramentasPdfProps) {
           </h2><PageHelp title="Utilitários de Escritório" description="Ferramentas para tratar PDFs, XMLs e outros arquivos da rotina contábil diretamente no navegador." items={["Escolha a ferramenta conforme o tipo de arquivo.", "Os processamentos locais preservam a privacidade dos documentos.", "Confira o arquivo gerado antes de compartilhar ou arquivar."]} /></div>
         </div>
       </div>
-      <p className="text-[var(--m3-on-surface-variant)] text-[13px] ml-12 mb-5">
-        Central de ferramentas para rotina contábil, fiscal e DP rodando localmente no navegador com total privacidade.
-      </p>
 
       {!activeTool ? (
         <div className="space-y-5">

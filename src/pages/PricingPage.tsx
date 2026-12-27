@@ -131,9 +131,6 @@ export default function PricingPage({
           <h1 className="text-2xl md:text-3xl font-semibold text-[#1F1F1F] tracking-tight">Planos e assinaturas</h1>
           <PageHelp title="Planos e assinaturas" description="Compare os planos do Calc e escolha os recursos adequados ao tamanho e à rotina do escritório." items={["Confira recursos e limites incluídos em cada opção.", "A contratação libera os módulos correspondentes ao plano.", "A assinatura pode ser gerenciada posteriormente em Minha Assinatura."]} />
         </div>
-        <p className="text-sm sm:text-base text-[#444746] max-w-2xl mx-auto">
-          Escolha o plano ideal para impulsionar o seu escritório e centralizar sua gestão contábil.
-        </p>
 
         {isTrialActive && diasRestantesTrial !== null && (
           <div className="inline-flex items-center gap-2 bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] text-xs font-medium px-4 py-1.5 rounded-full tabular-nums">

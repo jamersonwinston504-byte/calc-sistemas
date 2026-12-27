@@ -54,25 +54,20 @@ export default function CalculadorasPage({
     <div className="max-w-7xl mx-auto space-y-6 pb-12">
       {/* Cabeçalho unificado de Calculadoras */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">
-              Calculadoras
-            </h1>
-            <PageHelp
-              title="Calculadoras e Relatórios"
-              description="Acesse todos os simuladores tributários, trabalhistas e gerenciais do escritório, além do histórico de relatórios salvos."
-              items={[
-                'Fiscais: Simples Nacional, Lucro Presumido, Lucro Real, ICMS-ST, DIFAL, ISS e Planejamento Anual.',
-                'DP / Pessoal: Rescisão, Férias, IRRF, IRPF, FGTS, Salário Líquido, Custo e Provisões.',
-                'Gestão: DRE Gerencial, Markup, Ponto de Equilíbrio, Liquidez, Capital de Giro e Ciclo Financeiro.',
-                'Relatórios: consulte, edite, imprima ou exporte memórias de cálculo salvas.',
-              ]}
-            />
-          </div>
-          <p className="text-[var(--m3-on-surface-variant)] text-[13px] mt-0.5">
-            Simuladores fiscais, trabalhistas, gerenciais e central de relatórios em um único lugar.
-          </p>
+        <div className="flex items-center gap-2">
+          <h1 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">
+            Calculadoras
+          </h1>
+          <PageHelp
+            title="Calculadoras e Relatórios"
+            description="Acesse todos os simuladores tributários, trabalhistas e gerenciais do escritório, além do histórico de relatórios salvos."
+            items={[
+              'Fiscais: Simples Nacional, Lucro Presumido, Lucro Real, ICMS-ST, DIFAL, ISS e Planejamento Anual.',
+              'DP / Pessoal: Rescisão, Férias, IRRF, IRPF, FGTS, Salário Líquido, Custo e Provisões.',
+              'Gestão: DRE Gerencial, Markup, Ponto de Equilíbrio, Liquidez, Capital de Giro e Ciclo Financeiro.',
+              'Relatórios: consulte, edite, imprima ou exporte memórias de cálculo salvas.',
+            ]}
+          />
         </div>
 
         {/* Abas em pílula Material Design 3 */}

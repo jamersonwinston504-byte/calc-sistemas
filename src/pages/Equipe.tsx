@@ -189,29 +189,16 @@ export default function EquipePage({ onNavigate, embedded = false }: EquipePageP
 
   return (
     <div className="space-y-5">
-      {/* Cabeçalho */}
-      {embedded ? (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p className="text-[var(--m3-on-surface-variant)] text-[13px]">
-            Controle colaboradores, cargos e níveis de acesso ao sistema.
-          </p>
-          <button
-            onClick={handleNovoMembro}
-            className="m3-btn-filled h-9 px-4 text-xs self-start sm:self-auto"
-          >
-            <UserPlus size={16} />
-            <span>Novo membro</span>
-          </button>
-        </div>
-      ) : (
+      {/* Cabeçalho standalone */}
+      {!embedded && (
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2"><h1 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Equipe</h1><PageHelp title="Equipe" description="Cadastre os colaboradores do escritório para distribuir responsabilidades e acompanhar a execução do trabalho." items={["Defina os dados e o departamento de cada pessoa.", "Os integrantes podem ser responsáveis por obrigações, processos e tarefas.", "A disponibilidade da equipe alimenta os filtros operacionais."]} /></div>
-            <p className="text-[var(--m3-on-surface-variant)] text-[13px]">Controle colaboradores e níveis de acesso ao sistema.</p>
+          <div className="flex items-center gap-2">
+            <h1 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Equipe</h1>
+            <PageHelp title="Equipe" description="Cadastre os colaboradores do escritório para distribuir responsabilidades e acompanhar a execução do trabalho." items={["Defina os dados e o departamento de cada pessoa.", "Os integrantes podem ser responsáveis por obrigações, processos e tarefas.", "A disponibilidade da equipe alimenta os filtros operacionais."]} />
           </div>
           <button
             onClick={handleNovoMembro}
-            className="m3-btn-filled h-9 px-4 text-xs"
+            className="m3-btn-filled h-10 px-5 text-xs"
           >
             <UserPlus size={16} />
             <span>Novo membro</span>
@@ -219,24 +206,24 @@ export default function EquipePage({ onNavigate, embedded = false }: EquipePageP
         </div>
       )}
 
-      {/* Filtros */}
+      {/* Barra de busca e filtros padronizada */}
       <div className="bg-white border-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-2xl p-4">
-        <div className="flex flex-col md:flex-row gap-3">
+        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
           <div className="flex-1 relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" size={16} />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#747775] pointer-events-none" size={16} />
             <input
               type="text"
               placeholder="Buscar por nome, cargo ou e-mail..."
-              className="m3-input-pill w-full pl-10 pr-4 text-xs"
+              className="m3-input-pill w-full pl-10 pr-4"
               value={busca}
               onChange={e => setBusca(e.target.value)}
             />
           </div>
-          <div className="w-full md:w-64">
+          <div className="w-full md:w-60">
             <select
               value={filtroDep}
               onChange={e => setFiltroDep(e.target.value)}
-              className="m3-input-pill w-full px-4 text-xs"
+              className="m3-select-pill w-full"
             >
               <option value="">Todos departamentos</option>
               {departamentos.map(d => (
@@ -244,6 +231,15 @@ export default function EquipePage({ onNavigate, embedded = false }: EquipePageP
               ))}
             </select>
           </div>
+          {embedded && (
+            <button
+              onClick={handleNovoMembro}
+              className="m3-btn-filled h-10 px-5 text-xs shrink-0"
+            >
+              <UserPlus size={16} />
+              <span>Novo membro</span>
+            </button>
+          )}
         </div>
       </div>
 

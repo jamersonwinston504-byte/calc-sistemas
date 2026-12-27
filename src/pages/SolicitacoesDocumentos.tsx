@@ -48,14 +48,9 @@ export default function SolicitacoesDocumentos({ onNavigate }: Props) {
   return (
     <div className="mx-auto max-w-7xl space-y-5 pb-20">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Solicitações de documentos</h1>
-            <PageHelp title="Solicitações de documentos" description="Envie pedidos de arquivos ao portal do cliente e acompanhe as respostas em um só lugar." items={["Crie solicitações pontuais ou recorrentes.", "O cliente pode anexar arquivos ou informar que não houve movimento.", "Acompanhe pendências, respostas e documentos recebidos."]} />
-          </div>
-          <p className="mt-0.5 max-w-2xl text-[13px] text-slate-500">
-            Solicite arquivos aos clientes e acompanhe o recebimento diretamente pelo Portal do Cliente.
-          </p>
+        <div className="flex items-center gap-2">
+          <h1 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Solicitações de documentos</h1>
+          <PageHelp title="Solicitações de documentos" description="Envie pedidos de arquivos ao portal do cliente e acompanhe as respostas em um só lugar." items={["Crie solicitações pontuais ou recorrentes.", "O cliente pode anexar arquivos ou informar que não houve movimento.", "Acompanhe pendências, respostas e documentos recebidos."]} />
         </div>
         <div className="inline-flex w-fit items-center gap-2 rounded-full bg-[var(--m3-success-container)] px-3.5 py-1.5 text-xs font-semibold text-[var(--m3-success)]">
           <ShieldCheck size={14} /> Envio protegido pelo portal
