@@ -871,7 +871,23 @@ const getDeptoStylesV3 = (depto?: string) => {
 
 // ── Componente principal ─────────────────────────────────────
 
-export default function ObrigacoesPage({ initialAction, initialFilter, onNavigate }: { initialAction?: string, initialFilter?: string, onNavigate?: (p: Page) => void }) {
+export default function ObrigacoesPage({
+  initialAction,
+  initialFilter,
+  initialView,
+  initialObrigacaoId,
+  initialSelectedObrigacao,
+  onClearInitial,
+  onNavigate,
+}: {
+  initialAction?: string;
+  initialFilter?: string;
+  initialView?: ViewMode;
+  initialObrigacaoId?: string;
+  initialSelectedObrigacao?: Obrigacao;
+  onClearInitial?: () => void;
+  onNavigate?: (p: Page) => void;
+}) {
   const { currentUser, userData, isModuloBloqueado } = useAuth();
   const effectiveUserId = userData?.officeId || currentUser?.uid;
   const isOfficeOwner = !!currentUser?.uid && currentUser.uid === effectiveUserId;
@@ -1139,6 +1155,7 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
       setView('configuracoes');
       localStorage.setItem('obrigacoes_view', 'configuracoes');
       handleNova();
+      onClearInitial?.();
     }
   }, [initialAction]);
 
@@ -1152,8 +1169,37 @@ export default function ObrigacoesPage({ initialAction, initialFilter, onNavigat
         setDataFiltroFim(null);
         setCompetenciaPainel('');
       }
+      onClearInitial?.();
     }
   }, [initialFilter]);
+
+  useEffect(() => {
+    if (initialView) {
+      setVincularInitialKey('');
+      setView(initialView);
+      localStorage.setItem('obrigacoes_view', initialView);
+      onClearInitial?.();
+    }
+  }, [initialView]);
+
+  useEffect(() => {
+    if (initialSelectedObrigacao) {
+      setView('fluxo');
+      localStorage.setItem('obrigacoes_view', 'fluxo');
+      const liveMatch = obrigacoes.find(o => o.id === initialSelectedObrigacao.id);
+      setSelectedObrigacaoForDetail(liveMatch || initialSelectedObrigacao);
+      onClearInitial?.();
+      return;
+    }
+    if (!initialObrigacaoId || obrigacoes.length === 0) return;
+    const found = obrigacoes.find(o => o.id === initialObrigacaoId);
+    if (found) {
+      setView('fluxo');
+      localStorage.setItem('obrigacoes_view', 'fluxo');
+      setSelectedObrigacaoForDetail(found);
+      onClearInitial?.();
+    }
+  }, [initialObrigacaoId, initialSelectedObrigacao, obrigacoes]);
 
   const switchView = (v: ViewMode) => {
     setVincularInitialKey('');

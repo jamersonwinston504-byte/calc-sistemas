@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   BarChart3, Settings, HelpCircle, LogOut, Package,
   ChevronLeft, LayoutDashboard, Calculator, FileText,
   User, Shield, DollarSign, CheckSquare, Layers,
-  Menu, X, Bell, Globe, ArrowRight, Smartphone, BookOpen, Clock, Zap, Sparkles, Search, Lock,
+  Menu, X, Bell, Globe, ArrowRight, Smartphone, BookOpen, Clock, Zap, Sparkles, Lock,
   Palette, Check, CreditCard, Receipt, Building2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -46,6 +46,7 @@ import AppPrivacyPolicy from './components/AppPrivacyPolicy';
 import AppTermsOfUse from './components/AppTermsOfUse';
 import NotificationCenter from './components/NotificationCenter';
 import { FerramentasPdf } from './components/FerramentasPdf';
+import GlobalSearchBar from './components/GlobalSearchBar';
 
 const PAGE_TITLES: Record<string, string> = {
   dashboard: 'Painel de controle',
@@ -129,20 +130,6 @@ export default function App() {
   const [history, setHistory] = useState<any[]>([]);
   const [obrigacoes, setObrigacoes] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        searchInputRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-  const [globalSearch, setGlobalSearch] = useState('');
-  const [searchFocused, setSearchFocused] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [appTheme, setAppTheme] = useState<AppThemeId>(() => {
     const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
@@ -211,44 +198,6 @@ export default function App() {
     const url = new URL(window.location.origin);
     url.searchParams.set('page', page);
     window.history.pushState({}, '', url);
-  };
-
-  const searchItems = useMemo(() => ([
-    { page: 'dashboard' as Page, title: 'Painel de Controle', keywords: 'inicio dashboard resumo indicadores' },
-    { page: 'central-trabalho' as Page, title: 'Central de Trabalho', keywords: 'agenda calendario fila obrigacoes processos tarefas prazos equipe' },
-    { page: 'monitor-fiscal' as Page, title: 'Monitor Fiscal', keywords: 'fiscal pendencias certidoes regularidade clientes cnpj' },
-    { page: 'auditoria-icms-st-al' as Page, title: 'Auditoria Tributária de Entradas - Alagoas', keywords: 'auditoria xml nfe sefaz alagoas icms st antecipado difal mva fecoep confronto' },
-    { page: 'obrigacoes' as Page, title: 'Obrigações', keywords: 'matriz agenda prazos vencimentos tarefas modelos vinculos' },
-    { page: 'processos' as Page, title: 'Processos', keywords: 'legalizacao abertura alteracao acompanhamento etapas' },
-    { page: 'tarefas-escritorio' as Page, title: 'Tarefas do Escritório', keywords: 'tarefas internas pontuais equipe carteira clientes prazo prioridade' },
-    { page: 'solicitacoes-documentos' as Page, title: 'Solicitações de Documentos', keywords: 'cliente portal solicitar receber arquivo documento upload pendente' },
-    { page: 'clientes' as Page, title: 'Clientes', keywords: 'crm empresas carteira cadastro contatos documentos' },
-    { page: 'financeiro' as Page, title: 'Financeiro', keywords: 'caixa dre receitas despesas cobrancas' },
-    { page: 'ferramentas-pdf' as Page, title: 'Utilitários de Escritório', keywords: 'pdf xml nfe csv excel cpf cnpj validador juntar dividir converter compactar' },
-    { page: 'guias-manuais' as Page, title: 'Guias e Manuais', keywords: 'ajuda tutorial manual passo a passo' },
-    { page: 'base-juridica' as Page, title: 'Base Jurídica', keywords: 'lei legislacao tabelas fundamento' },
-    { page: 'central-ajuda' as Page, title: 'Central de Ajuda', keywords: 'suporte faq duvidas contato' },
-    { page: 'minha-assinatura' as Page, title: 'Minha Assinatura', keywords: 'plano cobranca assinatura faturamento' },
-    { page: 'equipe' as Page, title: 'Escritório — Equipe', keywords: 'escritorio equipe colaboradores usuarios acessos time' },
-    { page: 'departamentos' as Page, title: 'Escritório — Departamentos', keywords: 'escritorio departamentos areas setores fiscal contabil pessoal' },
-    { page: 'profile' as Page, title: 'Escritório — Perfil', keywords: 'escritorio configuracoes logo dados perfil conta' },
-    { page: 'calculadoraFiscal' as Page, title: 'Calculadoras Fiscais', keywords: 'simples nacional lucro presumido icms iss irpf' },
-    { page: 'calculadoraPessoal' as Page, title: 'Calculadoras DP', keywords: 'rescisao ferias salario fgts inss irrf funcionario' },
-    { page: 'gestaoAvancada' as Page, title: 'Calculadoras de Gestão', keywords: 'dre markup ponto equilibrio depreciacao ciclo financeiro' },
-  ]), []);
-
-  const searchResults = useMemo(() => {
-    const term = globalSearch.trim().toLowerCase();
-    if (!term) return searchItems.slice(0, 5);
-    return searchItems
-      .filter(item => `${item.title} ${item.keywords}`.toLowerCase().includes(term))
-      .slice(0, 7);
-  }, [globalSearch, searchItems]);
-
-  const goToSearchResult = (page: Page) => {
-    setGlobalSearch('');
-    setSearchFocused(false);
-    handleNavigate(page);
   };
 
   const handleThemeChange = async (themeId: AppThemeId) => {
@@ -432,10 +381,27 @@ export default function App() {
         return <Financeiro onNavigate={handleNavigate} />;
 
       case 'obrigacoes':
-        return <ObrigacoesPage onNavigate={handleNavigate} initialAction={(reportData as any)?.action} initialFilter={(reportData as any)?.filter} />;
+        return (
+          <ObrigacoesPage
+            onNavigate={handleNavigate}
+            initialAction={(reportData as any)?.action}
+            initialFilter={(reportData as any)?.filter}
+            initialView={(reportData as any)?.view}
+            initialObrigacaoId={(reportData as any)?.obrigacaoId}
+            initialSelectedObrigacao={(reportData as any)?.selectedObrigacao}
+            onClearInitial={() => setReportData(null)}
+          />
+        );
 
       case 'processos':
-        return <Processos onNavigate={handleNavigate} initialAction={(reportData as any)?.action} />;
+        return (
+          <Processos
+            onNavigate={handleNavigate}
+            initialAction={(reportData as any)?.action}
+            initialProcessoId={(reportData as any)?.processoId}
+            onClearInitial={() => setReportData(null)}
+          />
+        );
 
       case 'tarefas-escritorio':
         return <TarefasEscritorio initialTaskId={(reportData as any)?.tarefaId} />;
@@ -444,7 +410,14 @@ export default function App() {
         return <SolicitacoesDocumentos onNavigate={handleNavigate} />;
 
       case 'clientes':
-        return <ClientesPage onNavigate={handleNavigate} />;
+        return (
+          <ClientesPage
+            onNavigate={handleNavigate}
+            initialAction={(reportData as any)?.action}
+            initialClienteId={(reportData as any)?.clienteId}
+            onClearInitial={() => setReportData(null)}
+          />
+        );
 
       case 'equipe':
       case 'departamentos':
@@ -547,54 +520,10 @@ export default function App() {
             </div>
 
             {/* Barra de Pesquisa Global em Pílula (Google M3) */}
-            <div className="hidden md:flex flex-1 max-w-xl">
-              <div className="relative w-full group">
-                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                  <Search size={15} className="text-slate-500 group-focus-within:text-[var(--m3-primary)] transition-colors" />
-                </div>
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  placeholder="Pesquisar cliente, módulo, obrigação ou calculadora..."
-                  value={globalSearch}
-                  onChange={(e) => setGlobalSearch(e.target.value)}
-                  onFocus={() => setSearchFocused(true)}
-                  onBlur={() => window.setTimeout(() => setSearchFocused(false), 120)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && searchResults[0]) goToSearchResult(searchResults[0].page);
-                    if (e.key === 'Escape') {
-                      setSearchFocused(false);
-                      searchInputRef.current?.blur();
-                    }
-                  }}
-                  className="w-full bg-white border border-[var(--m3-outline-variant)] focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary-container)] rounded-full py-2.5 pl-11 pr-14 text-[13px] font-normal text-[var(--m3-on-surface)] placeholder:text-slate-400 outline-none transition-all shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
-                />
-                <kbd className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 rounded-full bg-[var(--m3-surface-low)] px-2 py-0.5 text-[10.5px] font-medium text-slate-500">
-                  Ctrl K
-                </kbd>
-                {searchFocused && (
-                  <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-2xl border border-[var(--m3-outline-variant)] bg-white shadow-lg">
-                    {searchResults.length > 0 ? (
-                      searchResults.map(item => (
-                        <button
-                          key={item.page}
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => goToSearchResult(item.page)}
-                          className="flex w-full items-center justify-between px-4 py-2.5 text-left text-[13px] font-medium text-[var(--m3-on-surface)] transition-colors hover:bg-[var(--m3-surface-low)] hover:text-[var(--m3-primary)]"
-                        >
-                          <span>{item.title}</span>
-                          <ArrowRight size={14} className="text-slate-400" />
-                        </button>
-                      ))
-                    ) : (
-                      <div className="px-4 py-4 text-xs font-medium text-slate-400">
-                        Nenhum resultado encontrado.
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
+            <GlobalSearchBar
+              officeId={userData?.officeId || currentUser.uid}
+              onNavigate={handleNavigate}
+            />
 
             <div className="flex items-center gap-2 sm:gap-3">
               {(officeData?.companyName || userData?.officeData?.companyName || userData?.nomeEscritorio) && (
