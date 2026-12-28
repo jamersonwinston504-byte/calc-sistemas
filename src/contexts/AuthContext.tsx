@@ -166,7 +166,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             const inviteSnap = await getDocs(qInvite);
             if (!inviteSnap.empty) {
               const inviteDoc = inviteSnap.docs[0];
-              await setDoc(doc(db, 'usuarios', user.uid), { ...inviteDoc.data(), uid: user.uid, status: 'ativo', updatedAt: serverTimestamp() });
+              await setDoc(doc(db, 'usuarios', user.uid), {
+                ...inviteDoc.data(),
+                uid: user.uid,
+                status: 'ativo',
+                acceptedInviteId: inviteDoc.id,
+                updatedAt: serverTimestamp(),
+              });
               if (inviteDoc.id !== user.uid) await deleteDoc(doc(db, 'usuarios', inviteDoc.id));
             }
           }

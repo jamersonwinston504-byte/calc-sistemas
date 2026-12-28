@@ -8,6 +8,13 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
+    function myOfficeId() {
+      return (exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)) &&
+              get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('officeId', '') != '')
+        ? get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.officeId
+        : request.auth.uid;
+    }
+
     function isAdminOrManager() {
       return request.auth != null && (
         exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)) &&
@@ -23,23 +30,50 @@ service cloud.firestore {
        return request.auth != null && (
          request.auth.uid == userId || 
          (exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)) && 
-          get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('officeId', request.auth.uid) == userId)
+          myOfficeId() == userId)
        );
     }
 
-    function notTouchingProtectedFields() {
+    // Campos de faturamento e isolamento multi-tenant: nunca editáveis pelo cliente (apenas Admin SDK / Cloud Functions)
+    function notTouchingBillingOrTenantFields() {
       return !request.resource.data.diff(resource.data).affectedKeys()
-        .hasAny(['planoAtual', 'status', 'stripeCustomerId', 'role', 'stripeSubscriptionId', 'proximaRenovacao', 'trialFim', 'billingOverride', 'billingOverridePlan', 'billingOverrideReason']);
+        .hasAny([
+          'officeId', 'planoAtual', 'stripeCustomerId', 'stripeSubscriptionId',
+          'proximaRenovacao', 'trialFim', 'billingOverride', 'billingOverridePlan',
+          'billingOverrideReason'
+        ]);
     }
 
-    function notSettingProtectedFieldsOnCreate() {
+    function notSettingBillingFieldsOnCreate() {
       return !request.resource.data.keys()
-        .hasAny(['planoAtual', 'stripeCustomerId', 'role', 'status', 'stripeSubscriptionId', 'proximaRenovacao', 'trialFim', 'billingOverride', 'billingOverridePlan', 'billingOverrideReason']);
+        .hasAny([
+          'planoAtual', 'stripeCustomerId', 'stripeSubscriptionId',
+          'proximaRenovacao', 'trialFim', 'billingOverride', 'billingOverridePlan',
+          'billingOverrideReason'
+        ]);
+    }
+
+    function notTouchingRoleOrStatus() {
+      return !request.resource.data.diff(resource.data).affectedKeys()
+        .hasAny(['role', 'status']);
     }
 
     function hasValidUserStatusOnCreate() {
       return !('status' in request.resource.data) ||
              (request.resource.data.status in ['pendente', 'ativo', 'inativo']);
+    }
+
+    function isAcceptingValidInvite(uid) {
+      return isOwner(uid) &&
+             request.auth.token.email != null &&
+             'acceptedInviteId' in request.resource.data &&
+             request.resource.data.acceptedInviteId is string &&
+             exists(/databases/$(database)/documents/usuarios/$(request.resource.data.acceptedInviteId)) &&
+             get(/databases/$(database)/documents/usuarios/$(request.resource.data.acceptedInviteId)).data.status == 'pendente' &&
+             get(/databases/$(database)/documents/usuarios/$(request.resource.data.acceptedInviteId)).data.email == request.auth.token.email &&
+             get(/databases/$(database)/documents/usuarios/$(request.resource.data.acceptedInviteId)).data.officeId == request.resource.data.officeId &&
+             get(/databases/$(database)/documents/usuarios/$(request.resource.data.acceptedInviteId)).data.get('role', 'staff') == request.resource.data.get('role', 'staff') &&
+             notSettingBillingFieldsOnCreate();
     }
 
     function isPortalClientOf(contadorUserId) {
@@ -57,36 +91,73 @@ service cloud.firestore {
              );
     }
 
+    function validClientPushToken() {
+      return request.resource.data.role == 'cliente' &&
+             exists(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)) &&
+             request.resource.data.officeId == get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.contadorUserId &&
+             request.resource.data.clienteIds is list &&
+             request.resource.data.clienteIds.size() <= 30 &&
+             (
+               request.resource.data.clienteIds.hasOnly(
+                 get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.get('clienteIds', [])
+               ) ||
+               request.resource.data.clienteIds == [
+                 get(/databases/$(database)/documents/clientes_portal/$(request.auth.uid)).data.clienteId
+               ]
+             );
+    }
+
     // ── Perfil do Usuário ──
     match /usuarios/{uid} {
-      // Permite leitura se for o dono ou se for um Admin/Manager do mesmo escritório
+      // Permite leitura se for o dono, cliente do portal desse escritório, ou Admin/Manager do MESMO escritório
       allow get: if isOwner(uid) ||
                   isPortalClientOf(uid) ||
-                  (isAdminOrManager() && 
-                   get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('officeId', request.auth.uid) == 
-                   get(/databases/$(database)/documents/usuarios/$(uid)).data.get('officeId', uid));
+                  (isAdminOrManager() && myOfficeId() == resource.data.get('officeId', uid));
       
-      // Permite listagem para Admins/Managers (filtragem adicional deve ser feita no código para segurança)
-      allow list: if isAdminOrManager();
+      // Listagem estritamente restrita aos membros do MESMO escritório ou ao convite pendente do próprio e-mail autenticado
+      allow list: if request.auth != null && (
+                    (isAdminOrManager() && resource.data.get('officeId', '') == myOfficeId()) ||
+                    (request.auth.token.email != null && resource.data.email == request.auth.token.email)
+                  );
       
-      // Permitir criação se for o dono (auto-cadastro) 
-      // OU se for um Admin/Manager "convidando" um novo membro para o seu próprio escritório
-      allow create: if isOwner(uid) || 
-                    (isAdminOrManager() && 
-                     request.resource.data.officeId == get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('officeId', request.auth.uid));
+      // Criação:
+      // 1. Auto-cadastro de novo escritório (sem poder forjar officeId de terceiros nem campos de plano)
+      // 2. Aceite verificado de convite pendente para o e-mail autenticado
+      // 3. Admin/Manager convidando membro para o seu próprio escritório
+      allow create: if (
+                      isOwner(uid) &&
+                      (!('officeId' in request.resource.data) || request.resource.data.officeId == '' || request.resource.data.officeId == uid) &&
+                      (!('role' in request.resource.data) || request.resource.data.role == 'admin') &&
+                      notSettingBillingFieldsOnCreate() &&
+                      hasValidUserStatusOnCreate()
+                    ) ||
+                    isAcceptingValidInvite(uid) ||
+                    (
+                      isAdminOrManager() &&
+                      request.resource.data.officeId == myOfficeId() &&
+                      notSettingBillingFieldsOnCreate() &&
+                      hasValidUserStatusOnCreate()
+                    );
       
-      // Permitir atualização:
-      // 1. O próprio usuário pode atualizar (desde que não altere campos protegidos)
-      // 2. Um Administrador pode atualizar qualquer campo de usuários do seu escritório (incluindo cargo/role)
-      // 3. Um Gestor pode atualizar usuários do seu escritório, desde que não altere campos protegidos
-      allow update: if (isOwner(uid) && notTouchingProtectedFields()) || 
-                      (isAdminOrManager() && 
-                       get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('officeId', request.auth.uid) == resource.data.get('officeId', uid) &&
-                       (get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.role == 'admin' || notTouchingProtectedFields()));
+      // Atualização:
+      // - Ninguém pelo frontend pode alterar officeId ou campos de faturamento/plano
+      // - Próprio usuário atualiza seus dados sem alterar role/status
+      // - Admin do mesmo escritório pode alterar role/status de outros membros do seu escritório
+      allow update: if (isOwner(uid) && notTouchingBillingOrTenantFields() && notTouchingRoleOrStatus()) ||
+                      (
+                        isAdminOrManager() &&
+                        myOfficeId() == resource.data.get('officeId', uid) &&
+                        notTouchingBillingOrTenantFields() &&
+                        (
+                          (get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('role', '') == 'admin' && uid != request.auth.uid) ||
+                          notTouchingRoleOrStatus()
+                        )
+                      );
       
-      // Somente Admin/Manager pode deletar membros do seu escritório
-      allow delete: if isAdminOrManager() && 
-                    get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('officeId', request.auth.uid) == resource.data.get('officeId', uid);
+      // Exclusão: próprio usuário, Admin/Manager do mesmo escritório, ou limpeza de convite pendente aceito
+      allow delete: if isOwner(uid) ||
+                    (isAdminOrManager() && myOfficeId() == resource.data.get('officeId', uid)) ||
+                    (request.auth != null && request.auth.token.email != null && resource.data.email == request.auth.token.email && resource.data.status == 'pendente');
     }
 
     // ── Clientes ──
@@ -386,11 +457,19 @@ service cloud.firestore {
                           && resource.data.userId == request.auth.uid;
       allow create: if request.auth != null
                     && request.resource.data.userId == request.auth.uid
-                    && request.resource.data.role in ['contador', 'cliente']
-                    && request.resource.data.token is string;
+                    && request.resource.data.token is string
+                    && (
+                      (request.resource.data.role == 'contador' && isResourceOwner(request.resource.data.officeId)) ||
+                      validClientPushToken()
+                    );
       allow update: if request.auth != null
                     && resource.data.userId == request.auth.uid
-                    && request.resource.data.userId == request.auth.uid;
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.token is string
+                    && (
+                      (request.resource.data.role == 'contador' && isResourceOwner(request.resource.data.officeId)) ||
+                      validClientPushToken()
+                    );
     }
 
     match /{document=**} {
