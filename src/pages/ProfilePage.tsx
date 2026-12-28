@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import PageHelp from '../components/PageHelp';
 import { 
   ArrowLeft, User, Briefcase, Lock, Camera, Check, Save, 
-  ShieldCheck, HelpCircle 
+  ShieldCheck, HelpCircle, Mail, Send, Sparkles
 } from 'lucide-react';
-import { auth, db } from '../services/firebase';
+import { auth, db, functions } from '../services/firebase';
 import { updateDoc, doc, deleteDoc } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
 import { useAuth } from '../contexts/AuthContext';
 import { maskPhone, maskCPF, maskCNPJ } from '../calculadoras/utils';
-import { Page, PersonalData, OfficeData } from '../types';
+import { Page, PersonalData, OfficeData, EmailNotificationConfig } from '../types';
 import { toast } from 'react-hot-toast';
 import { deleteUser } from 'firebase/auth';
 
@@ -38,7 +39,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   embedded = false,
 }) => {
   const safePersonalData = personalData || { fullName: '', email: '', phone: '', officeName: '' };
-  const safeOfficeData = officeData || { 
+  const safeOfficeData: OfficeData = officeData || { 
     companyName: '', 
     cnpj: '', 
     phone: '', 
@@ -59,41 +60,98 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
+  const [testEmailTarget, setTestEmailTarget] = useState('');
+  const [sendingTestEmail, setSendingTestEmail] = useState(false);
+
+  const emailConfig: EmailNotificationConfig = {
+    enabled: safeOfficeData.emailConfig?.enabled !== false,
+    senderName: safeOfficeData.emailConfig?.senderName ?? '',
+    replyToEmail: safeOfficeData.emailConfig?.replyToEmail ?? '',
+    officeAlertEmail: safeOfficeData.emailConfig?.officeAlertEmail ?? '',
+    customGreeting: safeOfficeData.emailConfig?.customGreeting ?? '',
+    signature: safeOfficeData.emailConfig?.signature ?? '',
+    notifyClientNewGuia: safeOfficeData.emailConfig?.notifyClientNewGuia !== false,
+    notifyClientNewSolicitacao: safeOfficeData.emailConfig?.notifyClientNewSolicitacao !== false,
+    notifyOfficeDocReceived: safeOfficeData.emailConfig?.notifyOfficeDocReceived === true,
+    notifyOfficePaymentConfirmed: safeOfficeData.emailConfig?.notifyOfficePaymentConfirmed === true,
+  };
+
+  const updateEmailConfig = (patch: Partial<EmailNotificationConfig>) => {
+    setOfficeData(prev => {
+      const base = prev || safeOfficeData;
+      return {
+        ...base,
+        emailConfig: {
+          ...(base.emailConfig || {}),
+          ...patch,
+        },
+      };
+    });
+  };
+
+  const persistProfile = async (silent = false) => {
+    const firebaseUser = auth.currentUser;
+    if (!firebaseUser) return false;
+
+    const updatedOfficeData = {
+      ...safeOfficeData,
+      ...officeData,
+      logo: officeLogo || ''
+    } as OfficeData;
+
+    const payload: Record<string, any> = {
+      officeData: updatedOfficeData,
+      personalData,
+      // Campos na raiz para compatibilidade com AuthContext e App.tsx
+      nome: personalData?.fullName || '',
+      telefone: personalData?.phone || '',
+      cpf: personalData?.cpf || '',
+      nomeEscritorio: personalData?.officeName || '',
+      userPhoto: userPhoto || '',
+      officeLogo: officeLogo || ''
+    };
+
+    try {
+      await updateDoc(doc(db, 'usuarios', firebaseUser.uid), payload);
+      setOfficeData(updatedOfficeData);
+      setPersonalData(personalData);
+      localStorage.setItem(`officeData_${firebaseUser.uid}`, JSON.stringify(updatedOfficeData));
+      localStorage.setItem(`personalData_${firebaseUser.uid}`, JSON.stringify(personalData));
+      if (!silent) toast.success('Perfil atualizado com sucesso!');
+      return true;
+    } catch (err) {
+      console.error('Erro ao salvar perfil no Firestore:', err);
+      if (!silent) toast.error('Erro ao salvar alterações.');
+      return false;
+    }
+  };
 
   const handleSave = () => {
     setShowSavedFeedback(true);
     setTimeout(() => setShowSavedFeedback(false), 3000);
-    const firebaseUser = auth.currentUser;
-    if (firebaseUser) {
-      const updatedOfficeData = {
-        ...officeData,
-        logo: officeLogo || ''
-      } as OfficeData;
+    void persistProfile(false);
+  };
 
-      const payload: Record<string, any> = {
-        officeData: updatedOfficeData,
-        personalData,
-        // Campos na raiz para compatibilidade com AuthContext e App.tsx
-        nome: personalData?.fullName || '',
-        telefone: personalData?.phone || '',
-        cpf: personalData?.cpf || '',
-        nomeEscritorio: personalData?.officeName || '',
-        userPhoto: userPhoto || '',
-        officeLogo: officeLogo || ''
-      };
-
-      updateDoc(doc(db, 'usuarios', firebaseUser.uid), payload)
-        .then(() => {
-          setOfficeData(updatedOfficeData);
-          setPersonalData(personalData);
-          localStorage.setItem(`officeData_${firebaseUser.uid}`, JSON.stringify(updatedOfficeData));
-          localStorage.setItem(`personalData_${firebaseUser.uid}`, JSON.stringify(personalData));
-          toast.success('Perfil atualizado com sucesso!');
-        })
-        .catch(err => {
-          console.error('Erro ao salvar perfil no Firestore:', err);
-          toast.error('Erro ao salvar alterações.');
-        });
+  const handleSendTestEmail = async () => {
+    const destino = (testEmailTarget || emailConfig.replyToEmail || currentUser?.email || '').trim();
+    if (!destino || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(destino)) {
+      toast.error('Informe um e-mail válido para receber o teste.');
+      return;
+    }
+    setSendingTestEmail(true);
+    try {
+      await persistProfile(true);
+      const callable = httpsCallable<{ toEmail: string }, { ok: boolean; toEmail: string }>(
+        functions,
+        'enviarEmailNotificacaoTeste'
+      );
+      const res = await callable({ toEmail: destino });
+      toast.success(`E-mail de teste enviado para ${res.data.toEmail}!`);
+    } catch (error: any) {
+      const msg = error?.message || 'Não foi possível enviar o e-mail de teste.';
+      toast.error(msg, { duration: 6000 });
+    } finally {
+      setSendingTestEmail(false);
     }
   };
 
@@ -158,10 +216,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           </div>
         )}
 
-        <div className="inline-flex items-center rounded-full bg-white p-1 shadow-[0_1px_3px_rgba(15,23,42,0.04)] self-start sm:self-auto">
+        <div className="inline-flex items-center rounded-full bg-white p-1 shadow-[0_1px_3px_rgba(15,23,42,0.04)] self-start sm:self-auto overflow-x-auto max-w-full">
           {[
             { id: 'pessoais', label: 'Dados pessoais', icon: <User size={14} />, restricted: false },
-            { id: 'empresa', label: 'Dados do escritório', icon: <Briefcase size={14} />, restricted: false }
+            { id: 'empresa', label: 'Dados do escritório', icon: <Briefcase size={14} />, restricted: false },
+            { id: 'emails', label: 'E-mails automáticos', icon: <Mail size={14} />, restricted: false },
           ].map(tab => (
             <button
               key={tab.id}
@@ -353,6 +412,211 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   <button
                     onClick={handleSave}
                     className="m3-btn-filled h-10 px-6 text-xs"
+                  >
+                    {showSavedFeedback ? <Check size={16} /> : <Save size={16} />}
+                    {showSavedFeedback ? 'Salvo com sucesso!' : 'Salvar alterações'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'emails' && (
+              <div className="p-6 md:p-7 space-y-6">
+                {/* Cabeçalho + Chave geral */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#eef2f6]">
+                  <div className="flex items-start gap-3">
+                    <div className="h-10 w-10 rounded-full bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center shrink-0">
+                      <Mail size={18} />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-[var(--m3-on-surface)]">E-mails automáticos personalizados</h3>
+                      <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5">
+                        Envie avisos com o nome, cor do tema e assinatura do seu escritório sempre que publicar guias ou solicitar documentos.
+                      </p>
+                    </div>
+                  </div>
+                  <label className="inline-flex items-center gap-2.5 cursor-pointer shrink-0">
+                    <span className="text-xs font-semibold text-[var(--m3-on-surface)]">
+                      {emailConfig.enabled ? 'Ativado' : 'Pausado'}
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(emailConfig.enabled)}
+                      onChange={(e) => updateEmailConfig({ enabled: e.target.checked })}
+                      className="sr-only peer"
+                    />
+                    <span className="w-10 h-6 rounded-full bg-slate-200 peer-checked:bg-[var(--m3-primary)] relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-5 after:h-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-4" />
+                  </label>
+                </div>
+
+                {/* Identidade do remetente */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-[var(--m3-on-surface-variant)]">
+                      Nome exibido como remetente
+                    </label>
+                    <input
+                      type="text"
+                      value={emailConfig.senderName || ''}
+                      onChange={(e) => updateEmailConfig({ senderName: e.target.value })}
+                      placeholder={safeOfficeData.companyName || 'Ex: Unic Contabilidade'}
+                      className="w-full border border-[var(--m3-outline-variant)] rounded-xl px-3.5 py-2 text-sm bg-[var(--m3-surface-lowest)] text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary-container)] outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-[var(--m3-on-surface-variant)]">
+                      E-mail para respostas (Reply-To)
+                    </label>
+                    <input
+                      type="email"
+                      value={emailConfig.replyToEmail || ''}
+                      onChange={(e) => updateEmailConfig({ replyToEmail: e.target.value })}
+                      placeholder={currentUser?.email || 'contato@seuescritorio.com.br'}
+                      className="w-full border border-[var(--m3-outline-variant)] rounded-xl px-3.5 py-2 text-sm bg-[var(--m3-surface-lowest)] text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary-container)] outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5 md:col-span-2">
+                    <label className="block text-xs font-semibold text-[var(--m3-on-surface-variant)]">
+                      Saudação personalizada (opcional)
+                    </label>
+                    <input
+                      type="text"
+                      value={emailConfig.customGreeting || ''}
+                      onChange={(e) => updateEmailConfig({ customGreeting: e.target.value })}
+                      placeholder="Deixe vazio para usar automaticamente: Olá, Nome da Empresa,"
+                      className="w-full border border-[var(--m3-outline-variant)] rounded-xl px-3.5 py-2 text-sm bg-[var(--m3-surface-lowest)] text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary-container)] outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5 md:col-span-2">
+                    <label className="block text-xs font-semibold text-[var(--m3-on-surface-variant)]">
+                      Assinatura no rodapé do e-mail
+                    </label>
+                    <input
+                      type="text"
+                      value={emailConfig.signature || ''}
+                      onChange={(e) => updateEmailConfig({ signature: e.target.value })}
+                      placeholder={`Atenciosamente, equipe ${safeOfficeData.companyName || 'do escritório'}`}
+                      className="w-full border border-[var(--m3-outline-variant)] rounded-xl px-3.5 py-2 text-sm bg-[var(--m3-surface-lowest)] text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary-container)] outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Eventos disparados */}
+                <div className="space-y-3 pt-2 border-t border-[#eef2f6]">
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--m3-on-surface-variant)]">
+                    Quando enviar e-mail
+                  </h4>
+
+                  <div className="divide-y divide-[#f1f5f9] rounded-2xl bg-[#F8FAFD] px-4">
+                    {[
+                      {
+                        key: 'notifyClientNewGuia' as const,
+                        title: 'Para o cliente · Nova guia ou certidão enviada',
+                        desc: 'Dispara automaticamente quando você publica uma guia ou documento visível no Portal do Cliente.',
+                      },
+                      {
+                        key: 'notifyClientNewSolicitacao' as const,
+                        title: 'Para o cliente · Novo documento solicitado',
+                        desc: 'Avisa o cliente por e-mail sempre que o escritório cria uma nova solicitação de documento.',
+                      },
+                      {
+                        key: 'notifyOfficeDocReceived' as const,
+                        title: 'Para o escritório · Cliente enviou documento solicitado',
+                        desc: 'Opcional: envia um e-mail ao escritório quando o cliente anexa o arquivo ou informa sem movimento.',
+                      },
+                      {
+                        key: 'notifyOfficePaymentConfirmed' as const,
+                        title: 'Para o escritório · Cliente confirmou pagamento ou enviou comprovante',
+                        desc: 'Opcional: envia um e-mail ao escritório quando o cliente marca uma guia como paga no portal.',
+                      },
+                    ].map((item) => (
+                      <label
+                        key={item.key}
+                        className="flex items-center justify-between gap-4 py-3.5 cursor-pointer"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-[var(--m3-on-surface)]">{item.title}</p>
+                          <p className="text-[11.5px] text-[var(--m3-on-surface-variant)] mt-0.5">{item.desc}</p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(emailConfig[item.key])}
+                          onChange={(e) => updateEmailConfig({ [item.key]: e.target.checked })}
+                          className="sr-only peer"
+                        />
+                        <span className="w-9 h-5 rounded-full bg-slate-200 peer-checked:bg-[var(--m3-primary)] relative shrink-0 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-4" />
+                      </label>
+                    ))}
+                  </div>
+
+                  {(emailConfig.notifyOfficeDocReceived || emailConfig.notifyOfficePaymentConfirmed) && (
+                    <div className="space-y-1.5 pt-1">
+                      <label className="block text-xs font-semibold text-[var(--m3-on-surface-variant)]">
+                        E-mail do escritório para receber avisos (pode separar vários por vírgula)
+                      </label>
+                      <input
+                        type="text"
+                        value={emailConfig.officeAlertEmail || ''}
+                        onChange={(e) => updateEmailConfig({ officeAlertEmail: e.target.value })}
+                        placeholder={currentUser?.email || 'fiscal@seuescritorio.com.br, atendimento@seuescritorio.com.br'}
+                        className="w-full border border-[var(--m3-outline-variant)] rounded-xl px-3.5 py-2 text-sm bg-[var(--m3-surface-lowest)] text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary-container)] outline-none"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* Prévia compacta */}
+                <div className="rounded-2xl bg-[#F8FAFD] p-4 space-y-3">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--m3-on-surface-variant)]">
+                    <Sparkles size={13} className="text-[var(--m3-primary)]" />
+                    Prévia do cabeçalho enviado ao cliente
+                  </div>
+                  <div className="rounded-xl bg-white overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+                    <div className="h-1 bg-[var(--m3-primary)]" />
+                    <div className="px-4 py-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-[var(--m3-on-surface)] truncate">
+                          {emailConfig.senderName || safeOfficeData.companyName || 'Seu Escritório Contábil'}
+                        </p>
+                        <p className="text-[11px] text-[var(--m3-on-surface-variant)] truncate">
+                          Responder para: {emailConfig.replyToEmail || currentUser?.email || 'contato@escritorio.com.br'}
+                        </p>
+                      </div>
+                      <span className="rounded-full bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] px-2.5 py-0.5 text-[10.5px] font-semibold shrink-0">
+                        Guia disponível
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Envio de teste + Salvar */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[#eef2f6]">
+                  <div className="flex items-center gap-2 flex-1 max-w-md">
+                    <input
+                      type="email"
+                      value={testEmailTarget}
+                      onChange={(e) => setTestEmailTarget(e.target.value)}
+                      placeholder={emailConfig.replyToEmail || currentUser?.email || 'seu@email.com'}
+                      className="flex-1 min-w-0 rounded-full bg-[#F0F4F9] border-0 px-4 h-10 text-xs text-[var(--m3-on-surface)] placeholder:text-slate-400 focus:ring-2 focus:ring-[var(--m3-primary-container)] outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={sendingTestEmail}
+                      onClick={() => void handleSendTestEmail()}
+                      className="m3-btn-outlined h-10 px-4 rounded-full text-xs shrink-0 disabled:opacity-50"
+                    >
+                      <Send size={13} />
+                      {sendingTestEmail ? 'Enviando...' : 'Testar'}
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleSave}
+                    className="m3-btn-filled h-10 px-6 text-xs shrink-0"
                   >
                     {showSavedFeedback ? <Check size={16} /> : <Save size={16} />}
                     {showSavedFeedback ? 'Salvo com sucesso!' : 'Salvar alterações'}

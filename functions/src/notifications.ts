@@ -4,7 +4,15 @@ import {
   onDocumentUpdated,
   onDocumentWritten,
 } from 'firebase-functions/v2/firestore';
+import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import {
+  sendDocumentoRecebidoEmailToOffice,
+  sendNovaGuiaEmailToClient,
+  sendNovaSolicitacaoEmailToClient,
+  sendPagamentoConfirmadoEmailToOffice,
+  sendTestBrandedEmail,
+} from './emailService';
 
 const PORTAL_CLIENTE_URL = 'https://clientes.calcsistemas.com.br';
 const PORTAL_CONTADOR_URL = 'https://app.calcsistemas.com.br';
@@ -217,15 +225,29 @@ export const onObrigacaoNotificacao = onDocumentWritten('obrigacoes/{docId}', as
   if (clienteId && virouVisivelComArquivo && !isFinalizadaCliente(after)) {
     const prefixo = semPagamento ? 'Novo documento disponível' : 'Nova guia disponível';
     const detalhes = [titulo, comp ? `Comp. ${comp}` : '', vencBr ? `Venc. ${vencBr}` : ''].filter(Boolean).join(' · ');
-    await sendPushToClient(clienteId, {
-      title: prefixo,
-      body: detalhes,
-      url: PORTAL_CLIENTE_URL,
-      tag: `portal-guia-${docId}`,
-      priority: 'high',
-      tab: 'obrigacoes',
-      recordId: docId,
-    });
+    await Promise.allSettled([
+      sendPushToClient(clienteId, {
+        title: prefixo,
+        body: detalhes,
+        url: PORTAL_CLIENTE_URL,
+        tag: `portal-guia-${docId}`,
+        priority: 'high',
+        tab: 'obrigacoes',
+        recordId: docId,
+      }),
+      officeId
+        ? sendNovaGuiaEmailToClient({
+            officeId,
+            clienteId,
+            titulo,
+            competencia: comp,
+            dataVencimento: after.dataVencimento,
+            valorApurado: after.valorApurado,
+            infoAdicionalPortal: after.infoAdicionalPortal || after.observacaoCliente,
+            semPagamento,
+          })
+        : Promise.resolve(),
+    ]);
   }
 
   // B) Para o CLIENTE: status mudou para aguardando ação do cliente
@@ -255,7 +277,7 @@ export const onObrigacaoNotificacao = onDocumentWritten('obrigacoes/{docId}', as
     const notifTitle = novoComprovante ? `Comprovante enviado · ${nomeEmpresa}` : `Pagamento confirmado · ${nomeEmpresa}`;
     const notifBody = `${titulo}${comp ? ` (${comp})` : ''}${after.comprovanteNome ? ` · ${after.comprovanteNome}` : ''}`;
 
-    await Promise.all([
+    await Promise.allSettled([
       createOfficeNotification({
         officeId,
         titulo: notifTitle,
@@ -271,6 +293,13 @@ export const onObrigacaoNotificacao = onDocumentWritten('obrigacoes/{docId}', as
         priority: 'high',
         page: 'obrigacoes',
         recordId: docId,
+      }),
+      sendPagamentoConfirmadoEmailToOffice({
+        officeId,
+        clienteId,
+        titulo,
+        competencia: comp,
+        comprovanteNome: after.comprovanteNome,
       }),
     ]);
     return;
@@ -310,15 +339,26 @@ export const onSolicitacaoDocumentoNotificacao = onDocumentWritten(
 
     // Nova solicitação para o cliente
     if (!before && clienteId && after.status === 'pendente') {
-      await sendPushToClient(clienteId, {
-        title: 'Novo documento solicitado',
-        body: limiteBr ? `${titulo} · Enviar até ${limiteBr}.` : `${titulo} · Acesse o portal para enviar.`,
-        url: PORTAL_CLIENTE_URL,
-        tag: `portal-sol-${docId}`,
-        priority: 'high',
-        tab: 'solicitacoes',
-        recordId: docId,
-      });
+      await Promise.allSettled([
+        sendPushToClient(clienteId, {
+          title: 'Novo documento solicitado',
+          body: limiteBr ? `${titulo} · Enviar até ${limiteBr}.` : `${titulo} · Acesse o portal para enviar.`,
+          url: PORTAL_CLIENTE_URL,
+          tag: `portal-sol-${docId}`,
+          priority: 'high',
+          tab: 'solicitacoes',
+          recordId: docId,
+        }),
+        officeId
+          ? sendNovaSolicitacaoEmailToClient({
+              officeId,
+              clienteId,
+              titulo,
+              descricao: after.descricao || after.instrucoes,
+              dataLimite: after.dataLimite,
+            })
+          : Promise.resolve(),
+      ]);
       return;
     }
 
@@ -331,7 +371,7 @@ export const onSolicitacaoDocumentoNotificacao = onDocumentWritten(
           ? `${titulo} — cliente informou sem movimento.`
           : `${titulo}${after.arquivoNome ? ` · ${after.arquivoNome}` : ''}`;
 
-      await Promise.all([
+      await Promise.allSettled([
         createOfficeNotification({
           officeId,
           titulo: notifTitle,
@@ -347,6 +387,14 @@ export const onSolicitacaoDocumentoNotificacao = onDocumentWritten(
           priority: 'high',
           page: 'solicitacoes-documentos',
           recordId: docId,
+        }),
+        sendDocumentoRecebidoEmailToOffice({
+          officeId,
+          clienteId,
+          titulo,
+          arquivoNome: after.arquivoNome,
+          tipoResposta: after.tipoResposta,
+          mensagemCliente: after.mensagemCliente,
         }),
       ]);
     }
@@ -519,3 +567,47 @@ export const lembreteVencimentosDiario = onSchedule(
     }
   }
 );
+
+// ── 6. Callable: Enviar e-mail de teste personalizado ──
+export const enviarEmailNotificacaoTeste = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError('unauthenticated', 'Faça login para enviar um e-mail de teste.');
+  }
+
+  const uid = request.auth.uid;
+  const userSnap = await db().collection('usuarios').doc(uid).get();
+  const userData = userSnap.data() as Record<string, any> | undefined;
+  const officeId = String(userData?.officeId || uid);
+
+  const requestedEmail = String(request.data?.toEmail || '').trim().toLowerCase();
+  const fallbackEmail = String(
+    userData?.officeData?.emailConfig?.replyToEmail ||
+      userData?.personalData?.email ||
+      request.auth.token.email ||
+      ''
+  )
+    .trim()
+    .toLowerCase();
+  const toEmail = requestedEmail || fallbackEmail;
+
+  if (!toEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(toEmail)) {
+    throw new HttpsError('invalid-argument', 'Informe um endereço de e-mail válido para o teste.');
+  }
+
+  const result = await sendTestBrandedEmail({ officeId, toEmail });
+  if (!result.sent) {
+    if (result.reason === 'missing_resend_api_key') {
+      throw new HttpsError(
+        'failed-precondition',
+        'A chave RESEND_API_KEY ainda não foi configurada nas Cloud Functions do Firebase.'
+      );
+    }
+    throw new HttpsError(
+      'internal',
+      `Não foi possível enviar o e-mail de teste (${result.reason || 'erro desconhecido'}).`
+    );
+  }
+
+  return { ok: true, id: result.id, toEmail };
+});
+
