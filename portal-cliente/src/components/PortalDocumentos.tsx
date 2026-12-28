@@ -65,10 +65,11 @@ function expirationInfo(date?: string | null) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const days = Math.round((expiration.getTime() - today.getTime()) / 86400000);
-  if (days < 0) return { days, label: 'Vencido', cls: 'bg-[var(--m3-error-container)] text-[var(--m3-error)]' };
-  if (days === 0) return { days, label: 'Vence hoje', cls: 'bg-[var(--m3-warning-container)] text-[var(--m3-warning)]' };
-  if (days <= 30) return { days, label: `${days} dia${days === 1 ? '' : 's'}`, cls: 'bg-[var(--m3-warning-container)] text-[var(--m3-warning)]' };
-  return { days, label: new Date(`${date}T00:00:00`).toLocaleDateString('pt-BR'), cls: 'bg-[var(--m3-surface-low)] text-[var(--m3-on-surface-variant)]' };
+  const formattedDate = expiration.toLocaleDateString('pt-BR');
+  if (days < 0) return { days, formattedDate, label: 'Vencido', detail: `Venceu em ${formattedDate}`, cls: 'bg-[var(--m3-error-container)] text-[var(--m3-error)]', textCls: 'text-[var(--m3-error)] font-semibold' };
+  if (days === 0) return { days, formattedDate, label: 'Vence hoje', detail: `Vence em ${formattedDate}`, cls: 'bg-[var(--m3-warning-container)] text-[var(--m3-warning)]', textCls: 'text-[var(--m3-warning)] font-semibold' };
+  if (days <= 30) return { days, formattedDate, label: `Vence em ${days} dia${days === 1 ? '' : 's'}`, detail: `Vencimento: ${formattedDate}`, cls: 'bg-[var(--m3-warning-container)] text-[var(--m3-warning)]', textCls: 'text-[var(--m3-warning)] font-semibold' };
+  return { days, formattedDate, label: `Válido até ${formattedDate}`, detail: `Vencimento: ${formattedDate}`, cls: 'bg-[var(--m3-surface-low)] text-[var(--m3-on-surface-variant)]', textCls: 'text-[var(--m3-on-surface-variant)] font-medium' };
 }
 
 export default function PortalDocumentos({ documentos, solicitacoes }: Props) {
@@ -237,7 +238,10 @@ export default function PortalDocumentos({ documentos, solicitacoes }: Props) {
                       {item.origem === 'cliente' ? <FileCheck2 size={18} /> : <FileText size={18} />}
                     </div>
                     {expiration ? (
-                      <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium tabular-nums ${expiration.cls}`}>
+                      <span
+                        title={expiration.detail}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium tabular-nums ${expiration.cls}`}
+                      >
                         <CalendarClock size={11} /> {expiration.label}
                       </span>
                     ) : (
@@ -251,6 +255,11 @@ export default function PortalDocumentos({ documentos, solicitacoes }: Props) {
                       {item.nome}
                     </p>
                     <p className="mt-1 text-xs font-medium text-[#747775]">{item.categoria}</p>
+                    {expiration && (
+                      <p className={`mt-1.5 text-xs tabular-nums ${expiration.textCls}`}>
+                        {expiration.detail}
+                      </p>
+                    )}
                     {item.contexto && <p className="mt-1.5 line-clamp-2 text-xs text-[var(--m3-on-surface-variant)]">Resposta para: {item.contexto}</p>}
                     <div className="mt-2 flex flex-wrap gap-x-3 text-[11px] text-[#747775] tabular-nums">
                       {created && <span>Adicionado em {created}</span>}
