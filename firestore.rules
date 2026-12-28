@@ -372,6 +372,27 @@ service cloud.firestore {
       allow delete: if isResourceOwner(resource.data.userId);
     }
 
+    // ── Notificações do Escritório ──
+    match /notificacoes/{docId} {
+      allow read, delete: if isResourceOwner(resource.data.userId);
+      allow create: if isResourceOwner(request.resource.data.userId);
+      allow update: if isResourceOwner(resource.data.userId)
+                    && isResourceOwner(request.resource.data.userId);
+    }
+
+    // ── Tokens de Notificação Push (FCM — Contador e Cliente) ──
+    match /push_tokens/{docId} {
+      allow read, delete: if request.auth != null
+                          && resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.role in ['contador', 'cliente']
+                    && request.resource.data.token is string;
+      allow update: if request.auth != null
+                    && resource.data.userId == request.auth.uid
+                    && request.resource.data.userId == request.auth.uid;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

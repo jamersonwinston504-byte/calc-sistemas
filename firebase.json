@@ -30,6 +30,12 @@
       ],
       "headers": [
         {
+          "source": "/firebase-messaging-sw.js",
+          "headers": [
+            { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+          ]
+        },
+        {
           "source": "**",
           "headers": [
             { "key": "X-Frame-Options", "value": "DENY" },
@@ -69,6 +75,12 @@
         "**/node_modules/**"
       ],
       "headers": [
+        {
+          "source": "/firebase-messaging-sw.js",
+          "headers": [
+            { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+          ]
+        },
         {
           "source": "**",
           "headers": [

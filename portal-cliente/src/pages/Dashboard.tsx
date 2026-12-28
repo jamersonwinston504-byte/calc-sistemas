@@ -383,6 +383,8 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <PortalNotificationCenter
               clienteId={activeClienteData?.clienteId}
+              contadorUserId={activeClienteData?.contadorUserId}
+              clienteIds={empresasDisponiveis.map(empresa => empresa.clienteId)}
               tributos={tributos}
               documentos={documentos}
               processos={processos}
