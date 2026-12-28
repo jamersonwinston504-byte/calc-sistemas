@@ -28,6 +28,12 @@ export interface OfficeEmailConfig {
   notifyOfficePaymentConfirmed?: boolean;
 }
 
+export interface InlineLogoAttachment {
+  filename: string;
+  content: string;
+  content_id: string;
+}
+
 export interface OfficeEmailBranding {
   officeId: string;
   companyName: string;
@@ -36,6 +42,7 @@ export interface OfficeEmailBranding {
   officeAlertEmail: string;
   brandColor: string;
   logoUrl: string;
+  inlineLogo?: InlineLogoAttachment;
   phone: string;
   whatsapp: string;
   customGreeting: string;
@@ -76,6 +83,20 @@ function parseEmails(raw?: unknown): string[] {
 
 function sanitizeHeaderName(name: string): string {
   return name.replace(/[\r\n<>"]/g, ' ').replace(/\s+/g, ' ').trim() || 'Calc Sistemas';
+}
+
+function parseInlineLogo(rawLogo: string): InlineLogoAttachment | undefined {
+  const match = rawLogo.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/i);
+  if (!match) return undefined;
+  const ext = match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase();
+  const content = match[2].replace(/\s+/g, '');
+  // Limite de ~350 KB em base64 para manter o e-mail leve e rápido
+  if (!content || content.length > 480000) return undefined;
+  return {
+    filename: `logo.${ext}`,
+    content,
+    content_id: 'office-logo',
+  };
 }
 
 export function formatCurrencyBr(value?: unknown): string {
@@ -132,8 +153,8 @@ export async function loadOfficeEmailBranding(officeId: string): Promise<OfficeE
       officeData.companyName || data.nomeEscritorio || personalData.officeName || 'Calc Sistemas'
     ).trim();
     const rawLogo = String(data.officeLogo || officeData.logo || '').trim();
-    // Apenas URLs HTTPS públicas funcionam com confiabilidade em clientes de e-mail (Gmail/Outlook bloqueiam data: URI)
     const logoUrl = /^https:\/\//i.test(rawLogo) ? rawLogo : '';
+    const inlineLogo = !logoUrl ? parseInlineLogo(rawLogo) : undefined;
     const defaultEmail = String(personalData.email || data.email || '').trim();
     const replyToEmail = String(cfg.replyToEmail || defaultEmail).trim();
     const officeAlertEmail = String(cfg.officeAlertEmail || defaultEmail).trim();
@@ -147,6 +168,7 @@ export async function loadOfficeEmailBranding(officeId: string): Promise<OfficeE
       officeAlertEmail,
       brandColor: THEME_HEX[themeKey] || '#0B57D0',
       logoUrl,
+      inlineLogo,
       phone: String(officeData.phone || personalData.phone || data.telefone || '').trim(),
       whatsapp: String(officeData.whatsapp || '').trim(),
       customGreeting: String(cfg.customGreeting || '').trim(),
@@ -217,44 +239,44 @@ function renderEmailShell(params: {
   preheader: string;
 }): string {
   const { branding } = params;
-  const initials = branding.companyName
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join('') || 'CS';
 
-  const headerLogoHtml = branding.logoUrl
-    ? `<img src="${escapeHtml(branding.logoUrl)}" alt="${escapeHtml(branding.companyName)}" style="max-height:38px;max-width:160px;display:block;border:0;" />`
-    : `<div style="width:38px;height:38px;border-radius:10px;background:${branding.brandColor};color:#ffffff;font-weight:700;font-size:15px;line-height:38px;text-align:center;">${escapeHtml(initials)}</div>`;
+  const logoSrc = branding.logoUrl || (branding.inlineLogo ? `cid:${branding.inlineLogo.content_id}` : '');
+  const headerLogoCell = logoSrc
+    ? `<td style="padding-right:12px;vertical-align:middle;">
+         <img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(branding.companyName)}" style="max-height:34px;max-width:120px;display:block;border:0;border-radius:6px;" />
+       </td>`
+    : '';
 
-  const detailRows = params.details
-    .filter((d) => Boolean(d.value))
-    .map(
-      (d) => `
+  const visibleDetails = params.details.filter((d) => Boolean(d.value));
+  const detailRows = visibleDetails
+    .map((d, index) => {
+      const isLast = index === visibleDetails.length - 1;
+      const borderStyle = isLast ? 'border-bottom:none;' : 'border-bottom:1px solid #eef2f6;';
+      return `
       <tr>
-        <td style="padding:9px 0;border-bottom:1px solid #eef2f6;color:#5f6368;font-size:13px;width:36%;vertical-align:top;">
+        <td style="padding:10px 0;${borderStyle}color:#5f6368;font-size:13px;width:38%;vertical-align:top;">
           ${escapeHtml(d.label)}
         </td>
-        <td style="padding:9px 0;border-bottom:1px solid #eef2f6;color:${d.highlight ? branding.brandColor : '#1f1f1f'};font-size:13.5px;font-weight:${d.highlight ? '700' : '600'};text-align:right;vertical-align:top;">
+        <td style="padding:10px 0;${borderStyle}color:${d.highlight ? '#1f1f1f' : '#1f1f1f'};font-size:13.5px;font-weight:${d.highlight ? '600' : '500'};text-align:right;vertical-align:top;font-variant-numeric:tabular-nums;">
           ${escapeHtml(d.value)}
         </td>
-      </tr>`
-    )
+      </tr>`;
+    })
     .join('');
 
   const noteHtml = params.note
-    ? `<div style="margin-top:16px;padding:12px 14px;border-radius:12px;background:#f8fafd;color:#444746;font-size:13px;line-height:1.55;">
-         <strong style="color:#1f1f1f;">Observação:</strong> ${escapeHtml(params.note)}
+    ? `<div style="margin-top:20px;padding:2px 0 2px 14px;border-left:2px solid #d3e3fd;color:#5f6368;font-size:13px;line-height:1.6;">
+         <span style="color:#1f1f1f;font-weight:600;">Observação:</span> ${escapeHtml(params.note)}
        </div>`
     : '';
 
   const contactParts = [
-    branding.whatsapp ? `WhatsApp: ${branding.whatsapp}` : '',
-    branding.phone && branding.phone !== branding.whatsapp ? `Tel.: ${branding.phone}` : '',
+    branding.whatsapp ? `WhatsApp ${branding.whatsapp}` : '',
+    branding.phone && branding.phone !== branding.whatsapp ? `Tel. ${branding.phone}` : '',
     branding.replyToEmail ? branding.replyToEmail : '',
   ].filter(Boolean);
 
-  const signatureText = branding.signature || `Atenciosamente, equipe ${branding.companyName}`;
+  const signatureText = branding.signature || `Atenciosamente, ${branding.companyName}`;
 
   return `<!doctype html>
 <html lang="pt-BR">
@@ -263,54 +285,47 @@ function renderEmailShell(params: {
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>${escapeHtml(params.headline)}</title>
 </head>
-<body style="margin:0;padding:0;background-color:#f8fafd;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1f1f1f;">
+<body style="margin:0;padding:0;background-color:#f8fafd;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1f1f1f;-webkit-font-smoothing:antialiased;">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(params.preheader)}</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f8fafd;padding:28px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f8fafd;padding:32px 16px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;background-color:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 2px 12px rgba(15,23,42,0.06);">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e5eaf2;border-radius:16px;overflow:hidden;">
           <tr>
-            <td style="height:5px;background-color:${branding.brandColor};font-size:0;line-height:0;">&nbsp;</td>
-          </tr>
-          <tr>
-            <td style="padding:26px 32px 18px 32px;border-bottom:1px solid #eef2f6;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+            <td style="padding:24px 32px 18px 32px;border-bottom:1px solid #eef2f6;">
+              <table role="presentation" cellpadding="0" cellspacing="0">
                 <tr>
+                  ${headerLogoCell}
                   <td style="vertical-align:middle;">
-                    <table role="presentation" cellpadding="0" cellspacing="0">
-                      <tr>
-                        <td style="padding-right:12px;vertical-align:middle;">${headerLogoHtml}</td>
-                        <td style="vertical-align:middle;">
-                          <div style="font-size:15px;font-weight:700;color:#1f1f1f;line-height:1.25;">${escapeHtml(branding.companyName)}</div>
-                          <div style="font-size:11.5px;color:#5f6368;margin-top:2px;">Portal do Cliente · Calc Sistemas</div>
-                        </td>
-                      </tr>
-                    </table>
-                  </td>
-                  <td align="right" style="vertical-align:middle;">
-                    <span style="display:inline-block;padding:5px 11px;border-radius:999px;background-color:${params.badgeBg};color:${params.badgeColor};font-size:11px;font-weight:700;letter-spacing:0.01em;">
-                      ${escapeHtml(params.badgeText)}
-                    </span>
+                    <div style="font-size:15px;font-weight:600;color:#1f1f1f;line-height:1.3;letter-spacing:-0.01em;">
+                      ${escapeHtml(branding.companyName)}
+                    </div>
+                    <div style="font-size:12px;color:#5f6368;margin-top:2px;">
+                      Portal do Cliente
+                    </div>
                   </td>
                 </tr>
               </table>
             </td>
           </tr>
           <tr>
-            <td style="padding:26px 32px 28px 32px;">
-              <h1 style="margin:0 0 12px 0;font-size:20px;line-height:1.3;font-weight:700;color:#1f1f1f;">
+            <td style="padding:28px 32px 26px 32px;">
+              <div style="font-size:12px;font-weight:600;color:${branding.brandColor};margin:0 0 6px 0;">
+                ${escapeHtml(params.badgeText)}
+              </div>
+              <h1 style="margin:0 0 16px 0;font-size:20px;line-height:1.35;font-weight:600;color:#1f1f1f;letter-spacing:-0.015em;">
                 ${escapeHtml(params.headline)}
               </h1>
-              <p style="margin:0 0 10px 0;font-size:14px;line-height:1.6;color:#444746;">
+              <p style="margin:0 0 8px 0;font-size:14px;line-height:1.6;color:#444746;">
                 ${escapeHtml(params.greeting)}
               </p>
-              <p style="margin:0 0 20px 0;font-size:14px;line-height:1.6;color:#444746;">
+              <p style="margin:0 0 22px 0;font-size:14px;line-height:1.6;color:#444746;">
                 ${escapeHtml(params.intro)}
               </p>
 
               ${
                 detailRows
-                  ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafd;border-radius:14px;padding:6px 18px;">
+                  ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #eef2f6;border-bottom:1px solid #eef2f6;">
                       ${detailRows}
                      </table>`
                   : ''
@@ -321,23 +336,25 @@ function renderEmailShell(params: {
               <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:26px;">
                 <tr>
                   <td align="center" style="border-radius:999px;background-color:${branding.brandColor};">
-                    <a href="${escapeHtml(params.ctaUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:13px 26px;font-size:13.5px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:999px;">
-                      ${escapeHtml(params.ctaLabel)} &rarr;
+                    <a href="${escapeHtml(params.ctaUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:11px 22px;font-size:13.5px;font-weight:500;color:#ffffff;text-decoration:none;border-radius:999px;">
+                      ${escapeHtml(params.ctaLabel)}
                     </a>
                   </td>
                 </tr>
               </table>
 
-              <p style="margin:24px 0 0 0;font-size:12.5px;line-height:1.6;color:#5f6368;">
+              <p style="margin:24px 0 0 0;font-size:13px;line-height:1.6;color:#5f6368;">
                 ${escapeHtml(signatureText)}
               </p>
             </td>
           </tr>
           <tr>
-            <td style="padding:18px 32px;background-color:#f8fafd;border-top:1px solid #eef2f6;font-size:11.5px;line-height:1.6;color:#747775;">
-              <div><strong style="color:#444746;">${escapeHtml(branding.companyName)}</strong></div>
-              ${contactParts.length > 0 ? `<div>${escapeHtml(contactParts.join(' · '))}</div>` : ''}
-              <div style="margin-top:4px;">Este é um aviso automático. Para falar conosco, basta responder a este e-mail.</div>
+            <td style="padding:18px 32px 22px 32px;border-top:1px solid #eef2f6;font-size:12px;line-height:1.6;color:#747775;">
+              <div style="color:#444746;font-weight:500;">${escapeHtml(branding.companyName)}</div>
+              ${contactParts.length > 0 ? `<div style="margin-top:2px;">${escapeHtml(contactParts.join(' · '))}</div>` : ''}
+              <div style="margin-top:6px;font-size:11.5px;color:#8e918f;">
+                Caso precise falar com o escritório, basta responder diretamente a este e-mail.
+              </div>
             </td>
           </tr>
         </table>
@@ -378,6 +395,9 @@ export async function sendResendEmail(params: {
   };
   if (params.branding.replyToEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(params.branding.replyToEmail)) {
     body.reply_to = params.branding.replyToEmail;
+  }
+  if (params.branding.inlineLogo) {
+    body.attachments = [params.branding.inlineLogo];
   }
 
   try {
@@ -660,29 +680,29 @@ export async function sendTestBrandedEmail(params: {
   const branding = await loadOfficeEmailBranding(params.officeId);
   const html = renderEmailShell({
     branding,
-    badgeText: 'E-mail de teste',
+    badgeText: 'E-mail de teste · Guia disponível',
     badgeBg: '#E8F0FE',
     badgeColor: branding.brandColor,
-    headline: 'Seu modelo de e-mail está pronto!',
+    headline: 'DAS — Simples Nacional',
     greeting: branding.customGreeting || 'Olá, Cliente Exemplo LTDA,',
-    intro: `É exatamente com esta aparência personalizada que os clientes da ${branding.companyName} receberão avisos de novas guias, certidões e solicitações de documentos.`,
+    intro: `Uma nova guia de pagamento foi disponibilizada pela ${branding.companyName} no Portal do Cliente. Acesse abaixo para visualizar o arquivo e confirmar o pagamento.`,
     details: [
       { label: 'Empresa', value: 'Cliente Exemplo LTDA' },
-      { label: 'Obrigação / Guia', value: 'DAS — Simples Nacional' },
+      { label: 'Obrigação', value: 'DAS — Simples Nacional' },
       { label: 'Competência', value: '12/2026' },
       { label: 'Vencimento', value: '20/01/2027', highlight: true },
       { label: 'Valor', value: 'R$ 1.245,80', highlight: true },
     ],
-    note: 'Os clientes podem responder este e-mail diretamente para o endereço configurado do seu escritório.',
-    ctaLabel: 'Acessar guia no Portal',
+    note: 'Este é um envio de teste. As respostas dos clientes são direcionadas automaticamente para o e-mail configurado do escritório.',
+    ctaLabel: 'Acessar no Portal do Cliente',
     ctaUrl: PORTAL_CLIENTE_URL,
-    preheader: `Prévia do e-mail personalizado de ${branding.companyName}`,
+    preheader: `Prévia do e-mail de ${branding.companyName}`,
   });
 
   const text = `Prévia de e-mail personalizado de ${branding.companyName}. Portal: ${PORTAL_CLIENTE_URL}`;
   return sendResendEmail({
     to: [params.toEmail],
-    subject: `[Teste] E-mail personalizado — ${branding.companyName}`,
+    subject: `[Teste] Guia disponível: DAS — Simples Nacional — ${branding.companyName}`,
     html,
     text,
     branding,

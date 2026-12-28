@@ -572,22 +572,28 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 <div className="rounded-2xl bg-[#F8FAFD] p-4 space-y-3">
                   <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--m3-on-surface-variant)]">
                     <Sparkles size={13} className="text-[var(--m3-primary)]" />
-                    Prévia do cabeçalho enviado ao cliente
+                    Prévia do e-mail enviado ao cliente
                   </div>
-                  <div className="rounded-xl bg-white overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
-                    <div className="h-1 bg-[var(--m3-primary)]" />
-                    <div className="px-4 py-3 flex items-center justify-between gap-3">
+                  <div className="rounded-2xl bg-white border border-[#e5eaf2] overflow-hidden">
+                    <div className="px-4 py-3 border-b border-[#eef2f6] flex items-center gap-3">
+                      {officeLogo && (
+                        <img src={officeLogo} alt="Logo" className="h-7 max-w-[90px] object-contain rounded" />
+                      )}
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-[var(--m3-on-surface)] truncate">
+                        <p className="text-xs font-semibold text-[var(--m3-on-surface)] truncate">
                           {emailConfig.senderName || safeOfficeData.companyName || 'Seu Escritório Contábil'}
                         </p>
                         <p className="text-[11px] text-[var(--m3-on-surface-variant)] truncate">
-                          Responder para: {emailConfig.replyToEmail || currentUser?.email || 'contato@escritorio.com.br'}
+                          Portal do Cliente · Respostas para {emailConfig.replyToEmail || currentUser?.email || 'contato@escritorio.com.br'}
                         </p>
                       </div>
-                      <span className="rounded-full bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] px-2.5 py-0.5 text-[10.5px] font-semibold shrink-0">
-                        Guia disponível
-                      </span>
+                    </div>
+                    <div className="px-4 py-3 space-y-1">
+                      <p className="text-[11px] font-semibold text-[var(--m3-primary)]">Guia disponível</p>
+                      <p className="text-xs font-semibold text-[var(--m3-on-surface)]">DAS — Simples Nacional</p>
+                      <p className="text-[11px] text-[var(--m3-on-surface-variant)]">
+                        {emailConfig.customGreeting || 'Olá, Nome da Empresa,'}
+                      </p>
                     </div>
                   </div>
                 </div>
