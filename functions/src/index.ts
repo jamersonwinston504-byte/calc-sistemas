@@ -13,6 +13,14 @@ import {
 import { dotMcpBridge as dotMcpBridgeHandler, dotMcpUpload as dotMcpUploadHandler, dotMcpCleanupExpiredUploads as dotMcpCleanupExpiredUploadsHandler } from './dotMcp';
 import { calcMcp as calcMcpHandler } from './calcMcp';
 import { consultarDadosEmpresaPortal as consultarDadosEmpresaPortalHandler } from './dadosEmpresa';
+import {
+  onObrigacaoNotificacao as onObrigacaoNotificacaoHandler,
+  onSolicitacaoDocumentoNotificacao as onSolicitacaoDocumentoNotificacaoHandler,
+  onDocumentoGedNotificacao as onDocumentoGedNotificacaoHandler,
+  onProcessoNotificacao as onProcessoNotificacaoHandler,
+  lembreteVencimentosDiario as lembreteVencimentosDiarioHandler,
+  sendPushToOffice,
+} from './notifications';
 export const dotMcpBridge = dotMcpBridgeHandler;
 export const dotMcpUpload = dotMcpUploadHandler;
 export const dotMcpCleanupExpiredUploads = dotMcpCleanupExpiredUploadsHandler;
@@ -22,6 +30,11 @@ export const gerarObrigacoesAgendado = g2;
 export const gerarSolicitacoesRecorrentes = gerarSolicitacoesRecorrentesHandler;
 export const gerarSolicitacoesRecorrentesAgendado = gerarSolicitacoesRecorrentesAgendadoHandler;
 export const consultarDadosEmpresaPortal = consultarDadosEmpresaPortalHandler;
+export const onObrigacaoNotificacao = onObrigacaoNotificacaoHandler;
+export const onSolicitacaoDocumentoNotificacao = onSolicitacaoDocumentoNotificacaoHandler;
+export const onDocumentoGedNotificacao = onDocumentoGedNotificacaoHandler;
+export const onProcessoNotificacao = onProcessoNotificacaoHandler;
+export const lembreteVencimentosDiario = lembreteVencimentosDiarioHandler;
 
 
 const db = admin.firestore();
@@ -369,20 +382,41 @@ export const notificarPagamentoCliente = onDocumentUpdated(
       ? 'Cliente'
       : (portalSnap.docs[0].data().nomeEmpresa || 'Cliente');
 
-    // Salva notificaÃ§Ã£o na subcoleÃ§Ã£o do contador
-    await db
-      .collection('usuarios')
-      .doc(contadorUserId)
-      .collection('notificacoes')
-      .add({
-        tipo: 'pagamento_confirmado',
-        titulo: 'Pagamento confirmado',
-        mensagem: `${nomeEmpresa} confirmou o pagamento de ${after.titulo} (${after.competencia}).`,
-        tributoId: event.params.docId,
-        clienteId: after.clienteId,
+    // Salva notificação na subcoleção do contador e na coleção raiz + dispara Push FCM
+    const mensagemPagamento = `${nomeEmpresa} confirmou o pagamento de ${after.titulo} (${after.competencia}).`;
+    await Promise.all([
+      db
+        .collection('usuarios')
+        .doc(contadorUserId)
+        .collection('notificacoes')
+        .add({
+          tipo: 'pagamento_confirmado',
+          titulo: 'Pagamento confirmado',
+          mensagem: mensagemPagamento,
+          tributoId: event.params.docId,
+          clienteId: after.clienteId,
+          lida: false,
+          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        }),
+      db.collection('notificacoes').add({
+        userId: contadorUserId,
+        tipo: 'success',
+        titulo: `Pagamento confirmado · ${nomeEmpresa}`,
+        mensagem: mensagemPagamento,
+        link: 'obrigacoes',
         lida: false,
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      });
+        data: admin.firestore.FieldValue.serverTimestamp(),
+      }),
+      sendPushToOffice(contadorUserId, {
+        title: `Pagamento confirmado · ${nomeEmpresa}`,
+        body: `${after.titulo} (${after.competencia})`,
+        url: 'https://app.calcsistemas.com.br/?page=obrigacoes',
+        tag: `office-tributo-pago-${event.params.docId}`,
+        priority: 'high',
+        page: 'obrigacoes',
+        recordId: event.params.docId,
+      }),
+    ]);
   }
 );
 

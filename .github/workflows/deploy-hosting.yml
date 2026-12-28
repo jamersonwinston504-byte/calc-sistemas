@@ -48,6 +48,7 @@ jobs:
       - name: Gerar .env a partir do app Web do Firebase (calc-ca4f8)
         env:
           MONITOR_FISCAL_URL: ${{ vars.VITE_MONITOR_FISCAL_API_URL }}
+          FIREBASE_VAPID_KEY: ${{ vars.VITE_FIREBASE_VAPID_KEY }}
         run: |
           npx --yes firebase-tools@15 apps:sdkconfig WEB 1:915696640798:web:85d866bfaaf2f8a0f2df0f --json --project calc-ca4f8 | node -e "
             const fs = require('fs');
@@ -79,6 +80,9 @@ jobs:
             ];
             if (process.env.MONITOR_FISCAL_URL) {
               lines.push('VITE_MONITOR_FISCAL_API_URL=' + process.env.MONITOR_FISCAL_URL);
+            }
+            if (process.env.FIREBASE_VAPID_KEY) {
+              lines.push('VITE_FIREBASE_VAPID_KEY=' + process.env.FIREBASE_VAPID_KEY);
             }
             fs.writeFileSync('.env', lines.join('\n') + '\n');
             console.log('Arquivo .env gerado com sucesso para o build.');

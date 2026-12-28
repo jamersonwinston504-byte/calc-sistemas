@@ -28,7 +28,7 @@ const emulatorConfig = {
 // O modo emulator usa configuração totalmente fictícia e não depende de arquivos .env.
 const firebaseConfig = isFirebaseEmulatorMode ? emulatorConfig : productionConfig;
 
-const app = initializeApp(firebaseConfig);
+export const app = initializeApp(firebaseConfig);
 
 export const auth = getAuth(app);
 export const db = isFirebaseEmulatorMode
