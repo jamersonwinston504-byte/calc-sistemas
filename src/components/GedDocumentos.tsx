@@ -354,15 +354,15 @@ export default function GedDocumentos({ clienteId, clienteNome }: Props) {
  <p className="text-[10px] text-slate-400">{formatarTamanho(documento.tamanho)}</p>
  </div>
 
+ {documento.dataVencimento && (
+ <span className="text-[10px] font-medium text-slate-500 tabular-nums shrink-0">
+ Venc. {new Date(documento.dataVencimento + 'T00:00:00').toLocaleDateString('pt-BR')}
+ </span>
+ )}
  {status && (
  <span className={`flex items-center gap-1 text-[9px] font-bold border rounded-full px-2 py-0.5 shrink-0 ${status.cor}`}>
  {status.icon}
  {status.texto}
- </span>
- )}
- {documento.dataVencimento && !status && (
- <span className="text-[9px] text-slate-400 shrink-0">
- {new Date(documento.dataVencimento + 'T00:00:00').toLocaleDateString('pt-BR')}
  </span>
  )}
 
