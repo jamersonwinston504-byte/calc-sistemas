@@ -8,6 +8,19 @@ export interface PersonalData {
   cpf?: string;
 }
 
+export interface EmailNotificationConfig {
+  enabled?: boolean;
+  senderName?: string;
+  replyToEmail?: string;
+  officeAlertEmail?: string;
+  customGreeting?: string;
+  signature?: string;
+  notifyClientNewGuia?: boolean;
+  notifyClientNewSolicitacao?: boolean;
+  notifyOfficeDocReceived?: boolean;
+  notifyOfficePaymentConfirmed?: boolean;
+}
+
 export interface OfficeData {
   companyName: string;
   cnpj: string;
@@ -22,6 +35,7 @@ export interface OfficeData {
   complemento: string;
   regimeContabil?: 'competencia' | 'caixa';
   logo?: string;
+  emailConfig?: EmailNotificationConfig;
 }
 
 export type FormatType = 'moeda' | 'dias' | 'percentual' | 'indice' | 'numero';

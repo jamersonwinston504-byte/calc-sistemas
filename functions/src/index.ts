@@ -19,6 +19,7 @@ import {
   onDocumentoGedNotificacao as onDocumentoGedNotificacaoHandler,
   onProcessoNotificacao as onProcessoNotificacaoHandler,
   lembreteVencimentosDiario as lembreteVencimentosDiarioHandler,
+  enviarEmailNotificacaoTeste as enviarEmailNotificacaoTesteHandler,
   sendPushToOffice,
 } from './notifications';
 export const dotMcpBridge = dotMcpBridgeHandler;
@@ -35,6 +36,7 @@ export const onSolicitacaoDocumentoNotificacao = onSolicitacaoDocumentoNotificac
 export const onDocumentoGedNotificacao = onDocumentoGedNotificacaoHandler;
 export const onProcessoNotificacao = onProcessoNotificacaoHandler;
 export const lembreteVencimentosDiario = lembreteVencimentosDiarioHandler;
+export const enviarEmailNotificacaoTeste = enviarEmailNotificacaoTesteHandler;
 
 
 const db = admin.firestore();
