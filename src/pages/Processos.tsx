@@ -136,9 +136,11 @@ const maskCNPJ = (v: string) => {
 interface ProcessosPageProps {
  onNavigate: (page: Page) => void;
  initialAction?: string;
+ initialProcessoId?: string;
+ onClearInitial?: () => void;
 }
 
-export default function Processos({ onNavigate, initialAction }: ProcessosPageProps) {
+export default function Processos({ onNavigate, initialAction, initialProcessoId, onClearInitial }: ProcessosPageProps) {
  const { currentUser, userData, planStatus } = useAuth();
  const [processos, setProcessos] = useState<Processo[]>([]);
  const [clientes, setClientes] = useState<Cliente[]>([]);
@@ -216,8 +218,20 @@ export default function Processos({ onNavigate, initialAction }: ProcessosPagePr
     if (initialAction === 'new') {
       setEditando(null);
       setShowModal(true);
+      onClearInitial?.();
     }
   }, [initialAction]);
+
+  useEffect(() => {
+    if (!initialProcessoId || processos.length === 0) return;
+    const found = processos.find(p => p.id === initialProcessoId);
+    if (found) {
+      if (found.arquivado) setFiltroStatus('arquivados');
+      setEditando(found);
+      setShowModal(true);
+      onClearInitial?.();
+    }
+  }, [initialProcessoId, processos]);
 
   const processosFiltrados = useMemo(() => {
     return processos.filter(p => {

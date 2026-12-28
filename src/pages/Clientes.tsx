@@ -91,9 +91,12 @@ const clienteVazio = (): Omit<Cliente, 'id' | 'userId' | 'createdAt' | 'updatedA
 
 interface ClientesPageProps {
   onNavigate: (page: Page) => void;
+  initialClienteId?: string;
+  initialAction?: string;
+  onClearInitial?: () => void;
 }
 
-export default function ClientesPage({ onNavigate }: ClientesPageProps) {
+export default function ClientesPage({ onNavigate, initialClienteId, initialAction, onClearInitial }: ClientesPageProps) {
   const { currentUser, userData, planLimiteClientes, planStatus } = useAuth();
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [loading, setLoading] = useState(true);
@@ -173,6 +176,23 @@ export default function ClientesPage({ onNavigate }: ClientesPageProps) {
     setEditando(null);
     setShowModal(true);
   };
+
+  useEffect(() => {
+    if (initialAction === 'new') {
+      handleNovoCliente();
+      onClearInitial?.();
+    }
+  }, [initialAction]);
+
+  useEffect(() => {
+    if (!initialClienteId || clientes.length === 0) return;
+    const found = clientes.find(c => c.id === initialClienteId);
+    if (found) {
+      setAbaStatus((found.status ?? 'ativo') === 'inativo' ? 'inativos' : 'ativos');
+      handleEditar(found);
+      onClearInitial?.();
+    }
+  }, [initialClienteId, clientes]);
 
   const handleDeletar = async () => {
     if (!confirmDelete) return;
