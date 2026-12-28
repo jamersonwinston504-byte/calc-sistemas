@@ -3958,7 +3958,12 @@ function ModeloFormModal({ modelo, userData, onClose }: { modelo: ModeloObrigaca
 
   // Estado para simulação
   const [simCompetencia, setSimCompetencia] = useState('');
-  const [simResultado, setSimResultado] = useState('');
+  const [simResultado, setSimResultado] = useState<{
+    competenciaLabel: string;
+    vencimento: string;
+    ajustado: boolean;
+    meta: string;
+  } | null>(null);
 
   // Funções para Exceções
   const [exMes, setExMes] = useState(1);
@@ -4085,19 +4090,12 @@ function ModeloFormModal({ modelo, userData, onClose }: { modelo: ModeloObrigaca
     const meses = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
     const nomeMesComp = meses[mes - 1];
 
-    setSimResultado(
-      `<div class="space-y-1">
- <p class="text-slate-600 font-medium">Referente à Competência <b>${nomeMesComp}/${ano}</b>:</p>
- <p class="text-[11px] text-slate-900 font-bold flex items-center gap-1.5">
- 📅 Vencimento será em: <span class="text-blue-600 underline">${dV}/${mV}/${yV}</span>
- ${(config.regraDiaNaoUtil && config.regraDiaNaoUtil !== 'corridos_nao_altera') ? '<span class="text-amber-600 text-[9px] font-bold ">(Ajustado conforme a regra de dia não útil)</span>' : ''}
- </p>
- <p class="text-[10px] text-blue-600 font-bold flex items-center gap-1.5 mt-1">
- 🎯 Meta Interna (Final): <span>${dM}/${mM}/${yM}</span>
- <span class="text-[9px] text-slate-400 font-medium">(Prazo para a equipe concluir a obrigação)</span>
- </p>
- </div>`
-    );
+    setSimResultado({
+      competenciaLabel: `${nomeMesComp}/${ano}`,
+      vencimento: `${dV}/${mV}/${yV}`,
+      ajustado: Boolean(config.regraDiaNaoUtil && config.regraDiaNaoUtil !== 'corridos_nao_altera'),
+      meta: `${dM}/${mM}/${yM}`,
+    });
   };
 
   const addExcecao = () => {
@@ -4264,7 +4262,27 @@ function ModeloFormModal({ modelo, userData, onClose }: { modelo: ModeloObrigaca
               </button>
             </div>
             {simResultado && (
-              <div className="rounded-xl border border-blue-100 bg-white px-3 py-2.5 text-sm font-medium text-slate-700" dangerouslySetInnerHTML={{ __html: simResultado }} />
+              <div className="rounded-xl border border-blue-100 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 space-y-1">
+                <p className="text-slate-600 font-medium">
+                  Referente à Competência <b>{simResultado.competenciaLabel}</b>:
+                </p>
+                <p className="text-[11px] text-slate-900 font-bold flex flex-wrap items-center gap-1.5 tabular-nums">
+                  <span>📅 Vencimento será em:</span>
+                  <span className="text-blue-600 underline">{simResultado.vencimento}</span>
+                  {simResultado.ajustado && (
+                    <span className="text-amber-600 text-[9px] font-bold">
+                      (Ajustado conforme a regra de dia não útil)
+                    </span>
+                  )}
+                </p>
+                <p className="text-[10px] text-blue-600 font-bold flex flex-wrap items-center gap-1.5 mt-1 tabular-nums">
+                  <span>🎯 Meta Interna (Final):</span>
+                  <span>{simResultado.meta}</span>
+                  <span className="text-[9px] text-slate-400 font-medium">
+                    (Prazo para a equipe concluir a obrigação)
+                  </span>
+                </p>
+              </div>
             )}
           </div>
 

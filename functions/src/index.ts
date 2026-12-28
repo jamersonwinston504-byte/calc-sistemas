@@ -260,36 +260,46 @@ export const createPortalSession = onCall(async (request) => {
 // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const criarAcessoPortal = onCall(async (request) => {
   if (!request.auth) {
-    throw new HttpsError('unauthenticated', 'UsuÃ¡rio nÃ£o autenticado.');
+    throw new HttpsError('unauthenticated', 'Usuário não autenticado.');
   }
 
-  const contadorUserId = request.auth.uid;
+  const callerUid = request.auth.uid;
+  const callerDoc = await db.collection('usuarios').doc(callerUid).get();
+  const callerOfficeId = String(callerDoc.data()?.officeId || callerUid);
+  const contadorUserId = callerOfficeId;
+
   const { clienteId, senhaTemporaria } = request.data as {
     clienteId: string;
     email: string;
     senhaTemporaria: string;
   };
-  const email = (request.data.email as string).trim().toLowerCase();
+  const email = String(request.data?.email || '').trim().toLowerCase();
 
   if (!clienteId || !email || !senhaTemporaria) {
-    throw new HttpsError('invalid-argument', 'clienteId, email e senhaTemporaria sÃ£o obrigatÃ³rios.');
+    throw new HttpsError('invalid-argument', 'clienteId, email e senhaTemporaria são obrigatórios.');
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new HttpsError('invalid-argument', 'Informe um endereço de e-mail válido.');
   }
 
   if (senhaTemporaria.length < 6) {
-    throw new HttpsError('invalid-argument', 'A senha temporÃ¡ria deve ter pelo menos 6 caracteres.');
+    throw new HttpsError('invalid-argument', 'A senha temporária deve ter pelo menos 6 caracteres.');
   }
 
-  // Busca o cliente para obter nome e CNPJ
+  // Busca o cliente e valida que pertence ao escritório autenticado
   const clienteDoc = await db.collection('clientes').doc(clienteId).get();
   if (!clienteDoc.exists) {
-    throw new HttpsError('not-found', 'Cliente nÃ£o encontrado.');
+    throw new HttpsError('not-found', 'Cliente não encontrado.');
   }
   if (clienteDoc.data()?.userId !== contadorUserId) {
-    throw new HttpsError('permission-denied', 'VocÃª nÃ£o tem permissÃ£o para acessar este cliente.');
+    throw new HttpsError('permission-denied', 'Você não tem permissão para acessar este cliente.');
   }
   const clienteData = clienteDoc.data()!;
+  const nomeEmpresa = String(clienteData.nome_empresa || clienteData.nomeEmpresa || '');
+  const cnpjCliente = String(clienteData.cnpj || '');
 
-  // Verifica se jÃ¡ existe um acesso portal para esse clienteId
+  // Verifica se já existe um acesso portal para esse clienteId no mesmo escritório
   const portalExistente = await db
     .collection('clientes_portal')
     .where('clienteId', '==', clienteId)
@@ -298,9 +308,28 @@ export const criarAcessoPortal = onCall(async (request) => {
     .get();
 
   if (!portalExistente.empty) {
-    // Atualiza email se necessÃ¡rio e retorna o UID existente
     const docExistente = portalExistente.docs[0];
     const uidExistente = docExistente.id;
+
+    // Nunca permitir alterar credenciais de uma conta de contador/usuário interno
+    const usuarioInternoSnap = await db.collection('usuarios').doc(uidExistente).get();
+    if (usuarioInternoSnap.exists) {
+      throw new HttpsError('permission-denied', 'Esta conta pertence a um usuário interno e não pode ser alterada por este fluxo.');
+    }
+
+    // Se o e-mail mudou, verifica se o novo e-mail já pertence a outra conta
+    if (docExistente.data()?.email !== email) {
+      try {
+        const existingByEmail = await admin.auth().getUserByEmail(email);
+        if (existingByEmail.uid !== uidExistente) {
+          throw new HttpsError('already-exists', 'Este e-mail já está em uso por outra conta.');
+        }
+      } catch (err: any) {
+        if (err instanceof HttpsError) throw err;
+        if (err.code !== 'auth/user-not-found') throw err;
+      }
+    }
+
     try {
       await admin.auth().updateUser(uidExistente, { email, password: senhaTemporaria });
       await db.collection('clientes_portal').doc(uidExistente).update({
@@ -309,37 +338,88 @@ export const criarAcessoPortal = onCall(async (request) => {
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       });
     } catch (err: any) {
-      // Se o UID nÃ£o existe mais no Auth, recria
       if (err.code !== 'auth/user-not-found') throw err;
     }
     return { uid: uidExistente, criado: false };
   }
 
-  // Cria novo usuÃ¡rio no Firebase Auth
+  // Cria novo usuário no Firebase Auth ou vincula de forma segura a um acesso portal do MESMO escritório
   let authUser: admin.auth.UserRecord;
+  let vinculandoExistenteDoMesmoEscritorio = false;
   try {
     authUser = await admin.auth().createUser({
       email,
       password: senhaTemporaria,
-      displayName: clienteData.nome_empresa || clienteData.nomeEmpresa || '',
+      displayName: nomeEmpresa,
     });
   } catch (err: any) {
     if (err.code === 'auth/email-already-exists') {
-      // Vincula ao usuÃ¡rio existente
       authUser = await admin.auth().getUserByEmail(email);
-      await admin.auth().updateUser(authUser.uid, { password: senhaTemporaria });
+
+      // Bloqueia tomada de conta de qualquer contador/admin ou usuário fora deste escritório
+      const [usuarioSnap, portalDocSnap] = await Promise.all([
+        db.collection('usuarios').doc(authUser.uid).get(),
+        db.collection('clientes_portal').doc(authUser.uid).get(),
+      ]);
+
+      if (usuarioSnap.exists) {
+        throw new HttpsError(
+          'already-exists',
+          'Este e-mail pertence a uma conta de escritório/contador e não pode ser usado no Portal do Cliente.'
+        );
+      }
+
+      if (!portalDocSnap.exists || portalDocSnap.data()?.contadorUserId !== contadorUserId) {
+        throw new HttpsError(
+          'permission-denied',
+          'Este e-mail já está associado a outra conta. Utilize um e-mail diferente para este cliente.'
+        );
+      }
+
+      // Mesmo escritório vinculando mais uma empresa ao mesmo login de cliente (sem sobrescrever senha de terceiros)
+      vinculandoExistenteDoMesmoEscritorio = true;
     } else {
       throw err;
     }
   }
 
-  // Cria o documento de mapeamento no Firestore
+  if (vinculandoExistenteDoMesmoEscritorio) {
+    const portalRef = db.collection('clientes_portal').doc(authUser.uid);
+    const currentSnap = await portalRef.get();
+    const currentData = currentSnap.data() || {};
+    const existingIds = new Set<string>(
+      Array.isArray(currentData.clienteIds) ? currentData.clienteIds.filter((v: unknown) => typeof v === 'string') : []
+    );
+    if (typeof currentData.clienteId === 'string' && currentData.clienteId) {
+      existingIds.add(currentData.clienteId);
+    }
+    existingIds.add(clienteId);
+
+    const existingEmpresas = Array.isArray(currentData.empresas) ? [...currentData.empresas] : [];
+    if (!existingEmpresas.some((e: any) => e?.clienteId === clienteId)) {
+      existingEmpresas.push({ clienteId, nomeEmpresa, cnpj: cnpjCliente });
+    }
+
+    await portalRef.set(
+      {
+        clienteIds: Array.from(existingIds),
+        empresas: existingEmpresas,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+    return { uid: authUser.uid, criado: false };
+  }
+
+  // Cria o documento de mapeamento no Firestore para o novo cliente
   await db.collection('clientes_portal').doc(authUser.uid).set({
     clienteId,
+    clienteIds: [clienteId],
+    empresas: [{ clienteId, nomeEmpresa, cnpj: cnpjCliente }],
     contadorUserId,
     email,
-    nomeEmpresa: clienteData.nome_empresa || clienteData.nomeEmpresa || '',
-    cnpj: clienteData.cnpj || '',
+    nomeEmpresa,
+    cnpj: cnpjCliente,
     primeiroAcesso: true,
     createdAt: admin.firestore.FieldValue.serverTimestamp(),
     updatedAt: admin.firestore.FieldValue.serverTimestamp(),
