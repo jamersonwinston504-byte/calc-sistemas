@@ -1653,7 +1653,7 @@ export default function ObrigacoesPage({
       <div className="flex flex-col lg:flex-row gap-5">
         {/* Sidebar Lateral (Desktop) */}
         {isPainelOperacional && (
-          <div className="hidden lg:flex w-[268px] flex-col gap-5 shrink-0">
+          <div className="hidden lg:flex w-[288px] xl:w-[316px] 2xl:w-[336px] flex-col gap-5 shrink-0">
             {/* Bloco Agenda / Mini Calendário */}
             <div className="m3-card p-5">
               <div className="flex items-center justify-between mb-3 px-0.5">
@@ -2322,13 +2322,13 @@ function FluxoView({
                   </button>
                 </th>
                 <SortHeader sortKey="titulo" className="px-2 py-3.5">Obrigação / Cliente</SortHeader>
-                <SortHeader sortKey="status" className="px-2 py-3.5 w-[104px]">Status</SortHeader>
-                <SortHeader sortKey="responsavel" className="px-2 py-3.5 w-[98px]">Responsável</SortHeader>
-                <SortHeader sortKey="competencia" className="px-2 py-3.5 w-[88px]">Competência</SortHeader>
-                <SortHeader sortKey="vencimento" className="px-2 py-3.5 w-[98px]">Vencimento</SortHeader>
-                <SortHeader sortKey="meta" className="px-2 py-3.5 w-[96px] hidden min-[1360px]:table-cell">Meta interna</SortHeader>
-                <SortHeader sortKey="prioridade" className="px-2 py-3.5 w-[84px] hidden min-[1440px]:table-cell">Prioridade</SortHeader>
-                <th className="pl-2 pr-4 py-3.5 w-[72px] text-[11px] font-semibold text-[#5F6368] text-right">Ações</th>
+                <SortHeader sortKey="status" className="px-2.5 py-3.5 w-[108px] 2xl:w-[124px]">Status</SortHeader>
+                <SortHeader sortKey="responsavel" className="px-2.5 py-3.5 w-[102px] 2xl:w-[124px]">Responsável</SortHeader>
+                <SortHeader sortKey="competencia" className="px-2.5 py-3.5 w-[94px] 2xl:w-[112px]">Competência</SortHeader>
+                <SortHeader sortKey="vencimento" className="px-2.5 py-3.5 w-[104px] 2xl:w-[120px]">Vencimento</SortHeader>
+                <SortHeader sortKey="meta" className="px-2.5 py-3.5 w-[102px] 2xl:w-[118px] hidden min-[1420px]:table-cell">Meta interna</SortHeader>
+                <SortHeader sortKey="prioridade" className="px-2.5 py-3.5 w-[90px] 2xl:w-[104px] hidden 2xl:table-cell">Prioridade</SortHeader>
+                <th className="pl-2 pr-4 py-3.5 w-[76px] 2xl:w-[88px] text-[11px] font-semibold text-[#5F6368] text-right">Ações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#f1f5f9]">
@@ -2440,39 +2440,39 @@ function FluxoView({
                           })()}
                         </div>
                       </td>
-                      <td className="px-2 py-3.5 align-middle">
+                      <td className="px-2.5 py-3.5 align-middle">
                         <span className={`inline-flex items-center justify-center px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap ${status.bg} ${status.cor}`}>
                           {status.label}
                         </span>
                       </td>
-                      <td className="px-2 py-3.5 align-middle min-w-0">
+                      <td className="px-2.5 py-3.5 align-middle min-w-0">
                         <span title={responsavel?.nome || 'Equipe'} className="block truncate text-xs font-medium text-[var(--m3-on-surface-variant)]">
                           {responsavel?.nome || 'Equipe'}
                         </span>
                       </td>
-                      <td className="px-2 py-3.5 align-middle">
+                      <td className="px-2.5 py-3.5 align-middle">
                         <span className="inline-flex items-center rounded-full bg-[var(--m3-surface-low)] px-2.5 py-1 text-[11px] font-semibold text-[var(--m3-on-surface-variant)] tabular-nums whitespace-nowrap">
                           {formatCompetenciaMesAno(t.mesCompetencia)}
                         </span>
                       </td>
-                      <td className="px-2 py-3.5 align-middle">
+                      <td className="px-2.5 py-3.5 align-middle">
                         <div className="flex flex-col">
                           <span className={`text-xs font-semibold tabular-nums whitespace-nowrap ${isVenc ? 'text-[var(--m3-error)]' : vHoje ? 'text-[#B06000]' : 'text-[var(--m3-on-surface)]'}`}>
                             {formatDate(t.dataVencimento) || 'S/ Data'}
                           </span>
                           {t.dataMeta && (
-                            <span className={`min-[1360px]:hidden text-[10px] font-medium tabular-nums whitespace-nowrap ${isForaMeta(t) ? 'text-[var(--m3-success)]' : 'text-[#5F6368]'}`}>
+                            <span className={`min-[1420px]:hidden text-[10px] font-medium tabular-nums whitespace-nowrap ${isForaMeta(t) ? 'text-[var(--m3-success)]' : 'text-[#5F6368]'}`}>
                               Meta {formatDate(t.dataMeta)}
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="px-2 py-3.5 align-middle hidden min-[1360px]:table-cell">
+                      <td className="px-2.5 py-3.5 align-middle hidden min-[1420px]:table-cell">
                         <span className={`text-xs font-medium tabular-nums whitespace-nowrap ${isForaMeta(t) ? 'text-[var(--m3-success)]' : 'text-[#5F6368]'}`}>
                           {t.dataMeta ? formatDate(t.dataMeta) : '--'}
                         </span>
                       </td>
-                      <td className="px-2 py-3.5 align-middle hidden min-[1440px]:table-cell">
+                      <td className="px-2.5 py-3.5 align-middle hidden 2xl:table-cell">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${prio.cor}`}>
                           {prio.label}
                         </span>
