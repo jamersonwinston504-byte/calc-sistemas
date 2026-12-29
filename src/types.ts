@@ -371,6 +371,9 @@ export interface Obrigacao {
  geraGuiaPagamento?: boolean;
  linkDocumento?: string; // Link para download da guia
  valorApurado?: number;
+ valorPrincipal?: number;
+ valorMulta?: number;
+ valorJuros?: number;
  
  // Novos campos das Imagens 2, 3 e 4
  entregaFisica?: boolean;

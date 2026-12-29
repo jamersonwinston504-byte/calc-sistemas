@@ -989,6 +989,10 @@ export default function ObrigacoesPage({
     justificativaSemMovimento?: string;
     tipoDocumento?: string;
     valorTotal?: number;
+    valorPrincipal?: number;
+    valorMulta?: number;
+    valorJuros?: number;
+    dataVencimento?: string;
     infoAdicionalPortal?: string;
     exibirPortalCliente?: boolean;
     competencia?: string;
@@ -1003,7 +1007,22 @@ export default function ObrigacoesPage({
 
     const responsavel = funcionarios.find(f => f.id === obrigacaoParaFinalizar.responsavelId);
     const responsavelNome = responsavel ? responsavel.nome : 'Equipe Calc';
-    const { valorTotal, ...restData } = data;
+    const { valorTotal, valorPrincipal, valorMulta, valorJuros, dataVencimento, ...restData } = data;
+    const solicitacaoPendente = getSolicitacaoAtualizacaoGuiaPendente(obrigacaoParaFinalizar);
+    const temAcrescimo = (valorMulta || 0) > 0 || (valorJuros || 0) > 0;
+    const vencimentoFinal = dataVencimento || obrigacaoParaFinalizar.dataVencimento;
+
+    const historicoAtualizado = (solicitacaoPendente || temAcrescimo)
+      ? [
+          ...(obrigacaoParaFinalizar.historico || []),
+          {
+            tipo: 'reemissao_guia',
+            data: agora,
+            autor: user.displayName || user.email || 'Escritório',
+            texto: `Guia finalizada${temAcrescimo ? ' com multa/juros' : ''}: Total R$ ${(valorTotal || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}${temAcrescimo ? ` (Principal R$ ${(valorPrincipal || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} · Multa R$ ${(valorMulta || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} · Juros R$ ${(valorJuros || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })})` : ''}${vencimentoFinal ? ` | Vencimento: ${vencimentoFinal.split('-').reverse().join('/')}` : ''}`,
+          },
+        ]
+      : undefined;
 
     const payload = removeUndefinedFields({
       status: 'concluido' as ObrigacaoStatus,
@@ -1013,6 +1032,28 @@ export default function ObrigacoesPage({
       idProtocolo,
       responsavelNome,
       valorApurado: valorTotal,
+      valorPrincipal: valorPrincipal && valorPrincipal > 0 ? valorPrincipal : undefined,
+      valorMulta: valorMulta && valorMulta > 0 ? valorMulta : undefined,
+      valorJuros: valorJuros && valorJuros > 0 ? valorJuros : undefined,
+      dataVencimento: dataVencimento || undefined,
+      ...(temAcrescimo || solicitacaoPendente
+        ? {
+            foiReemitida: true,
+            tipoEnvioPortal: temAcrescimo ? 'multa_juros' : undefined,
+            lidoEm: '',
+          }
+        : {}),
+      ...(solicitacaoPendente
+        ? {
+            solicitacaoAtualizacaoGuia: {
+              ...solicitacaoPendente,
+              status: 'atendida' as const,
+              atendidoEm: agora,
+              atendidoPor: user.displayName || user.email || 'Escritório',
+            },
+          }
+        : {}),
+      ...(historicoAtualizado ? { historico: historicoAtualizado } : {}),
       ...(restData as any)
     }) as Partial<Obrigacao>;
 
@@ -4770,10 +4811,36 @@ function ObrigacaoFormModal({ obrigacao, dataInicial, modeloInicial, clientes, f
   );
 }
 
-// ── Modal: Detalhes da Obrigação (Estilo Nibo) ──────────────────
+function formatarMoedaCampo(valor?: number): string {
+  if (typeof valor !== 'number' || !Number.isFinite(valor) || valor <= 0) return '';
+  return valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function aplicarMascaraMoeda(val: string): string {
+  const numeric = val.replace(/\D/g, '');
+  if (!numeric) return '';
+  return (parseFloat(numeric) / 100).toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function parseMoedaCampo(val: string): number {
+  if (!val) return 0;
+  const parsed = parseFloat(val.replace(/\./g, '').replace(',', '.'));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function isObrigacaoEmAtrasoHoje(dataVencimento?: string): boolean {
+  if (!dataVencimento || !/^\d{4}-\d{2}-\d{2}/.test(dataVencimento)) return false;
+  const hojeIso = new Date().toLocaleDateString('en-CA');
+  return dataVencimento.slice(0, 10) < hojeIso;
+}
+
+// ── Modal: Detalhes da Obrigação (Google Workspace / M3) ──────────────────
 function ModalObrigacaoDetalhes({
   obrigacao, onClose, onEdit, onStatusChange, onFinalizar, onUpdate,
-  clientes, funcionarios, tags, modelos, userData
+  clientes, funcionarios, tags: _tags, modelos, userData
 }: {
   obrigacao: Obrigacao; onClose: () => void; onEdit: () => void;
   onStatusChange: (id: string, s: ObrigacaoStatus) => void;
@@ -4787,10 +4854,13 @@ function ModalObrigacaoDetalhes({
   const modeloOrigem = obrigacao.modeloId ? modelos.find(m => m.id === obrigacao.modeloId) : null;
   const status = COLUNAS.find(c => c.id === obrigacao.status) || COLUNAS[0];
   const prio = PRIORIDADES.find(p => p.id === obrigacao.prioridade) || PRIORIDADES[1];
-  const { isModuloBloqueado: checkModulo } = useAuth();
+  const { isModuloBloqueado: checkModulo, currentUser } = useAuth();
+
+  const solicitacaoPendente = getSolicitacaoAtualizacaoGuiaPendente(obrigacao);
+  const emAtraso = isObrigacaoEmAtrasoHoje(obrigacao.dataVencimento);
+  const valorPrincipalInicial = obrigacao.valorPrincipal ?? obrigacao.valorApurado;
 
   // --- Lógica de Entrega Integrada ---
-  const { currentUser } = useAuth();
   const [exibirEntrega, setExibirEntrega] = useState(false);
   const [reemitindo, setReemitindo] = useState(false);
   const [opcao, setOpcao] = useState<'movimento' | 'sem_movimento'>(obrigacao.tipoObrigacao === 'Pagamento' ? 'movimento' : 'sem_movimento');
@@ -4801,12 +4871,21 @@ function ModalObrigacaoDetalhes({
   const [entregaErro, setEntregaErro] = useState('');
 
   const [tipoDocumento, setTipoDocumento] = useState<string>('declaracao');
-  const [valorTotal, setValorTotal] = useState<string>(obrigacao.valorApurado?.toString() || '');
+  const [valorTotal, setValorTotal] = useState<string>(() => formatarMoedaCampo(valorPrincipalInicial));
+  const [valorMulta, setValorMulta] = useState<string>(() => formatarMoedaCampo(obrigacao.valorMulta));
+  const [valorJuros, setValorJuros] = useState<string>(() => formatarMoedaCampo(obrigacao.valorJuros));
+  const [incluirAcrescimos, setIncluirAcrescimos] = useState<boolean>(
+    () => Boolean(emAtraso || solicitacaoPendente || (obrigacao.valorMulta || 0) > 0 || (obrigacao.valorJuros || 0) > 0)
+  );
   const [competencia, setCompetencia] = useState<string>('');
   const [exibirPortal, setExibirPortal] = useState(true);
   const [infoAdicional, setInfoAdicional] = useState('');
-  const [novoVencimento, setNovoVencimento] = useState(obrigacao.dataVencimento || '');
-  const [tipoAtualizacaoPortal, setTipoAtualizacaoPortal] = useState<'correcao' | 'complementar' | 'multa_juros'>('correcao');
+  const [novoVencimento, setNovoVencimento] = useState<string>(
+    solicitacaoPendente?.novaDataPagamento || obrigacao.dataVencimento || ''
+  );
+  const [tipoAtualizacaoPortal, setTipoAtualizacaoPortal] = useState<'correcao' | 'complementar' | 'multa_juros'>(
+    solicitacaoPendente ? 'multa_juros' : 'correcao'
+  );
   const [observacaoAtualizacao, setObservacaoAtualizacao] = useState('');
   const documentoSemValorTributo = isTipoDocumentoSemValorTributo(tipoDocumento);
   // Concluir internamente não significa que houve protocolo, envio ou documento
@@ -4826,7 +4905,7 @@ function ModalObrigacaoDetalhes({
     }
 
     const t = obrigacao.titulo.toLowerCase();
-    if (t.includes('fgts') || t.includes('inss') || t.includes('das') || t.includes('pis') || t.includes('cofins') || t.includes('guia') || t.includes('imposto')) {
+    if (t.includes('fgts') || t.includes('inss') || t.includes('das') || t.includes('pis') || t.includes('cofins') || t.includes('guia') || t.includes('imposto') || t.includes('darf') || t.includes('iss') || t.includes('icms') || obrigacao.tipoObrigacao === 'Pagamento') {
       setTipoDocumento('guia');
       setOpcao('movimento');
     } else if (t.includes('folha') || t.includes('pagamento') || t.includes('pro-labore')) {
@@ -4841,14 +4920,29 @@ function ModalObrigacaoDetalhes({
       setTipoDocumento('declaracao');
       setValorTotal('');
     }
+
+    const sol = getSolicitacaoAtualizacaoGuiaPendente(obrigacao);
+    setValorTotal(formatarMoedaCampo(obrigacao.valorPrincipal ?? obrigacao.valorApurado));
+    setValorMulta(formatarMoedaCampo(obrigacao.valorMulta));
+    setValorJuros(formatarMoedaCampo(obrigacao.valorJuros));
+    setNovoVencimento(sol?.novaDataPagamento || obrigacao.dataVencimento || '');
+    setIncluirAcrescimos(
+      Boolean(isObrigacaoEmAtrasoHoje(obrigacao.dataVencimento) || sol || (obrigacao.valorMulta || 0) > 0 || (obrigacao.valorJuros || 0) > 0)
+    );
   }, [obrigacao.id]);
 
-  const handleValorChange = (val: string) => {
-    let numeric = val.replace(/\D/g, '');
-    if (numeric === '') { setValorTotal(''); return; }
-    const valNum = parseFloat(numeric) / 100;
-    setValorTotal(valNum.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-  };
+  const handleValorChange = (val: string) => setValorTotal(aplicarMascaraMoeda(val));
+  const handleMultaChange = (val: string) => setValorMulta(aplicarMascaraMoeda(val));
+  const handleJurosChange = (val: string) => setValorJuros(aplicarMascaraMoeda(val));
+
+  const principalNum = parseMoedaCampo(valorTotal);
+  const multaNum = (!documentoSemValorTributo && incluirAcrescimos) ? parseMoedaCampo(valorMulta) : 0;
+  const jurosNum = (!documentoSemValorTributo && incluirAcrescimos) ? parseMoedaCampo(valorJuros) : 0;
+  const totalGuiaFinalizar = Number((principalNum + multaNum + jurosNum).toFixed(2));
+
+  const multaReemissaoNum = (tipoAtualizacaoPortal === 'multa_juros' || incluirAcrescimos) ? parseMoedaCampo(valorMulta) : 0;
+  const jurosReemissaoNum = (tipoAtualizacaoPortal === 'multa_juros' || incluirAcrescimos) ? parseMoedaCampo(valorJuros) : 0;
+  const totalGuiaReemissao = Number((principalNum + multaReemissaoNum + jurosReemissaoNum).toFixed(2));
 
   const handleFinalizarEProtocolar = async () => {
     setCarregando(true);
@@ -4878,15 +4972,17 @@ function ModalObrigacaoDetalhes({
         });
       }
 
-      const valNum = parseFloat(valorTotal.replace(/\./g, '').replace(',', '.'));
-
       if (onFinalizar) {
         await onFinalizar({
           linkDocumento: linkDoc || undefined,
           semMovimento: opcao === 'sem_movimento',
           justificativaSemMovimento: opcao === 'sem_movimento' ? justificativa : undefined,
           tipoDocumento,
-          valorTotal: valNum || 0,
+          valorTotal: documentoSemValorTributo ? 0 : totalGuiaFinalizar,
+          valorPrincipal: documentoSemValorTributo ? 0 : principalNum,
+          valorMulta: documentoSemValorTributo ? 0 : multaNum,
+          valorJuros: documentoSemValorTributo ? 0 : jurosNum,
+          dataVencimento: incluirAcrescimos && novoVencimento ? novoVencimento : undefined,
           competencia,
           exibirPortalCliente: exibirPortal,
           infoAdicionalPortal: infoAdicional || undefined
@@ -4930,7 +5026,8 @@ function ModalObrigacaoDetalhes({
         );
       });
 
-      const valNum = parseFloat(valorTotal.replace(/\./g, '').replace(',', '.'));
+      const valNum = totalGuiaReemissao;
+      const temAcrescimo = multaReemissaoNum > 0 || jurosReemissaoNum > 0;
       const tipoLabel = tipoAtualizacaoPortal === 'correcao'
         ? 'Correção de arquivo'
         : tipoAtualizacaoPortal === 'complementar'
@@ -4974,23 +5071,25 @@ function ModalObrigacaoDetalhes({
         return;
       }
 
-      // Criar entrada no histórico de guias
       const historicoAntigo = obrigacao.historicoGuias || [];
       const novaGuiaHistorico = {
         url: obrigacao.linkDocumento || '',
-        path: obrigacao.linkDocumento || '', // Simplificado para o contexto
+        path: obrigacao.linkDocumento || '',
         valor: obrigacao.valorApurado || 0,
         vencimento: obrigacao.dataVencimento || '',
         dataUpload: obrigacao.concluidoEm || new Date().toISOString(),
         autor: userData?.nome || 'Sistema'
       };
 
-      const solicitacaoPendente = getSolicitacaoAtualizacaoGuiaPendente(obrigacao);
+      const solAtual = getSolicitacaoAtualizacaoGuiaPendente(obrigacao);
       const agoraReemissao = new Date().toISOString();
 
       await onUpdate(obrigacao.id, {
         linkDocumento: linkDoc,
         valorApurado: valNum,
+        valorPrincipal: principalNum > 0 ? principalNum : undefined,
+        valorMulta: multaReemissaoNum > 0 ? multaReemissaoNum : 0,
+        valorJuros: jurosReemissaoNum > 0 ? jurosReemissaoNum : 0,
         dataVencimento: novoVencimento,
         exibirPortalCliente: true,
         tipoEnvioPortal: tipoAtualizacaoPortal,
@@ -4998,10 +5097,10 @@ function ModalObrigacaoDetalhes({
         infoAdicionalPortal: observacao,
         foiReemitida: true,
         lidoEm: '',
-        ...(solicitacaoPendente
+        ...(solAtual
           ? {
               solicitacaoAtualizacaoGuia: {
-                ...solicitacaoPendente,
+                ...solAtual,
                 status: 'atendida',
                 atendidoEm: agoraReemissao,
                 atendidoPor: userData?.nome || 'Escritório',
@@ -5015,7 +5114,7 @@ function ModalObrigacaoDetalhes({
             tipo: 'reemissao_guia',
             data: agoraReemissao,
             autor: userData?.nome || 'Sistema',
-            texto: `${tipoLabel}: arquivo atualizado no Portal do Cliente. Valor: R$ ${(valNum || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} | Vencimento: ${novoVencimento ? novoVencimento.split('-').reverse().join('/') : 'S/ Data'}`
+            texto: `${tipoLabel}: arquivo atualizado no Portal do Cliente. Total: R$ ${(valNum || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}${temAcrescimo ? ` (Principal R$ ${principalNum.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} · Multa R$ ${multaReemissaoNum.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} · Juros R$ ${jurosReemissaoNum.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})` : ''} | Vencimento: ${novoVencimento ? novoVencimento.split('-').reverse().join('/') : 'S/ Data'}`
           }
         ]
       });
@@ -5039,11 +5138,11 @@ function ModalObrigacaoDetalhes({
           {
             data: agora,
             autor: userData?.nome || 'Sistema',
-            texto: 'Obrigacao reenviada ao Portal do Cliente.'
+            texto: 'Obrigação reenviada ao Portal do Cliente.'
           }
         ]
       });
-      toast.success('Obrigacao reenviada para o Portal do Cliente.');
+      toast.success('Obrigação reenviada para o Portal do Cliente.');
     } catch (err) {
       setEntregaErro('Erro ao reenviar para o portal. Tente novamente.');
     } finally {
@@ -5051,62 +5150,79 @@ function ModalObrigacaoDetalhes({
     }
   };
 
+  const fieldInputCls =
+    'w-full h-10 rounded-md bg-[var(--m3-surface-low)] border border-transparent px-3.5 text-sm font-medium text-[var(--m3-on-surface)] outline-none transition-all focus:bg-white focus:border-[var(--m3-primary)]/40 focus:ring-2 focus:ring-[var(--m3-primary)]/15';
+
+  const moneyBoxCls =
+    'flex items-center gap-2 h-10 rounded-md bg-[var(--m3-surface-low)] border border-transparent px-3.5 transition-all focus-within:bg-white focus-within:border-[var(--m3-primary)]/40 focus-within:ring-2 focus-within:ring-[var(--m3-primary)]/15';
+
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[250] flex items-center justify-end"
+      className="fixed inset-0 bg-slate-900/45 backdrop-blur-[2px] z-[250] flex items-center justify-end"
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
 
       <motion.div initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
-        transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-        className="w-full max-w-2xl h-full bg-slate-50 shadow-2xl flex flex-col overflow-hidden"
+        transition={{ type: 'spring', damping: 28, stiffness: 240 }}
+        className="w-full max-w-2xl h-full bg-[var(--m3-surface)] shadow-2xl flex flex-col overflow-hidden"
         onClick={e => e.stopPropagation()}>
 
-        {/* Header Superior Premium */}
-        <div className="bg-white/80 backdrop-blur-md sticky top-0 z-30 border-b border-slate-100 px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        {/* Header Superior M3 */}
+        <div className="bg-white sticky top-0 z-30 border-b border-[#eef2f6] px-6 py-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <button
+              type="button"
               onClick={onClose}
-              className="w-10 h-10 flex items-center justify-center hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-600 transition-all active:scale-90"
+              className="w-9 h-9 flex items-center justify-center hover:bg-[var(--m3-surface-low)] rounded-full text-[var(--m3-on-surface-variant)] transition-colors"
+              title="Fechar"
             >
-              <ArrowRight size={22} />
+              <ArrowRight size={19} />
             </button>
-            <div className="h-4 w-[1px] bg-slate-200 mx-1" />
+            <div className="h-5 w-px bg-[#eef2f6]" />
 
             <div className="flex flex-col">
-              <span className="text-[9px] font-bold text-slate-400 leading-none mb-1">Status da Obrigação</span>
+              <span className="text-[11px] font-medium text-[#5F6368] leading-none mb-1">Status da obrigação</span>
               <select
                 value={obrigacao.status}
                 onChange={(e) => onStatusChange(obrigacao.id, e.target.value as ObrigacaoStatus)}
-                className={`px-3 py-1 rounded-lg text-[10px] font-bold border-none outline-none cursor-pointer transition-all hover:brightness-95 appearance-none ${status.bg} ${status.cor} shadow-sm`}
+                className={`px-3 py-1 rounded-full text-xs font-semibold border-0 outline-none cursor-pointer transition-all hover:brightness-95 appearance-none ${status.bg} ${status.cor}`}
               >
                 {COLUNAS.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
               </select>
             </div>
 
             {obrigacao.idProtocolo && (
-              <div className="h-4 w-[1px] bg-slate-200 mx-1" />
-            )}
-
-            {obrigacao.idProtocolo && (
-              <div className="flex flex-col">
-                <span className="text-[9px] font-bold text-slate-400 leading-none mb-1">Protocolo Ativos</span>
-                <div
-                  onClick={() => {
-                    navigator.clipboard.writeText(obrigacao.idProtocolo || '');
-                    toast.success('Protocolo copiado!');
-                  }}
-                  className="flex items-center gap-2 px-3 py-1 rounded-lg bg-slate-900 text-blue-400 cursor-pointer hover:bg-black transition-all shadow-md active:scale-95 group font-mono"
-                >
-                  <Copy size={12} className="group-hover:scale-110 transition-transform" />
-                  <span className="text-[10px] font-bold ">{obrigacao.idProtocolo}</span>
+              <>
+                <div className="h-5 w-px bg-[#eef2f6]" />
+                <div className="flex flex-col min-w-0">
+                  <span className="text-[11px] font-medium text-[#5F6368] leading-none mb-1">Protocolo</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(obrigacao.idProtocolo || '');
+                      toast.success('Protocolo copiado!');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--m3-surface-low)] text-[var(--m3-on-surface)] hover:bg-[var(--m3-primary-container)] hover:text-[var(--m3-on-primary-container)] transition-colors text-xs font-semibold tabular-nums"
+                    title="Copiar número do protocolo"
+                  >
+                    <Copy size={12} />
+                    <span className="truncate max-w-[160px]">{obrigacao.idProtocolo}</span>
+                  </button>
                 </div>
-              </div>
+              </>
             )}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onEdit}
+              className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-[var(--m3-surface-low)] hover:bg-[var(--m3-surface-container)] text-[var(--m3-on-surface-variant)] text-xs font-semibold transition-colors"
+            >
+              Editar
+            </button>
             {obrigacao.status === 'concluido' && possuiProtocolo && (
               <button
+                type="button"
                 onClick={() => {
                   const obrigacaoComResponsavel = {
                     ...obrigacao,
@@ -5114,7 +5230,7 @@ function ModalObrigacaoDetalhes({
                   };
                   gerarProtocoloEntregaPDF(obrigacaoComResponsavel, cliente?.nome_empresa || '');
                 }}
-                className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold transition-all shadow-xl shadow-blue-100"
+                className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-[var(--m3-primary)] hover:bg-[var(--m3-primary-hover)] text-white text-xs font-semibold transition-colors"
               >
                 Gerar PDF
               </button>
@@ -5122,171 +5238,175 @@ function ModalObrigacaoDetalhes({
           </div>
         </div>
 
-        {/* Abas de Navegação (Produtividade) */}
-        <div className="flex bg-white px-8 border-b border-slate-100">
+        {/* Abas de Navegação M3 */}
+        <div className="flex bg-white px-6 border-b border-[#eef2f6] gap-2">
           <button
+            type="button"
             onClick={() => setExibirEntrega(false)}
-            className={`px-4 py-4 text-[10px] font-bold relative transition-all ${!exibirEntrega ? 'text-blue-600' : 'text-slate-400 hover:text-slate-600'}`}
+            className={`px-4 py-3 text-xs font-semibold relative transition-colors ${!exibirEntrega ? 'text-[var(--m3-primary)]' : 'text-[#5F6368] hover:text-[var(--m3-on-surface)]'}`}
           >
-            Dados da Obrigação
-            {!exibirEntrega && <motion.div layoutId="tab-underline" className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-full" />}
+            Dados da obrigação
+            {!exibirEntrega && <motion.div layoutId="tab-underline" className="absolute bottom-0 left-3 right-3 h-0.5 bg-[var(--m3-primary)] rounded-full" />}
           </button>
           <button
+            type="button"
             onClick={() => setExibirEntrega(true)}
-            className={`px-4 py-4 text-[10px] font-bold relative transition-all ${exibirEntrega ? 'text-blue-600' : 'text-slate-400 hover:text-slate-600'}`}
+            className={`px-4 py-3 text-xs font-semibold relative transition-colors ${exibirEntrega ? 'text-[var(--m3-primary)]' : 'text-[#5F6368] hover:text-[var(--m3-on-surface)]'}`}
           >
-            {obrigacao.status === 'concluido' ? (possuiProtocolo ? 'Visualizar Protocolo' : 'Conclusão interna') : 'Conclusão e Entrega'}
-            {exibirEntrega && <motion.div layoutId="tab-underline" className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-full" />}
+            {obrigacao.status === 'concluido' ? (possuiProtocolo ? 'Protocolo e guia' : 'Conclusão interna') : 'Conclusão e entrega'}
+            {exibirEntrega && <motion.div layoutId="tab-underline" className="absolute bottom-0 left-3 right-3 h-0.5 bg-[var(--m3-primary)] rounded-full" />}
           </button>
         </div>
 
         {/* Conteúdo Principal Scrollable */}
-        <div className="flex-1 overflow-y-auto p-6 md:p-8 bg-slate-50/50 space-y-6">
+        <div className="flex-1 overflow-y-auto p-6 space-y-5">
 
           {!exibirEntrega ? (
             /* CONTEÚDO 1: DETALHES GERAIS */
-            <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-400">
-              <div className="space-y-1">
-                <h2 className="text-xl font-bold text-slate-800 leading-tight">{obrigacao.titulo}</h2>
-                <div className="flex items-center gap-2">
-                  <span className="text-[9px] font-bold px-2 py-0.5 bg-blue-50 text-blue-600 rounded-lg ">
-                    {cliente?.nome_empresa || 'Cliente Não Identificado'}
+            <div className="space-y-5 animate-in fade-in slide-in-from-bottom-2 duration-300">
+              <div className="space-y-2">
+                <h2 className="text-xl font-semibold text-[var(--m3-on-surface)] leading-snug">{obrigacao.titulo}</h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center rounded-full bg-[var(--m3-primary-container)]/70 px-3 py-1 text-xs font-medium text-[var(--m3-on-primary-container)]">
+                    {cliente?.nome_empresa || 'Cliente não identificado'}
                   </span>
                   {obrigacao.foiReemitida && (
-                    <>
-                      <span className="text-slate-300">•</span>
-                      <span className="text-[9px] font-bold bg-amber-500 text-white px-2 py-0.5 rounded-full flex items-center gap-1 italic shadow-sm ">
-                        Reemitida com Multa
-                      </span>
-                    </>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF7E0] px-3 py-1 text-xs font-medium text-[#B06000]">
+                      <RefreshCw size={12} />
+                      Guia atualizada / reemitida
+                    </span>
+                  )}
+                  {emAtraso && obrigacao.status !== 'concluido' && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--m3-error-container)] px-3 py-1 text-xs font-medium text-[var(--m3-error)]">
+                      Em atraso
+                    </span>
                   )}
                 </div>
               </div>
 
-              {(() => {
-                const solAtualizacao = getSolicitacaoAtualizacaoGuiaPendente(obrigacao);
-                if (!solAtualizacao) return null;
-                return (
-                  <div className="rounded-2xl bg-[#FEF7E0] p-4 sm:p-5 text-[#7A4100] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="flex items-start gap-3 min-w-0">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/80 text-[#B06000]">
-                        <RefreshCw size={17} />
-                      </span>
-                      <div className="min-w-0 space-y-1">
-                        <p className="text-xs font-semibold text-[#7A4100]">
-                          O cliente solicitou atualização desta guia vencida
+              {solicitacaoPendente && (
+                <div className="rounded-2xl bg-[#FEF7E0] p-4 sm:p-5 text-[#7A4100] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/85 text-[#B06000]">
+                      <RefreshCw size={17} />
+                    </span>
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-xs font-semibold text-[#7A4100]">
+                        O cliente solicitou atualização desta guia vencida
+                      </p>
+                      <p className="text-xs text-[#7A4100]/90 tabular-nums">
+                        {solicitacaoPendente.novaDataPagamento
+                          ? `Nova data desejada para pagamento: ${formatDate(solicitacaoPendente.novaDataPagamento)}`
+                          : 'O cliente solicitou recálculo com multa e juros.'}
+                        {solicitacaoPendente.solicitadoEm
+                          ? ` · Pedido em ${new Date(solicitacaoPendente.solicitadoEm).toLocaleDateString('pt-BR')} às ${new Date(solicitacaoPendente.solicitadoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+                          : ''}
+                      </p>
+                      {solicitacaoPendente.observacao && (
+                        <p className="text-xs text-[#7A4100]/85 italic">
+                          “{solicitacaoPendente.observacao}”
                         </p>
-                        <p className="text-xs text-[#7A4100]/90 tabular-nums">
-                          {solAtualizacao.novaDataPagamento
-                            ? `Nova data desejada para pagamento: ${formatDate(solAtualizacao.novaDataPagamento)}`
-                            : 'O cliente solicitou recálculo com multa e juros.'}
-                          {solAtualizacao.solicitadoEm
-                            ? ` · Pedido em ${new Date(solAtualizacao.solicitadoEm).toLocaleDateString('pt-BR')} às ${new Date(solAtualizacao.solicitadoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
-                            : ''}
-                        </p>
-                        {solAtualizacao.observacao && (
-                          <p className="text-xs text-[#7A4100]/85 italic">
-                            “{solAtualizacao.observacao}”
-                          </p>
-                        )}
-                      </div>
+                      )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTipoAtualizacaoPortal('multa_juros');
-                        if (solAtualizacao.novaDataPagamento) {
-                          setNovoVencimento(solAtualizacao.novaDataPagamento);
-                        }
-                        setExibirEntrega(true);
-                        setReemitindo(true);
-                      }}
-                      className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#B06000] hover:brightness-95 px-4 h-9 text-xs font-semibold text-white transition-all"
-                    >
-                      <RefreshCw size={13} />
-                      Reemitir guia agora
-                    </button>
                   </div>
-                );
-              })()}
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="bg-white p-4 rounded-lg border border-slate-100 shadow-sm space-y-2">
-                  <p className="text-[9px] text-slate-400 font-bold">Competência</p>
-                  <p className="text-xs font-bold text-slate-700">{formatCompetenciaMesAno(obrigacao.mesCompetencia)}</p>
-                </div>
-                <div className="bg-white p-4 rounded-lg border border-slate-100 shadow-sm space-y-2">
-                  <p className="text-[9px] text-slate-400 font-bold">Origem</p>
-                  <p className="text-xs font-bold text-slate-700">{modeloOrigem?.titulo || 'Obrigação legada'}</p>
-                </div>
-                <div className="bg-white p-4 rounded-lg border border-slate-100 shadow-sm space-y-2">
-                  <p className="text-[9px] text-slate-400 font-bold">Prioridade</p>
-                  <p className="text-xs font-bold text-slate-700">{prio.label}</p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="bg-white p-4 rounded-lg border border-slate-100 shadow-sm transition-all hover:shadow-md space-y-2">
-                  <p className="text-[9px] text-slate-400 font-bold ">Responsável Operacional</p>
-                  <select
-                    value={obrigacao.responsavelId || ''}
-                    onChange={(e) => {
-                      const f = funcionarios.find(fn => fn.id === e.target.value);
-                      onUpdate(obrigacao.id, {
-                        responsavelId: e.target.value,
-                        responsavelNome: f ? f.nome : 'Pendente'
-                      });
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTipoAtualizacaoPortal('multa_juros');
+                      setIncluirAcrescimos(true);
+                      if (solicitacaoPendente.novaDataPagamento) {
+                        setNovoVencimento(solicitacaoPendente.novaDataPagamento);
+                      }
+                      setExibirEntrega(true);
+                      setReemitindo(true);
                     }}
-                    className="w-full bg-transparent text-xs font-bold text-slate-600 outline-none cursor-pointer hover:text-blue-600 transition-colors"
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#B06000] hover:brightness-95 px-4 h-9 text-xs font-semibold text-white transition-all"
                   >
-                    <option value="">Pendente</option>
-                    {funcionarios.map(f => (
-                      <option key={f.id} value={f.id}>{f.nome}</option>
-                    ))}
-                  </select>
+                    <RefreshCw size={13} />
+                    Reemitir guia agora
+                  </button>
                 </div>
-                <div className="bg-white p-4 rounded-lg border border-slate-100 shadow-sm transition-all hover:shadow-md space-y-2">
-                  <p className="text-[9px] text-slate-400 font-bold ">Vencimento</p>
-                  <div className="text-rose-500">
+              )}
+
+              {/* Faixa única de metadados (sem caixotes aninhados) */}
+              <div className="rounded-2xl bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+                <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eef2f6]">
+                  <div className="p-4">
+                    <p className="text-[11px] font-medium text-[#5F6368]">Competência</p>
+                    <p className="mt-1 text-sm font-semibold text-[var(--m3-on-surface)] tabular-nums">
+                      {formatCompetenciaMesAno(obrigacao.mesCompetencia)}
+                    </p>
+                  </div>
+                  <div className="p-4">
+                    <p className="text-[11px] font-medium text-[#5F6368]">Origem</p>
+                    <p className="mt-1 text-sm font-semibold text-[var(--m3-on-surface)] truncate" title={modeloOrigem?.titulo || 'Obrigação avulsa'}>
+                      {modeloOrigem?.titulo || 'Obrigação avulsa'}
+                    </p>
+                  </div>
+                  <div className="p-4">
+                    <p className="text-[11px] font-medium text-[#5F6368]">Prioridade</p>
+                    <p className="mt-1 text-sm font-semibold text-[var(--m3-on-surface)]">{prio.label}</p>
+                  </div>
+                  <div className="p-4">
+                    <p className="text-[11px] font-medium text-[#5F6368]">Tipo</p>
+                    <p className="mt-1 text-sm font-semibold text-[var(--m3-on-surface)]">{obrigacao.tipoObrigacao || 'Pagamento'}</p>
+                  </div>
+                </div>
+
+                <div className="border-t border-[#eef2f6] grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#eef2f6]">
+                  <div className="p-4">
+                    <p className="text-[11px] font-medium text-[#5F6368]">Responsável operacional</p>
+                    <select
+                      value={obrigacao.responsavelId || ''}
+                      onChange={(e) => {
+                        const f = funcionarios.find(fn => fn.id === e.target.value);
+                        onUpdate(obrigacao.id, {
+                          responsavelId: e.target.value,
+                          responsavelNome: f ? f.nome : 'Pendente'
+                        });
+                      }}
+                      className="mt-1 w-full bg-transparent text-sm font-semibold text-[var(--m3-on-surface)] outline-none cursor-pointer hover:text-[var(--m3-primary)] transition-colors"
+                    >
+                      <option value="">Pendente</option>
+                      {funcionarios.map(f => (
+                        <option key={f.id} value={f.id}>{f.nome}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="p-4">
+                    <p className="text-[11px] font-medium text-[#5F6368]">Vencimento</p>
                     <input
                       type="date"
                       value={obrigacao.dataVencimento || ''}
                       onChange={(e) => onUpdate(obrigacao.id, { dataVencimento: e.target.value })}
-                      className="bg-transparent text-xs font-bold outline-none cursor-pointer border-none p-0 focus:ring-0"
+                      className="mt-1 w-full bg-transparent text-sm font-semibold text-[var(--m3-error)] tabular-nums outline-none cursor-pointer"
                     />
                   </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="bg-white p-4 rounded-lg border border-slate-100 shadow-sm transition-all hover:shadow-md space-y-2">
-                  <p className="text-[9px] text-slate-400 font-bold ">Meta Interna</p>
-                  <div className="text-emerald-600">
+                  <div className="p-4">
+                    <p className="text-[11px] font-medium text-[#5F6368]">Meta interna</p>
                     <input
                       type="date"
                       value={obrigacao.dataMeta || ''}
                       onChange={(e) => onUpdate(obrigacao.id, { dataMeta: e.target.value })}
-                      className="bg-transparent text-xs font-bold outline-none cursor-pointer border-none p-0 focus:ring-0"
+                      className="mt-1 w-full bg-transparent text-sm font-semibold text-[var(--m3-success)] tabular-nums outline-none cursor-pointer"
                     />
                   </div>
-                </div>
-                <div className="bg-white p-4 rounded-lg border border-slate-100 shadow-sm transition-all hover:shadow-md space-y-2">
-                  <p className="text-[9px] text-slate-400 font-bold ">Tipo</p>
-                  <p className="text-xs font-bold text-slate-700">{obrigacao.tipoObrigacao || 'Pagamento'}</p>
                 </div>
               </div>
 
               {obrigacao.linkDocumento && (
-                <div className="flex flex-col gap-3 rounded-lg border border-emerald-200 bg-emerald-50/70 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-3 rounded-2xl bg-[var(--m3-success-container)] p-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <p className="text-xs font-bold text-emerald-800">Documento já vinculado</p>
-                    <p className="mt-1 text-[10px] font-medium text-emerald-700">O arquivo foi anexado ao CALC e esta obrigação continua {obrigacao.status === 'concluido' ? 'concluída' : 'pendente'}.</p>
+                    <p className="text-xs font-semibold text-[var(--m3-success)]">Documento já vinculado</p>
+                    <p className="mt-0.5 text-xs text-[var(--m3-success)]/85">
+                      O arquivo foi anexado ao CALC e esta obrigação está {obrigacao.status === 'concluido' ? 'concluída' : 'pendente'}.
+                    </p>
                   </div>
                   <a
                     href={obrigacao.linkDocumento}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex shrink-0 items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-[10px] font-bold text-white transition-colors hover:bg-emerald-700"
+                    className="inline-flex shrink-0 items-center justify-center rounded-full bg-[var(--m3-success)] px-4 h-9 text-xs font-semibold text-white transition-all hover:brightness-95"
                   >
                     Abrir documento
                   </a>
@@ -5294,171 +5414,188 @@ function ModalObrigacaoDetalhes({
               )}
 
               {/* Descrição e Checklist */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="space-y-4">
-                  <label className="text-[10px] text-slate-400 font-bold px-1">
-                    Contexto da Obrigação
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="rounded-2xl bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-2.5">
+                  <label className="block text-xs font-semibold text-[var(--m3-on-surface)]">
+                    Contexto da obrigação
                   </label>
                   <textarea
                     value={obrigacao.descricao || ''}
                     onChange={(e) => onUpdate(obrigacao.id, { descricao: e.target.value })}
                     placeholder="Adicione observações operacionais sobre esta obrigação..."
-                    className="w-full bg-white p-5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 leading-normal shadow-sm min-h-[140px] outline-none focus:border-blue-400 transition-all resize-none"
+                    className="w-full rounded-md bg-[var(--m3-surface-low)] border border-transparent p-3.5 text-xs font-medium text-[var(--m3-on-surface)] leading-relaxed min-h-[128px] outline-none focus:bg-white focus:border-[var(--m3-primary)]/40 focus:ring-2 focus:ring-[var(--m3-primary)]/15 transition-all resize-none"
                   />
                 </div>
 
-                <div className="space-y-4">
-                  <label className="text-[10px] text-slate-400 font-bold px-1">
-                    Checklist (Etapas)
-                  </label>
-                  <div className="bg-white rounded-lg border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden">
+                <div className="rounded-2xl bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-2.5">
+                  <p className="text-xs font-semibold text-[var(--m3-on-surface)]">Checklist (etapas)</p>
+                  <div className="divide-y divide-[#f1f5f9]">
                     {obrigacao.checklist && obrigacao.checklist.length > 0 ? (
                       obrigacao.checklist.map((item) => (
-                        <div key={item.id} className="flex items-center gap-3 p-3 hover:bg-slate-50 transition-colors">
-                          <div className={`w-5 h-5 rounded-lg flex items-center justify-center border-2 transition-all ${item.concluido ? 'bg-blue-600 border-blue-600 text-white' : 'border-slate-200'}`}>
-                            {item.concluido && <Check size={12} strokeWidth={4} />}
+                        <div key={item.id} className="flex items-center gap-3 py-2.5">
+                          <div className={`w-5 h-5 rounded-md flex items-center justify-center border transition-all ${item.concluido ? 'bg-[var(--m3-primary)] border-[var(--m3-primary)] text-white' : 'border-[#C4C7C5]'}`}>
+                            {item.concluido && <Check size={12} strokeWidth={3} />}
                           </div>
-                          <span className={`text-[11px] font-bold ${item.concluido ? 'text-slate-400 line-through' : 'text-slate-600'}`}>
+                          <span className={`text-xs font-medium ${item.concluido ? 'text-[#8E9196] line-through' : 'text-[var(--m3-on-surface)]'}`}>
                             {item.texto}
                           </span>
                         </div>
                       ))
                     ) : (
-                      <div className="p-10 text-center space-y-2">
-                        <p className="text-[10px] font-bold text-slate-400 text-center">Nenhum passo definido</p>
+                      <div className="py-10 text-center">
+                        <p className="text-xs text-[#8E9196]">Nenhum passo definido</p>
                       </div>
                     )}
                   </div>
                 </div>
               </div>
 
-              {/* Botão de Finalização Aumentado (Se não concluído) */}
+              {/* Ação principal */}
               {obrigacao.status === 'concluido' && possuiProtocolo ? (
                 <div className="flex justify-end">
                   <button
+                    type="button"
                     onClick={handleReenviarPortal}
                     disabled={carregando}
-                    className="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg text-white text-[10px] font-bold shadow-md shadow-blue-100 transition-all disabled:opacity-60"
+                    className="inline-flex items-center justify-center gap-2 rounded-full bg-[var(--m3-primary)] hover:bg-[var(--m3-primary-hover)] px-5 h-10 text-white text-xs font-semibold transition-all disabled:opacity-60"
                   >
                     {carregando ? (
                       <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                     ) : (
-                      <RefreshCw size={13} />
+                      <RefreshCw size={14} />
                     )}
-                    {carregando ? 'Reenviando...' : 'Reenviar'}
+                    {carregando ? 'Reenviando...' : 'Reenviar ao portal'}
                   </button>
                 </div>
               ) : obrigacao.status === 'concluido' ? (
-                <div className="w-full rounded-lg border border-emerald-100 bg-emerald-50 px-4 py-3 text-center">
-                  <p className="text-sm font-bold text-emerald-700">Concluída internamente</p>
-                  <p className="mt-1 text-[10px] font-medium text-emerald-600">Nenhum protocolo ou envio ao cliente foi criado{obrigacao.linkDocumento ? '; o documento vinculado permanece disponível.' : '.'}</p>
+                <div className="w-full rounded-2xl bg-[var(--m3-success-container)] px-5 py-4 text-center">
+                  <p className="text-sm font-semibold text-[var(--m3-success)]">Concluída internamente</p>
+                  <p className="mt-0.5 text-xs text-[var(--m3-success)]/85">
+                    Nenhum protocolo ou envio ao cliente foi criado{obrigacao.linkDocumento ? '; o documento vinculado permanece disponível.' : '.'}
+                  </p>
                 </div>
               ) : (
                 <button
+                  type="button"
                   onClick={() => setExibirEntrega(true)}
-                  className="w-full group bg-blue-600 hover:bg-blue-700 p-4 rounded-lg text-white shadow-lg shadow-blue-100 transition-all flex items-center justify-center text-center"
+                  className="w-full h-11 rounded-full bg-[var(--m3-primary)] hover:bg-[var(--m3-primary-hover)] text-white text-sm font-semibold transition-all flex items-center justify-center gap-2"
                 >
-                  <p className="text-base font-bold leading-none ">Concluir e entregar obrigação</p>
+                  Concluir e entregar obrigação
                 </button>
               )}
             </div>
           ) : (
             /* CONTEÚDO 2: PROTOCOLO / FINALIZAÇÃO */
-            <div className="animate-in fade-in slide-in-from-right-4 duration-400 h-full">
+            <div className="animate-in fade-in slide-in-from-right-4 duration-300 space-y-5">
               {obrigacao.status === 'concluido' ? (
-                /* Layout do Protocolo Já Gerado - Estilo Clean */
-                <div className="space-y-6">
+                <div className="space-y-5">
                   {!reemitindo ? (
-                    <div className="bg-white p-5 rounded-lg border border-slate-200 shadow-sm space-y-6">
-                      <div className="flex items-center justify-between">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <h3 className="text-lg font-bold text-slate-800 ">{possuiProtocolo ? 'Obrigação protocolada' : 'Obrigação concluída internamente'}</h3>
-                          </div>
-                          <p className="text-[10px] text-slate-400 font-bold ">{possuiProtocolo ? (obrigacao.exibirPortalCliente ? 'Registrado e enviado ao cliente' : 'Registrado no CALC, sem envio ao cliente') : 'Concluída no CALC, sem protocolo ou envio ao cliente'}</p>
-                        </div>
+                    <div className="rounded-2xl bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5">
+                      <div className="space-y-1">
+                        <h3 className="text-base font-semibold text-[var(--m3-on-surface)]">
+                          {possuiProtocolo ? 'Obrigação protocolada' : 'Obrigação concluída internamente'}
+                        </h3>
+                        <p className="text-xs text-[#5F6368]">
+                          {possuiProtocolo
+                            ? (obrigacao.exibirPortalCliente ? 'Registrada e enviada ao Portal do Cliente' : 'Registrada no CALC, sem envio ao cliente')
+                            : 'Concluída no CALC, sem protocolo ou envio ao cliente'}
+                        </p>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="bg-slate-50/50 border border-slate-100 p-4 rounded-lg">
-                          <p className="text-[9px] text-slate-400 font-bold mb-2">Finalizado Em</p>
-                          <p className="text-xs font-bold text-slate-700">
+                      {/* Faixa de metadados sem bordas pesadas */}
+                      <div className="rounded-xl bg-[var(--m3-surface)] grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[#eef2f6]">
+                        <div className="p-4">
+                          <p className="text-[11px] font-medium text-[#5F6368]">Finalizado em</p>
+                          <p className="mt-1 text-sm font-semibold text-[var(--m3-on-surface)] tabular-nums">
                             {obrigacao.concluidoEm ? `${formatDate(obrigacao.concluidoEm.split('T')[0])} às ${obrigacao.concluidoEm.split('T')[1].substring(0, 5)}` : '-'}
                           </p>
-                          {obrigacao.concluidoPor && <p className="mt-1 text-[9px] font-medium text-slate-500">Por {obrigacao.concluidoPor}</p>}
+                          {obrigacao.concluidoPor && <p className="mt-0.5 text-xs text-[#5F6368]">Por {obrigacao.concluidoPor}</p>}
                         </div>
                         {possuiProtocolo && obrigacao.exibirPortalCliente && (() => {
                           const cienciaIso = getDataCienciaCliente(obrigacao);
                           const cienciaDt = cienciaIso && cienciaIso !== 'confirmado' ? new Date(cienciaIso) : null;
                           const cienciaValida = cienciaDt && !Number.isNaN(cienciaDt.getTime());
                           return (
-                            <div className="bg-slate-50/50 border border-slate-100 p-4 rounded-lg">
-                              <p className="text-[9px] text-slate-400 font-bold mb-2">Ciência do Cliente</p>
-                              <p className="text-xs font-bold text-slate-700 tabular-nums">
+                            <div className="p-4">
+                              <p className="text-[11px] font-medium text-[#5F6368]">Ciência do cliente</p>
+                              <p className="mt-1 text-sm font-semibold text-[var(--m3-on-surface)] tabular-nums">
                                 {cienciaValida
                                   ? `${cienciaDt.toLocaleDateString('pt-BR')} às ${cienciaDt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
                                   : cienciaIso
                                     ? 'Visualizado no portal'
-                                    : 'Aguardando Leitura'}
+                                    : 'Aguardando leitura'}
                               </p>
                             </div>
                           );
                         })()}
-                        {!possuiProtocolo && <div className="bg-emerald-50/70 border border-emerald-100 p-4 rounded-lg">
-                          <p className="text-[9px] text-emerald-700 font-bold mb-2">Tipo de conclusão</p>
-                          <p className="text-xs font-bold text-emerald-800">Interna — sem envio ao cliente</p>
-                        </div>}
-                        {possuiProtocolo && !obrigacao.exibirPortalCliente && <div className="bg-amber-50/70 border border-amber-100 p-4 rounded-lg">
-                          <p className="text-[9px] text-amber-700 font-bold mb-2">Portal do Cliente</p>
-                          <p className="text-xs font-bold text-amber-800">Não enviado por decisão confirmada</p>
-                        </div>}
+                        {!possuiProtocolo && (
+                          <div className="p-4">
+                            <p className="text-[11px] font-medium text-[var(--m3-success)]">Tipo de conclusão</p>
+                            <p className="mt-1 text-sm font-semibold text-[var(--m3-success)]">Interna — sem envio ao cliente</p>
+                          </div>
+                        )}
+                        {possuiProtocolo && !obrigacao.exibirPortalCliente && (
+                          <div className="p-4">
+                            <p className="text-[11px] font-medium text-[#B06000]">Portal do Cliente</p>
+                            <p className="mt-1 text-sm font-semibold text-[#7A4100]">Não enviado por decisão confirmada</p>
+                          </div>
+                        )}
                       </div>
 
                       {!possuiProtocolo && obrigacao.linkDocumento && (
-                        <div className="p-4 bg-emerald-50/70 border border-emerald-100 rounded-lg">
-                          <div className="flex items-center justify-between gap-4">
-                            <div className="space-y-0.5">
-                              <p className="text-[10px] text-emerald-700 font-bold">Documento vinculado</p>
-                              <p className="text-xs font-bold text-emerald-900">Arquivo anexado na conclusão interna</p>
-                            </div>
-                            <a href={obrigacao.linkDocumento} target="_blank" rel="noopener noreferrer"
-                              className="bg-white border border-emerald-200 px-4 py-2 rounded-xl text-[10px] font-bold text-emerald-700 hover:bg-emerald-600 hover:text-white transition-all shadow-sm">
-                              Abrir documento
-                            </a>
+                        <div className="p-4 bg-[var(--m3-success-container)] rounded-xl flex items-center justify-between gap-4">
+                          <div className="space-y-0.5">
+                            <p className="text-xs font-semibold text-[var(--m3-success)]">Documento vinculado</p>
+                            <p className="text-xs text-[var(--m3-success)]/85">Arquivo anexado na conclusão interna</p>
                           </div>
+                          <a href={obrigacao.linkDocumento} target="_blank" rel="noopener noreferrer"
+                            className="inline-flex items-center rounded-full bg-white px-4 h-9 text-xs font-semibold text-[var(--m3-success)] hover:brightness-95 transition-all">
+                            Abrir documento
+                          </a>
                         </div>
                       )}
 
                       {possuiProtocolo && !documentoSemValorTributo && (
-                        <div className="p-4 bg-blue-50/50 border border-blue-100 rounded-lg space-y-4">
-                          <div className="flex items-center justify-between">
-                            <div className="space-y-0.5">
-                              <p className="text-[10px] text-blue-600 font-bold ">Guia Principal Ativa</p>
-                              <p className="text-xs font-bold text-slate-600 truncate max-w-[240px]">R$ {obrigacao.valorApurado?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
-                            </div>
+                        <div className="p-4 bg-[var(--m3-primary-container)]/40 rounded-xl flex items-center justify-between gap-4">
+                          <div className="space-y-0.5 min-w-0">
+                            <p className="text-xs font-semibold text-[var(--m3-on-primary-container)]">Guia principal ativa</p>
+                            <p className="text-base font-bold text-[var(--m3-on-surface)] tabular-nums">
+                              R$ {(obrigacao.valorApurado || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                            </p>
+                            {((obrigacao.valorMulta || 0) > 0 || (obrigacao.valorJuros || 0) > 0) && (
+                              <p className="text-xs text-[#5F6368] tabular-nums">
+                                Principal R$ {(obrigacao.valorPrincipal ?? Math.max(0, (obrigacao.valorApurado || 0) - (obrigacao.valorMulta || 0) - (obrigacao.valorJuros || 0))).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                                {(obrigacao.valorMulta || 0) > 0 ? ` · Multa R$ ${(obrigacao.valorMulta || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : ''}
+                                {(obrigacao.valorJuros || 0) > 0 ? ` · Juros R$ ${(obrigacao.valorJuros || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : ''}
+                              </p>
+                            )}
+                          </div>
+                          {obrigacao.linkDocumento && (
                             <a href={obrigacao.linkDocumento} target="_blank" rel="noopener noreferrer"
-                              className="bg-white border border-blue-200 px-4 py-2 rounded-xl text-[10px] font-bold text-blue-600 hover:bg-blue-600 hover:text-white transition-all shadow-sm">
+                              className="inline-flex shrink-0 items-center rounded-full bg-white px-4 h-9 text-xs font-semibold text-[var(--m3-primary)] hover:bg-[var(--m3-primary)] hover:text-white transition-colors">
                               Visualizar
                             </a>
-                          </div>
+                          )}
                         </div>
                       )}
 
                       {/* Histórico de Versões de Guias */}
                       {possuiProtocolo && !documentoSemValorTributo && obrigacao.historicoGuias && obrigacao.historicoGuias.length > 0 && (
-                        <div className="space-y-3">
-                          <p className="text-[9px] text-slate-400 font-bold pl-1">Histórico de Reemissões (Antigas)</p>
-                          <div className="space-y-2">
+                        <div className="space-y-2">
+                          <p className="text-xs font-semibold text-[#5F6368]">Histórico de reemissões</p>
+                          <div className="divide-y divide-[#f1f5f9] rounded-xl bg-[var(--m3-surface)] px-4">
                             {obrigacao.historicoGuias.map((h, i) => (
-                              <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-100 transition-opacity">
-                                <div className="flex items-center gap-3">
-                                  <div className="space-y-0.5">
-                                    <p className="text-[10px] font-bold text-slate-600">Reemitida em {new Date(h.dataUpload).toLocaleDateString('pt-BR')}</p>
-                                    <p className="text-[9px] text-slate-400 font-medium">Valor original: R$ {h.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
-                                  </div>
+                              <div key={i} className="flex items-center justify-between py-3">
+                                <div className="space-y-0.5">
+                                  <p className="text-xs font-semibold text-[var(--m3-on-surface)] tabular-nums">
+                                    Reemitida em {new Date(h.dataUpload).toLocaleDateString('pt-BR')}
+                                  </p>
+                                  <p className="text-xs text-[#5F6368] tabular-nums">
+                                    Valor anterior: R$ {h.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                                  </p>
                                 </div>
-                                <a href={h.url} target="_blank" rel="noopener noreferrer" className="p-1.5 hover:bg-white rounded-lg text-slate-400 hover:text-blue-600 transition-all">
-                                  <Download size={14} />
+                                <a href={h.url} target="_blank" rel="noopener noreferrer" className="p-2 hover:bg-white rounded-full text-[#5F6368] hover:text-[var(--m3-primary)] transition-colors">
+                                  <Download size={15} />
                                 </a>
                               </div>
                             ))}
@@ -5467,21 +5604,21 @@ function ModalObrigacaoDetalhes({
                       )}
 
                       {possuiProtocolo && obrigacao.guiasComplementares && obrigacao.guiasComplementares.length > 0 && (
-                        <div className="space-y-3">
-                          <p className="text-[9px] text-slate-400 font-bold pl-1">Guias complementares</p>
-                          <div className="space-y-2">
+                        <div className="space-y-2">
+                          <p className="text-xs font-semibold text-[#5F6368]">Guias complementares</p>
+                          <div className="divide-y divide-[#eef2f6] rounded-xl bg-[var(--m3-primary-container)]/30 px-4">
                             {obrigacao.guiasComplementares.map((g, i) => (
-                              <div key={i} className="flex items-center justify-between p-3 bg-blue-50 rounded-lg border border-blue-100">
+                              <div key={i} className="flex items-center justify-between py-3">
                                 <div className="space-y-0.5">
-                                  <p className="text-[10px] font-bold text-blue-700">
-                                    Complementar {g.vencimento ? `- venc. ${g.vencimento.split('-').reverse().join('/')}` : ''}
+                                  <p className="text-xs font-semibold text-[var(--m3-on-primary-container)] tabular-nums">
+                                    Complementar {g.vencimento ? `· venc. ${g.vencimento.split('-').reverse().join('/')}` : ''}
                                   </p>
-                                  <p className="text-[9px] text-blue-600/70 font-medium">
+                                  <p className="text-xs text-[#5F6368] tabular-nums">
                                     R$ {(g.valor || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                                   </p>
                                 </div>
-                                <a href={g.url} target="_blank" rel="noopener noreferrer" className="p-1.5 hover:bg-white rounded-lg text-blue-500 transition-all">
-                                  <Download size={14} />
+                                <a href={g.url} target="_blank" rel="noopener noreferrer" className="p-2 hover:bg-white rounded-full text-[var(--m3-primary)] transition-colors">
+                                  <Download size={15} />
                                 </a>
                               </div>
                             ))}
@@ -5489,266 +5626,508 @@ function ModalObrigacaoDetalhes({
                         </div>
                       )}
 
-                      {possuiProtocolo && obrigacao.semMovimento && <div className="p-5 bg-amber-50 rounded-lg border border-amber-100 space-y-2">
-                        <p className="text-[10px] text-amber-600 font-bold ">Entrega Sem Movimento</p>
-                        <p className="text-[11px] text-amber-900 font-medium italic leading-relaxed bg-white/50 p-4 rounded-xl border border-amber-100/50">
-                          "{obrigacao.justificativaSemMovimento}"
-                        </p>
-                      </div>}
+                      {possuiProtocolo && obrigacao.semMovimento && (
+                        <div className="p-4 bg-[#FEF7E0] rounded-xl space-y-1.5">
+                          <p className="text-xs font-semibold text-[#7A4100]">Entrega sem movimento</p>
+                          <p className="text-xs text-[#7A4100]/90 italic leading-relaxed">
+                            “{obrigacao.justificativaSemMovimento}”
+                          </p>
+                        </div>
+                      )}
 
-                      <div className="pt-4 flex flex-col gap-3">
-                        {possuiProtocolo && obrigacao.exibirPortalCliente && <button
-                          onClick={() => setReemitindo(true)}
-                          className="w-full bg-blue-600 hover:bg-blue-700 text-white py-4 rounded-lg text-[10px] font-bold transition-all flex items-center justify-center gap-2 shadow-lg shadow-blue-100"
-                        >
-                          Corrigir ou complementar envio ao cliente
-                        </button>}
-                        {possuiProtocolo && <button
-                          onClick={() => {
-                            const tPdf = { ...obrigacao, responsavelNome: responsavel?.nome || 'Equipe Calc' };
-                            gerarProtocoloEntregaPDF(tPdf, cliente?.nome_empresa || '');
-                          }}
-                          className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 py-4 rounded-lg text-[10px] font-bold transition-all flex items-center justify-center gap-2"
-                        >
-                          Reemitir Comprovante em PDF
-                        </button>}
+                      <div className="pt-2 flex flex-col gap-2.5">
+                        {possuiProtocolo && obrigacao.exibirPortalCliente && (
+                          <button
+                            type="button"
+                            onClick={() => setReemitindo(true)}
+                            className="w-full h-11 rounded-full bg-[var(--m3-primary)] hover:bg-[var(--m3-primary-hover)] text-white text-xs font-semibold transition-all flex items-center justify-center gap-2"
+                          >
+                            <RefreshCw size={14} />
+                            Corrigir, complementar ou reemitir com multa/juros
+                          </button>
+                        )}
+                        {possuiProtocolo && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const tPdf = { ...obrigacao, responsavelNome: responsavel?.nome || 'Equipe Calc' };
+                              gerarProtocoloEntregaPDF(tPdf, cliente?.nome_empresa || '');
+                            }}
+                            className="w-full h-10 rounded-full bg-[var(--m3-surface-low)] hover:bg-[var(--m3-surface-container)] text-[var(--m3-on-surface)] text-xs font-semibold transition-colors flex items-center justify-center gap-2"
+                          >
+                            Reemitir comprovante em PDF
+                          </button>
+                        )}
                         <button
+                          type="button"
                           onClick={() => setExibirEntrega(false)}
-                          className="w-full text-slate-400 py-2 text-[10px] font-bold hover:text-slate-600"
+                          className="w-full py-2 text-xs font-medium text-[#5F6368] hover:text-[var(--m3-on-surface)] transition-colors"
                         >
-                          Voltar aos Detalhes
+                          Voltar aos detalhes
                         </button>
                       </div>
                     </div>
                   ) : (
-                    /* FORMULÁRIO DE REEMISSÃO (RETRABALHO) */
-                    <div className="bg-white p-5 rounded-lg border border-slate-200 shadow-sm space-y-5 animate-in fade-in slide-in-from-bottom-4">
-                      <div className="flex items-center justify-between">
+                    /* FORMULÁRIO DE REEMISSÃO (M3) */
+                    <div className="rounded-2xl bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5 animate-in fade-in slide-in-from-bottom-3">
+                      <div className="flex items-start justify-between gap-3">
                         <div className="space-y-1">
-                          <h3 className="text-lg font-bold text-slate-800 ">Atualizar envio ao cliente</h3>
-                          <p className="text-[10px] text-slate-400 font-bold ">Envie uma correção, uma guia complementar ou uma reemissão com multa/juros</p>
+                          <h3 className="text-base font-semibold text-[var(--m3-on-surface)]">Atualizar envio ao cliente</h3>
+                          <p className="text-xs text-[#5F6368]">
+                            Envie uma correção, guia complementar ou reemissão com multa e juros
+                          </p>
                         </div>
-                        <button onClick={() => setReemitindo(false)} className="p-2 hover:bg-slate-100 rounded-lg text-slate-400"><X size={18} /></button>
-                      </div>
-
-                      <div className="p-4 bg-blue-50 border border-blue-100 rounded-lg">
-                        <p className="text-[11px] text-blue-800 font-medium leading-relaxed">
-                          {tipoAtualizacaoPortal === 'complementar'
-                            ? 'A guia complementar será adicionada ao portal sem remover o documento principal já enviado.'
-                            : 'O arquivo atual será substituído no portal e a versão anterior ficará guardada no histórico desta obrigação.'}
-                        </p>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-[9px] text-slate-400 font-bold pl-1">Tipo de atualização</label>
-                        <select
-                          value={tipoAtualizacaoPortal}
-                          onChange={e => setTipoAtualizacaoPortal(e.target.value as any)}
-                          className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 text-xs font-bold text-slate-600 outline-none focus:border-blue-400 transition-all"
+                        <button
+                          type="button"
+                          onClick={() => setReemitindo(false)}
+                          className="p-2 hover:bg-[var(--m3-surface-low)] rounded-full text-[#5F6368] transition-colors"
                         >
-                          <option value="correcao">Correção do arquivo enviado</option>
-                          <option value="complementar">Guia complementar</option>
-                          <option value="multa_juros">Reemissão com multa/juros</option>
-                        </select>
+                          <X size={18} />
+                        </button>
                       </div>
 
-                      <div className="space-y-4">
+                      <div className="p-3.5 rounded-xl bg-[var(--m3-primary-container)]/45 text-xs text-[var(--m3-on-primary-container)] leading-relaxed">
+                        {tipoAtualizacaoPortal === 'complementar'
+                          ? 'A guia complementar será adicionada ao portal sem remover o documento principal já enviado.'
+                          : 'O arquivo atual será substituído no portal e a versão anterior ficará guardada no histórico desta obrigação.'}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-1.5">
-                          <label className="text-[9px] text-slate-400 font-bold pl-1">Valor do arquivo (R$)</label>
-                          <div className="bg-slate-50 border border-slate-200 p-2.5 rounded-lg flex items-center gap-3 focus-within:border-blue-400 transition-all">
-                            <span className="text-xs font-bold text-slate-300">R$</span>
+                          <label className="block text-xs font-medium text-[#5F6368]">Tipo de atualização</label>
+                          <select
+                            value={tipoAtualizacaoPortal}
+                            onChange={e => {
+                              const next = e.target.value as 'correcao' | 'complementar' | 'multa_juros';
+                              setTipoAtualizacaoPortal(next);
+                              if (next === 'multa_juros') setIncluirAcrescimos(true);
+                            }}
+                            className={fieldInputCls}
+                          >
+                            <option value="correcao">Correção do arquivo enviado</option>
+                            <option value="complementar">Guia complementar</option>
+                            <option value="multa_juros">Reemissão com multa e juros</option>
+                          </select>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="block text-xs font-medium text-[#5F6368]">Nova data de vencimento</label>
+                          <input
+                            type="date"
+                            value={novoVencimento}
+                            onChange={e => setNovoVencimento(e.target.value)}
+                            className={`${fieldInputCls} tabular-nums`}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Composição de valores: Principal + Multa + Juros */}
+                      <div className="space-y-3">
+                        <div className="space-y-1.5">
+                          <label className="block text-xs font-medium text-[#5F6368]">
+                            {tipoAtualizacaoPortal === 'multa_juros' || incluirAcrescimos ? 'Valor principal do tributo (R$)' : 'Valor da guia (R$)'}
+                          </label>
+                          <div className={moneyBoxCls}>
+                            <span className="text-xs font-semibold text-[#8E9196]">R$</span>
                             <input
                               type="text"
+                              inputMode="numeric"
                               value={valorTotal}
                               onChange={e => handleValorChange(e.target.value)}
                               placeholder="0,00"
-                              className="bg-transparent text-sm font-bold text-slate-700 outline-none w-full placeholder:text-slate-200 font-mono"
+                              className="bg-transparent text-sm font-semibold text-[var(--m3-on-surface)] tabular-nums outline-none w-full placeholder:text-[#C4C7C5]"
                             />
                           </div>
                         </div>
 
-                        <div className="space-y-1.5">
-                          <label className="text-[9px] text-slate-400 font-bold pl-1">Data de vencimento</label>
-                          <div className="bg-slate-50 border border-slate-200 p-2.5 rounded-lg flex items-center gap-3 focus-within:border-blue-400 transition-all">
-                            <input
-                              type="date"
-                              value={novoVencimento}
-                              onChange={e => setNovoVencimento(e.target.value)}
-                              className="bg-transparent text-sm font-bold text-slate-700 outline-none w-full"
-                            />
-                          </div>
-                        </div>
+                        {tipoAtualizacaoPortal === 'multa_juros' || incluirAcrescimos ? (
+                          <div className="rounded-xl bg-[#FEF7E0]/65 p-4 space-y-3.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-[#7A4100]">Acréscimos por atraso</span>
+                              {tipoAtualizacaoPortal !== 'multa_juros' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setIncluirAcrescimos(false);
+                                    setValorMulta('');
+                                    setValorJuros('');
+                                  }}
+                                  className="text-xs font-medium text-[#7A4100]/80 hover:text-[#7A4100]"
+                                >
+                                  Remover
+                                </button>
+                              )}
+                            </div>
 
-                        <div className="space-y-2">
-                          <label className="text-[9px] text-slate-400 font-bold pl-1">Anexar arquivo atualizado (PDF)</label>
-                          <div className="relative group cursor-pointer">
-                            <input type="file" onChange={e => setArquivo(e.target.files?.[0] || null)}
-                              className="absolute inset-0 opacity-0 cursor-pointer z-20" />
-                            <div className={`w-full py-6 border-2 border-dashed rounded-lg flex flex-col items-center justify-center gap-2 transition-all ${arquivo ? 'border-blue-400 bg-blue-50/30' : 'border-slate-200 bg-slate-50/50 hover:border-blue-300'}`}>
-                              <span className={`text-[11px] font-bold ${arquivo ? 'text-blue-600' : 'text-slate-400'}`}>
-                                {arquivo ? arquivo.name : 'Clique para selecionar o novo arquivo'}
+                            <div className="grid grid-cols-2 gap-3">
+                              <div className="space-y-1.5">
+                                <label className="block text-xs font-medium text-[#7A4100]">Multa (R$)</label>
+                                <div className="flex items-center gap-2 h-10 rounded-md bg-white border border-transparent px-3.5 focus-within:border-[#B06000]/40 focus-within:ring-2 focus-within:ring-[#B06000]/15 transition-all">
+                                  <span className="text-xs font-semibold text-[#8E9196]">R$</span>
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    value={valorMulta}
+                                    onChange={e => handleMultaChange(e.target.value)}
+                                    placeholder="0,00"
+                                    className="bg-transparent text-sm font-semibold text-[var(--m3-on-surface)] tabular-nums outline-none w-full placeholder:text-[#C4C7C5]"
+                                  />
+                                </div>
+                              </div>
+                              <div className="space-y-1.5">
+                                <label className="block text-xs font-medium text-[#7A4100]">Juros (R$)</label>
+                                <div className="flex items-center gap-2 h-10 rounded-md bg-white border border-transparent px-3.5 focus-within:border-[#B06000]/40 focus-within:ring-2 focus-within:ring-[#B06000]/15 transition-all">
+                                  <span className="text-xs font-semibold text-[#8E9196]">R$</span>
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    value={valorJuros}
+                                    onChange={e => handleJurosChange(e.target.value)}
+                                    placeholder="0,00"
+                                    className="bg-transparent text-sm font-semibold text-[var(--m3-on-surface)] tabular-nums outline-none w-full placeholder:text-[#C4C7C5]"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-between pt-2.5 border-t border-[#B06000]/15">
+                              <span className="text-xs font-medium text-[#7A4100]">Total atualizado da guia</span>
+                              <span className="text-base font-bold text-[#7A4100] tabular-nums">
+                                {totalGuiaReemissao.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                               </span>
-                              {arquivo && <p className="text-[9px] text-blue-400 font-bold ">Arquivo selecionado!</p>}
                             </div>
                           </div>
-                        </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setIncluirAcrescimos(true)}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--m3-surface-low)] hover:bg-[var(--m3-surface-container)] px-3.5 h-8 text-xs font-medium text-[var(--m3-on-surface-variant)] transition-colors"
+                          >
+                            + Adicionar multa e juros por atraso
+                          </button>
+                        )}
+                      </div>
 
-                        <div className="space-y-1.5">
-                          <label className="text-[9px] text-slate-400 font-bold pl-1">Mensagem para o cliente</label>
-                          <textarea
-                            value={observacaoAtualizacao}
-                            onChange={e => setObservacaoAtualizacao(e.target.value)}
-                            rows={3}
-                            placeholder="Explique o motivo da correção ou da guia complementar."
-                            className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-3 text-xs font-bold text-slate-600 outline-none focus:border-blue-400 transition-all resize-none"
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-[#5F6368]">Anexar arquivo atualizado (PDF)</label>
+                        <div className="relative group cursor-pointer">
+                          <input
+                            type="file"
+                            onChange={e => setArquivo(e.target.files?.[0] || null)}
+                            className="absolute inset-0 opacity-0 cursor-pointer z-20"
                           />
+                          <div className={`w-full py-6 border border-dashed rounded-2xl flex flex-col items-center justify-center gap-1.5 transition-all ${arquivo ? 'border-[var(--m3-primary)] bg-[var(--m3-primary-container)]/35' : 'border-[#C4C7C5] bg-[var(--m3-surface)] hover:border-[var(--m3-primary)] hover:bg-[var(--m3-primary-container)]/20'}`}>
+                            <Upload size={18} className={arquivo ? 'text-[var(--m3-primary)]' : 'text-[#5F6368]'} />
+                            <span className={`text-xs font-semibold ${arquivo ? 'text-[var(--m3-primary)]' : 'text-[var(--m3-on-surface-variant)]'}`}>
+                              {arquivo ? arquivo.name : 'Clique ou arraste o novo arquivo PDF'}
+                            </span>
+                            {arquivo && <span className="text-[11px] text-[var(--m3-primary)]">Arquivo pronto para envio</span>}
+                          </div>
                         </div>
+                      </div>
 
-                        {entregaErro && <p className="p-3 bg-rose-50 text-rose-600 text-[10px] font-bold rounded-lg border border-rose-100">{entregaErro}</p>}
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-[#5F6368]">Mensagem para o cliente</label>
+                        <textarea
+                          value={observacaoAtualizacao}
+                          onChange={e => setObservacaoAtualizacao(e.target.value)}
+                          rows={2}
+                          placeholder="Explique o motivo da atualização ou recálculo da guia..."
+                          className="w-full rounded-md bg-[var(--m3-surface-low)] border border-transparent px-3.5 py-2.5 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:bg-white focus:border-[var(--m3-primary)]/40 focus:ring-2 focus:ring-[var(--m3-primary)]/15 transition-all resize-none"
+                        />
+                      </div>
 
-                        <div className="flex gap-3 pt-4">
-                          <button onClick={() => setReemitindo(false)}
-                            className="flex-1 py-3 text-[10px] font-bold text-slate-400 hover:text-slate-600 bg-white rounded-lg border border-slate-200 transition-colors">
-                            Cancelar
-                          </button>
-                          <button onClick={handleAtualizarEnvioCliente} disabled={carregando || !arquivo}
-                            className="flex-[2] py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[10px] font-bold shadow-md shadow-blue-100 transition-all flex items-center justify-center disabled:opacity-50">
-                            {carregando ? 'Processando...' : 'Enviar ao Cliente'}
-                          </button>
-                        </div>
+                      {entregaErro && (
+                        <p className="p-3 bg-[var(--m3-error-container)] text-[var(--m3-error)] text-xs font-medium rounded-xl">
+                          {entregaErro}
+                        </p>
+                      )}
+
+                      <div className="flex gap-3 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setReemitindo(false)}
+                          className="flex-1 h-10 rounded-full bg-[var(--m3-surface-low)] hover:bg-[var(--m3-surface-container)] text-xs font-semibold text-[var(--m3-on-surface-variant)] transition-colors"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleAtualizarEnvioCliente}
+                          disabled={carregando || !arquivo}
+                          className="flex-[2] h-10 rounded-full bg-[var(--m3-primary)] hover:bg-[var(--m3-primary-hover)] text-white text-xs font-semibold transition-all flex items-center justify-center disabled:opacity-50"
+                        >
+                          {carregando ? 'Processando...' : 'Enviar guia atualizada ao cliente'}
+                        </button>
                       </div>
                     </div>
                   )}
                 </div>
               ) : (
-                /* Formulário de Finalização Limpo e Profissional */
-                <div className="bg-white p-5 rounded-lg border border-slate-200 shadow-sm space-y-5">
+                /* Formulário de Finalização — Google Workspace / M3 */
+                <div className="rounded-2xl bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5">
                   <div className="space-y-1">
-                    <h3 className="text-base font-bold text-slate-800 ">Finalizar obrigação</h3>
-                    <p className="text-[10px] text-slate-400 font-bold ">
+                    <h3 className="text-base font-semibold text-[var(--m3-on-surface)]">Finalizar obrigação</h3>
+                    <p className="text-xs text-[#5F6368]">
                       {checkModulo('protocolo')
                         ? 'A finalização não gera protocolo neste plano.'
-                        : 'O protocolo será enviado automaticamente ao portal'}
+                        : 'O protocolo e a guia serão disponibilizados automaticamente no Portal do Cliente'}
                     </p>
                   </div>
 
-                  {/* Toggle Movimento/Sem Movimento */}
-                  <div className="flex p-1 bg-slate-100 rounded-lg">
-                    <button onClick={() => setOpcao('movimento')}
-                      className={`flex-1 py-2 rounded-lg text-[10px] font-bold transition-all ${opcao === 'movimento' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
-                      Com Movimento
+                  {solicitacaoPendente && (
+                    <div className="rounded-xl bg-[#FEF7E0] px-4 py-3 text-xs text-[#7A4100] flex items-center gap-2.5">
+                      <RefreshCw size={15} className="shrink-0 text-[#B06000]" />
+                      <span className="tabular-nums">
+                        Cliente solicitou recálculo{solicitacaoPendente.novaDataPagamento ? ` para pagamento em ${formatDate(solicitacaoPendente.novaDataPagamento)}` : ''}. Informe abaixo o valor principal, multa e juros.
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Toggle Movimento/Sem Movimento em pílula M3 */}
+                  <div className="flex p-1 bg-[var(--m3-surface-low)] rounded-full">
+                    <button
+                      type="button"
+                      onClick={() => setOpcao('movimento')}
+                      className={`flex-1 h-9 rounded-full text-xs font-semibold transition-all ${opcao === 'movimento' ? 'bg-white text-[var(--m3-primary)] shadow-[0_1px_3px_rgba(15,23,42,0.08)]' : 'text-[#5F6368] hover:text-[var(--m3-on-surface)]'}`}
+                    >
+                      Com movimento
                     </button>
-                    <button onClick={() => setOpcao('sem_movimento')}
-                      className={`flex-1 py-2 rounded-lg text-[10px] font-bold transition-all ${opcao === 'sem_movimento' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
-                      Sem Movimento
+                    <button
+                      type="button"
+                      onClick={() => setOpcao('sem_movimento')}
+                      className={`flex-1 h-9 rounded-full text-xs font-semibold transition-all ${opcao === 'sem_movimento' ? 'bg-white text-[var(--m3-primary)] shadow-[0_1px_3px_rgba(15,23,42,0.08)]' : 'text-[#5F6368] hover:text-[var(--m3-on-surface)]'}`}
+                    >
+                      Sem movimento
                     </button>
                   </div>
 
                   {/* Metadados */}
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <label className="text-[9px] text-slate-400 font-bold pl-1">Tipo de Documento</label>
-                      <select value={tipoDocumento} onChange={e => {
-                        setTipoDocumento(e.target.value);
-                        if (isTipoDocumentoSemValorTributo(e.target.value)) setValorTotal('');
-                      }}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 text-xs font-bold text-slate-600 outline-none focus:border-blue-400 transition-all appearance-none">
+                      <label className="block text-xs font-medium text-[#5F6368]">Tipo de documento</label>
+                      <select
+                        value={tipoDocumento}
+                        onChange={e => {
+                          setTipoDocumento(e.target.value);
+                          if (isTipoDocumentoSemValorTributo(e.target.value)) {
+                            setValorTotal('');
+                            setValorMulta('');
+                            setValorJuros('');
+                          }
+                        }}
+                        className={fieldInputCls}
+                      >
                         <option value="guia">Guia de Imposto</option>
                         <option value="folha">Folha de Pagamento</option>
                         <option value="declaracao">Recibo / Declaração</option>
                       </select>
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-[9px] text-slate-400 font-bold pl-1">Competência</label>
-                      <input type="text" value={competencia} onChange={e => setCompetencia(e.target.value)}
-                        placeholder="MM/AAAA" className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 text-xs font-bold text-slate-600 outline-none focus:border-blue-400 transition-all font-mono" />
+                      <label className="block text-xs font-medium text-[#5F6368]">Competência</label>
+                      <input
+                        type="text"
+                        value={competencia}
+                        onChange={e => setCompetencia(e.target.value)}
+                        placeholder="MM/AAAA"
+                        className={`${fieldInputCls} tabular-nums`}
+                      />
                     </div>
                   </div>
 
                   {opcao === 'movimento' ? (
-                    <div className="space-y-5">
-                      {/* Valor */}
-                      <div className="space-y-2">
-                        <label className="text-[9px] text-slate-400 font-bold pl-1">Valor do Tributo (R$)</label>
-                        <div className="bg-slate-50 border border-slate-200 p-2.5 rounded-lg flex items-center gap-3">
-                          <span className="text-xs font-bold text-slate-300">R$</span>
-                          <input
-                            type="text"
-                            value={valorTotal}
-                            onChange={e => handleValorChange(e.target.value)}
-                            disabled={documentoSemValorTributo}
-                            placeholder="0,00"
-                            className="bg-transparent text-sm font-bold text-slate-700 outline-none w-full placeholder:text-slate-200 font-mono disabled:cursor-not-allowed disabled:text-slate-300"
-                          />
+                    <div className="space-y-4">
+                      {/* Valor Principal + Multa/Juros */}
+                      {!documentoSemValorTributo && (
+                        <div className="space-y-3">
+                          <div className="space-y-1.5">
+                            <label className="block text-xs font-medium text-[#5F6368]">
+                              {incluirAcrescimos ? 'Valor principal do tributo (R$)' : 'Valor do tributo (R$)'}
+                            </label>
+                            <div className={moneyBoxCls}>
+                              <span className="text-xs font-semibold text-[#8E9196]">R$</span>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                value={valorTotal}
+                                onChange={e => handleValorChange(e.target.value)}
+                                placeholder="0,00"
+                                className="bg-transparent text-sm font-semibold text-[var(--m3-on-surface)] tabular-nums outline-none w-full placeholder:text-[#C4C7C5]"
+                              />
+                            </div>
+                          </div>
+
+                          {incluirAcrescimos ? (
+                            <div className="rounded-xl bg-[#FEF7E0]/65 p-4 space-y-3.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-semibold text-[#7A4100]">
+                                  Acréscimos por atraso (multa e juros)
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setIncluirAcrescimos(false);
+                                    setValorMulta('');
+                                    setValorJuros('');
+                                  }}
+                                  className="text-xs font-medium text-[#7A4100]/80 hover:text-[#7A4100]"
+                                >
+                                  Ocultar
+                                </button>
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div className="space-y-1.5">
+                                  <label className="block text-xs font-medium text-[#7A4100]">Multa (R$)</label>
+                                  <div className="flex items-center gap-2 h-10 rounded-md bg-white border border-transparent px-3 focus-within:border-[#B06000]/40 focus-within:ring-2 focus-within:ring-[#B06000]/15 transition-all">
+                                    <span className="text-xs font-semibold text-[#8E9196]">R$</span>
+                                    <input
+                                      type="text"
+                                      inputMode="numeric"
+                                      value={valorMulta}
+                                      onChange={e => handleMultaChange(e.target.value)}
+                                      placeholder="0,00"
+                                      className="bg-transparent text-sm font-semibold text-[var(--m3-on-surface)] tabular-nums outline-none w-full placeholder:text-[#C4C7C5]"
+                                    />
+                                  </div>
+                                </div>
+                                <div className="space-y-1.5">
+                                  <label className="block text-xs font-medium text-[#7A4100]">Juros (R$)</label>
+                                  <div className="flex items-center gap-2 h-10 rounded-md bg-white border border-transparent px-3 focus-within:border-[#B06000]/40 focus-within:ring-2 focus-within:ring-[#B06000]/15 transition-all">
+                                    <span className="text-xs font-semibold text-[#8E9196]">R$</span>
+                                    <input
+                                      type="text"
+                                      inputMode="numeric"
+                                      value={valorJuros}
+                                      onChange={e => handleJurosChange(e.target.value)}
+                                      placeholder="0,00"
+                                      className="bg-transparent text-sm font-semibold text-[var(--m3-on-surface)] tabular-nums outline-none w-full placeholder:text-[#C4C7C5]"
+                                    />
+                                  </div>
+                                </div>
+                                <div className="space-y-1.5">
+                                  <label className="block text-xs font-medium text-[#7A4100]">Novo vencimento</label>
+                                  <input
+                                    type="date"
+                                    value={novoVencimento}
+                                    onChange={e => setNovoVencimento(e.target.value)}
+                                    className="w-full h-10 rounded-md bg-white border border-transparent px-3 text-sm font-semibold text-[var(--m3-on-surface)] tabular-nums outline-none focus:border-[#B06000]/40 focus:ring-2 focus:ring-[#B06000]/15 transition-all"
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="flex items-center justify-between pt-2.5 border-t border-[#B06000]/15">
+                                <span className="text-xs font-medium text-[#7A4100]">
+                                  Total da guia (principal + multa + juros)
+                                </span>
+                                <span className="text-base font-bold text-[#7A4100] tabular-nums">
+                                  {totalGuiaFinalizar.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                </span>
+                              </div>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setIncluirAcrescimos(true)}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--m3-surface-low)] hover:bg-[var(--m3-surface-container)] px-3.5 h-8 text-xs font-medium text-[var(--m3-on-surface-variant)] transition-colors"
+                            >
+                              + Adicionar multa e juros por atraso
+                            </button>
+                          )}
                         </div>
-                      </div>
+                      )}
 
                       {/* Upload */}
-                      <div className="space-y-2">
-                        <label className="text-[9px] text-slate-400 font-bold pl-1">Anexar PDF</label>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-[#5F6368]">Anexar PDF</label>
                         {obrigacao.linkDocumento && (
-                          <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-100 bg-emerald-50 px-3 py-2">
-                            <span className="text-[10px] font-bold text-emerald-700">Já existe um documento vinculado.</span>
-                            <a href={obrigacao.linkDocumento} target="_blank" rel="noopener noreferrer" className="text-[10px] font-bold text-emerald-700 underline">
+                          <div className="flex items-center justify-between gap-3 rounded-xl bg-[var(--m3-success-container)] px-3.5 py-2.5">
+                            <span className="text-xs font-medium text-[var(--m3-success)]">Já existe um documento vinculado.</span>
+                            <a href={obrigacao.linkDocumento} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-[var(--m3-success)] underline">
                               Abrir atual
                             </a>
                           </div>
                         )}
                         <div className="relative group cursor-pointer">
-                          <input type="file" onChange={e => setArquivo(e.target.files?.[0] || null)}
-                            className="absolute inset-0 opacity-0 cursor-pointer z-20" />
-                          <div className={`w-full py-4 border-2 border-dashed rounded-lg flex items-center justify-center transition-all ${arquivo ? 'border-blue-300 bg-blue-50/30' : 'border-slate-200 bg-slate-50/50 hover:border-blue-300'}`}>
-                            <span className={`text-[11px] font-bold ${arquivo ? 'text-blue-600' : 'text-slate-400'}`}>
-                              {arquivo ? arquivo.name : 'Selecionar Documento'}
+                          <input
+                            type="file"
+                            onChange={e => setArquivo(e.target.files?.[0] || null)}
+                            className="absolute inset-0 opacity-0 cursor-pointer z-20"
+                          />
+                          <div className={`w-full py-5 border border-dashed rounded-2xl flex items-center justify-center gap-2 transition-all ${arquivo ? 'border-[var(--m3-primary)] bg-[var(--m3-primary-container)]/35' : 'border-[#C4C7C5] bg-[var(--m3-surface)] hover:border-[var(--m3-primary)] hover:bg-[var(--m3-primary-container)]/20'}`}>
+                            <Upload size={16} className={arquivo ? 'text-[var(--m3-primary)]' : 'text-[#5F6368]'} />
+                            <span className={`text-xs font-semibold ${arquivo ? 'text-[var(--m3-primary)]' : 'text-[var(--m3-on-surface-variant)]'}`}>
+                              {arquivo ? arquivo.name : 'Selecionar documento'}
                             </span>
                           </div>
                         </div>
                       </div>
                     </div>
                   ) : (
-                    <div className="space-y-2">
-                      <label className="text-[9px] text-slate-400 font-bold pl-1">Justificativa da Inatividade</label>
-                      <textarea value={justificativa} onChange={e => setJustificativa(e.target.value)}
-                        rows={3} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-3 text-xs font-bold text-slate-600 outline-none focus:border-blue-400 transition-all resize-none italic"
-                        placeholder="Informe o motivo da falta de movimento..." />
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-medium text-[#5F6368]">Justificativa da inatividade</label>
+                      <textarea
+                        value={justificativa}
+                        onChange={e => setJustificativa(e.target.value)}
+                        rows={3}
+                        className="w-full rounded-md bg-[var(--m3-surface-low)] border border-transparent px-3.5 py-2.5 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:bg-white focus:border-[var(--m3-primary)]/40 focus:ring-2 focus:ring-[var(--m3-primary)]/15 transition-all resize-none"
+                        placeholder="Informe o motivo da falta de movimento..."
+                      />
                     </div>
                   )}
 
                   {/* Rodapé e Ações */}
-                  <div className="pt-4 border-t border-slate-100 space-y-4">
-                    <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-100">
-                      <div className="flex items-center gap-3">
-                        <div className="space-y-0.5">
-                          <p className="text-[10px] font-bold text-slate-700 flex items-center gap-1.5">
-                            Publicar no Portal
-                            {checkModulo('portal') && <Lock size={10} className="text-amber-500" />}
-                          </p>
-                          <p className="text-[8px] text-slate-400 font-bold ">
-                            {checkModulo('portal') ? 'Indisponível no plano atual' : 'Visível para o cliente'}
-                          </p>
-                        </div>
+                  <div className="pt-4 border-t border-[#eef2f6] space-y-4">
+                    <div className="flex items-center justify-between p-3.5 bg-[var(--m3-surface)] rounded-xl">
+                      <div className="space-y-0.5">
+                        <p className="text-xs font-semibold text-[var(--m3-on-surface)] flex items-center gap-1.5">
+                          Publicar no Portal do Cliente
+                          {checkModulo('portal') && <Lock size={12} className="text-amber-500" />}
+                        </p>
+                        <p className="text-[11px] text-[#5F6368]">
+                          {checkModulo('portal') ? 'Indisponível no plano atual' : 'Visível para o cliente baixar e confirmar'}
+                        </p>
                       </div>
                       <button
+                        type="button"
                         onClick={() => !checkModulo('portal') && setExibirPortal(!exibirPortal)}
-                        className={`w-10 h-5 rounded-full transition-all relative p-1 ${exibirPortal && !checkModulo('portal') ? 'bg-blue-600' : 'bg-slate-300'} ${checkModulo('portal') ? 'opacity-50 cursor-not-allowed' : ''}`}>
-                        <div className={`absolute top-0.5 bottom-0.5 w-4 h-4 bg-white rounded-full transition-all ${exibirPortal && !checkModulo('portal') ? 'left-5' : 'left-0.5'}`} />
+                        className={`w-11 h-6 rounded-full transition-all relative ${exibirPortal && !checkModulo('portal') ? 'bg-[var(--m3-primary)]' : 'bg-[#C4C7C5]'} ${checkModulo('portal') ? 'opacity-50 cursor-not-allowed' : ''}`}
+                      >
+                        <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all shadow-sm ${exibirPortal && !checkModulo('portal') ? 'left-6' : 'left-1'}`} />
                       </button>
                     </div>
 
                     <div className="space-y-1.5">
-                      <textarea value={infoAdicional} onChange={e => setInfoAdicional(e.target.value)}
-                        placeholder="Mensagem adicional ou observações..."
-                        rows={2} className="w-full bg-white border border-slate-200 rounded-lg px-4 py-3 text-xs font-bold text-slate-600 outline-none focus:border-blue-400 transition-all resize-none shadow-sm" />
+                      <textarea
+                        value={infoAdicional}
+                        onChange={e => setInfoAdicional(e.target.value)}
+                        placeholder="Mensagem adicional ou observações para o cliente..."
+                        rows={2}
+                        className="w-full rounded-md bg-[var(--m3-surface-low)] border border-transparent px-3.5 py-2.5 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:bg-white focus:border-[var(--m3-primary)]/40 focus:ring-2 focus:ring-[var(--m3-primary)]/15 transition-all resize-none"
+                      />
                     </div>
 
-                    <div className="flex gap-3 pt-2">
-                      <button onClick={() => setExibirEntrega(false)}
-                        className="flex-1 py-3 text-[10px] font-bold text-slate-400 hover:text-slate-600 bg-white rounded-lg border border-slate-200 transition-colors">
+                    {entregaErro && (
+                      <p className="p-3 bg-[var(--m3-error-container)] text-[var(--m3-error)] text-xs font-medium rounded-xl">
+                        {entregaErro}
+                      </p>
+                    )}
+
+                    <div className="flex gap-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setExibirEntrega(false)}
+                        className="flex-1 h-10 rounded-full bg-[var(--m3-surface-low)] hover:bg-[var(--m3-surface-container)] text-xs font-semibold text-[var(--m3-on-surface-variant)] transition-colors"
+                      >
                         Cancelar
                       </button>
-                      <button onClick={handleFinalizarEProtocolar} disabled={carregando}
-                        className="flex-[2] py-3 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold rounded-xl shadow-md shadow-blue-100 transition-all flex items-center justify-center gap-2 disabled:opacity-50">
-                        {carregando ? 'Processando...' : checkModulo('protocolo') ? 'Apenas Finalizar' : 'Finalizar e Protocolar'}
+                      <button
+                        type="button"
+                        onClick={handleFinalizarEProtocolar}
+                        disabled={carregando}
+                        className="flex-[2] h-10 rounded-full bg-[var(--m3-primary)] hover:bg-[var(--m3-primary-hover)] text-white text-xs font-semibold transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                      >
+                        {carregando ? 'Processando...' : checkModulo('protocolo') ? 'Apenas finalizar' : 'Finalizar e protocolar'}
                       </button>
                     </div>
                   </div>
@@ -5758,20 +6137,20 @@ function ModalObrigacaoDetalhes({
           )}
         </div>
 
-        {/* Rodapé Externo Premium */}
-        <div className="p-8 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
-          <div className="flex flex-col gap-0.5">
-            <div className="text-slate-400">
-              <span className="text-[9px] font-bold ">Registrada em Sistema</span>
-            </div>
-            <p className="text-[10px] font-bold text-slate-500 ">{formatDate(obrigacao.createdAt?.toDate?.()?.toISOString()?.split('T')[0] || '')}</p>
+        {/* Rodapé Externo M3 */}
+        <div className="px-6 py-3.5 bg-white border-t border-[#eef2f6] flex items-center justify-between">
+          <div className="flex flex-col">
+            <span className="text-[11px] font-medium text-[#5F6368]">Registrada no sistema</span>
+            <p className="text-xs font-semibold text-[var(--m3-on-surface)] tabular-nums">
+              {formatDate(obrigacao.createdAt?.toDate?.()?.toISOString()?.split('T')[0] || '') || '-'}
+            </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="group relative px-8 py-3 bg-white border border-slate-200 rounded-lg text-[10px] font-bold text-slate-600 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all shadow-sm overflow-hidden"
+            className="px-5 h-9 rounded-full bg-[var(--m3-surface-low)] hover:bg-[var(--m3-surface-container)] text-xs font-semibold text-[var(--m3-on-surface)] transition-colors"
           >
-            <span className="relative z-10">Fechar</span>
-            <div className="absolute inset-0 bg-gradient-to-r from-blue-600 to-indigo-600 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
+            Fechar
           </button>
         </div>
       </motion.div>
@@ -5779,7 +6158,7 @@ function ModalObrigacaoDetalhes({
   );
 }
 
-// ── Modal de Conclusão Inteligente ──────────────────────────
+// ── Modal de Conclusão Inteligente (Google Workspace / M3) ──────────────────────────
 function ModalConclusaoObrigacao({
   obrigacao,
   onClose,
@@ -5793,12 +6172,19 @@ function ModalConclusaoObrigacao({
     justificativaSemMovimento?: string;
     tipoDocumento?: string;
     valorTotal?: number;
+    valorPrincipal?: number;
+    valorMulta?: number;
+    valorJuros?: number;
+    dataVencimento?: string;
     infoAdicionalPortal?: string;
     exibirPortalCliente?: boolean;
     competencia?: string;
   }) => Promise<void>;
 }) {
   const { currentUser } = useAuth();
+  const solicitacaoPendente = getSolicitacaoAtualizacaoGuiaPendente(obrigacao);
+  const emAtraso = isObrigacaoEmAtrasoHoje(obrigacao.dataVencimento);
+
   const [opcao, setOpcao] = useState<'movimento' | 'sem_movimento'>(obrigacao.tipoObrigacao === 'Pagamento' ? 'movimento' : 'sem_movimento');
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [justificativa, setJustificativa] = useState('');
@@ -5806,9 +6192,16 @@ function ModalConclusaoObrigacao({
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState('');
 
-  // Novos campos Nibo-Style
   const [tipoDocumento, setTipoDocumento] = useState<string>(obrigacao.tipoObrigacao === 'Pagamento' ? 'guia' : 'declaracao');
-  const [valorTotal, setValorTotal] = useState<string>(obrigacao.valorApurado?.toString() || '');
+  const [valorTotal, setValorTotal] = useState<string>(() => formatarMoedaCampo(obrigacao.valorPrincipal ?? obrigacao.valorApurado));
+  const [valorMulta, setValorMulta] = useState<string>(() => formatarMoedaCampo(obrigacao.valorMulta));
+  const [valorJuros, setValorJuros] = useState<string>(() => formatarMoedaCampo(obrigacao.valorJuros));
+  const [incluirAcrescimos, setIncluirAcrescimos] = useState<boolean>(
+    () => Boolean(emAtraso || solicitacaoPendente || (obrigacao.valorMulta || 0) > 0 || (obrigacao.valorJuros || 0) > 0)
+  );
+  const [novoVencimento, setNovoVencimento] = useState<string>(
+    solicitacaoPendente?.novaDataPagamento || obrigacao.dataVencimento || ''
+  );
   const [competencia, setCompetencia] = useState<string>(() => {
     if (obrigacao.mesCompetencia) {
       return formatCompetenciaMesAno(obrigacao.mesCompetencia);
@@ -5824,18 +6217,10 @@ function ModalConclusaoObrigacao({
   const [infoAdicional, setInfoAdicional] = useState('');
   const documentoSemValorTributo = isTipoDocumentoSemValorTributo(tipoDocumento);
 
-  // Formata valor monetário BR
-  const handleValorChange = (val: string) => {
-    let numeric = val.replace(/\D/g, '');
-    if (numeric === '') {
-      setValorTotal('');
-      return;
-    }
-    const valNum = parseFloat(numeric) / 100;
-    setValorTotal(valNum.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-  };
-
-  const currentValorNum = parseFloat(valorTotal.replace(/\./g, '').replace(',', '.'));
+  const principalNum = parseMoedaCampo(valorTotal);
+  const multaNum = (!documentoSemValorTributo && incluirAcrescimos) ? parseMoedaCampo(valorMulta) : 0;
+  const jurosNum = (!documentoSemValorTributo && incluirAcrescimos) ? parseMoedaCampo(valorJuros) : 0;
+  const totalGuiaNum = Number((principalNum + multaNum + jurosNum).toFixed(2));
 
   const handleUploadEFinalizar = async () => {
     setCarregando(true);
@@ -5882,7 +6267,11 @@ function ModalConclusaoObrigacao({
         semMovimento: opcao === 'sem_movimento',
         justificativaSemMovimento: opcao === 'sem_movimento' ? justificativa : undefined,
         tipoDocumento,
-        valorTotal: currentValorNum || 0,
+        valorTotal: documentoSemValorTributo ? 0 : totalGuiaNum,
+        valorPrincipal: documentoSemValorTributo ? 0 : principalNum,
+        valorMulta: documentoSemValorTributo ? 0 : multaNum,
+        valorJuros: documentoSemValorTributo ? 0 : jurosNum,
+        dataVencimento: incluirAcrescimos && novoVencimento ? novoVencimento : undefined,
         competencia,
         exibirPortalCliente: exibirPortal,
         infoAdicionalPortal: infoAdicional || undefined
@@ -5895,54 +6284,65 @@ function ModalConclusaoObrigacao({
     }
   };
 
+  const fieldInputCls =
+    'w-full h-10 rounded-md bg-[var(--m3-surface-low)] border border-transparent px-3.5 text-sm font-medium text-[var(--m3-on-surface)] outline-none transition-all focus:bg-white focus:border-[var(--m3-primary)]/40 focus:ring-2 focus:ring-[var(--m3-primary)]/15';
+
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[300] flex items-center justify-center p-4"
+      className="fixed inset-0 bg-slate-900/45 backdrop-blur-[2px] z-[300] flex items-center justify-center p-4"
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <motion.div initial={{ scale: 0.95, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, y: 20 }}
-        className="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200 flex flex-col max-h-[90vh] ring-1 ring-slate-200/50">
+      <motion.div initial={{ scale: 0.96, y: 16 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.96, y: 16 }}
+        className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
 
-        <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-white">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center shadow-sm">
-              <CheckCircle size={20} className="text-white" />
+        <div className="px-6 py-4 border-b border-[#eef2f6] flex items-center justify-between bg-white">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] rounded-full flex items-center justify-center shrink-0">
+              <CheckCircle size={20} />
             </div>
-            <div>
-              <h2 className="text-sm font-bold text-slate-800 ">Protocolo de entrega</h2>
-              <p className="text-[10px] text-slate-500 font-bold ">{obrigacao.titulo}</p>
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold text-[var(--m3-on-surface)]">Protocolo de entrega</h2>
+              <p className="text-xs text-[#5F6368] truncate">{obrigacao.titulo}</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-slate-200 rounded-full transition-colors"><X size={18} className="text-slate-400" /></button>
+          <button type="button" onClick={onClose} className="p-2 hover:bg-[var(--m3-surface-low)] rounded-full transition-colors text-[#5F6368]">
+            <X size={18} />
+          </button>
         </div>
 
-        <div className="p-6 overflow-y-auto space-y-6">
-          <div className="grid grid-cols-2 gap-3 p-1 bg-slate-100 rounded-lg">
+        <div className="p-6 overflow-y-auto space-y-5">
+          <div className="grid grid-cols-2 gap-1 p-1 bg-[var(--m3-surface-low)] rounded-full">
             <button
+              type="button"
               onClick={() => setOpcao('movimento')}
-              className={`py-2 rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-2 ${opcao === 'movimento' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+              className={`h-9 rounded-full text-xs font-semibold transition-all flex items-center justify-center gap-2 ${opcao === 'movimento' ? 'bg-white text-[var(--m3-primary)] shadow-[0_1px_3px_rgba(15,23,42,0.08)]' : 'text-[#5F6368] hover:text-[var(--m3-on-surface)]'}`}
             >
               <FileText size={14} />
-              Com Movimento
+              Com movimento
             </button>
             <button
+              type="button"
               onClick={() => setOpcao('sem_movimento')}
-              className={`py-2 rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-2 ${opcao === 'sem_movimento' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+              className={`h-9 rounded-full text-xs font-semibold transition-all flex items-center justify-center gap-2 ${opcao === 'sem_movimento' ? 'bg-white text-[var(--m3-primary)] shadow-[0_1px_3px_rgba(15,23,42,0.08)]' : 'text-[#5F6368] hover:text-[var(--m3-on-surface)]'}`}
             >
               <AlertCircle size={14} />
-              Sem Movimento
+              Sem movimento
             </button>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-[10px] font-bold text-slate-400 ml-1">Tipo de documento</label>
+              <label className="block text-xs font-medium text-[#5F6368]">Tipo de documento</label>
               <select
                 value={tipoDocumento}
                 onChange={e => {
                   setTipoDocumento(e.target.value);
-                  if (isTipoDocumentoSemValorTributo(e.target.value)) setValorTotal('');
+                  if (isTipoDocumentoSemValorTributo(e.target.value)) {
+                    setValorTotal('');
+                    setValorMulta('');
+                    setValorJuros('');
+                  }
                 }}
-                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+                className={fieldInputCls}
               >
                 <option value="guia">Guia de Imposto</option>
                 <option value="folha">Folha de Pagamento</option>
@@ -5952,35 +6352,113 @@ function ModalConclusaoObrigacao({
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="text-[10px] font-bold text-slate-400 ml-1">Competência</label>
+              <label className="block text-xs font-medium text-[#5F6368]">Competência</label>
               <input
                 type="text"
                 value={competencia}
                 onChange={e => setCompetencia(e.target.value)}
                 placeholder="MM/AAAA"
-                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                className={`${fieldInputCls} tabular-nums`}
               />
             </div>
           </div>
 
           {opcao === 'movimento' && (
             <>
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-slate-400 ml-1">Valor do Tributo (R$)</label>
-                <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400">R$</span>
-                  <input
-                    type="text"
-                    value={valorTotal}
-                    onChange={e => handleValorChange(e.target.value)}
-                    disabled={documentoSemValorTributo}
-                    placeholder="0,00"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-10 pr-4 py-2.5 text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all disabled:cursor-not-allowed disabled:text-slate-300"
-                  />
-                </div>
-              </div>
+              {!documentoSemValorTributo && (
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-[#5F6368]">
+                      {incluirAcrescimos ? 'Valor principal do tributo (R$)' : 'Valor do tributo (R$)'}
+                    </label>
+                    <div className="flex items-center gap-2 h-10 rounded-md bg-[var(--m3-surface-low)] border border-transparent px-3.5 focus-within:bg-white focus-within:border-[var(--m3-primary)]/40 focus-within:ring-2 focus-within:ring-[var(--m3-primary)]/15 transition-all">
+                      <span className="text-xs font-semibold text-[#8E9196]">R$</span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={valorTotal}
+                        onChange={e => setValorTotal(aplicarMascaraMoeda(e.target.value))}
+                        placeholder="0,00"
+                        className="bg-transparent text-sm font-semibold text-[var(--m3-on-surface)] tabular-nums outline-none w-full placeholder:text-[#C4C7C5]"
+                      />
+                    </div>
+                  </div>
 
-              <div className="border-2 border-dashed border-slate-200 rounded-lg p-6 transition-all hover:border-blue-400 hover:bg-slate-50 group text-center bg-slate-50/30">
+                  {incluirAcrescimos ? (
+                    <div className="rounded-xl bg-[#FEF7E0]/65 p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-[#7A4100]">Acréscimos por atraso</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIncluirAcrescimos(false);
+                            setValorMulta('');
+                            setValorJuros('');
+                          }}
+                          className="text-xs font-medium text-[#7A4100]/80 hover:text-[#7A4100]"
+                        >
+                          Ocultar
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2.5">
+                        <div className="space-y-1">
+                          <label className="block text-[11px] font-medium text-[#7A4100]">Multa (R$)</label>
+                          <div className="flex items-center gap-1.5 h-9 rounded-md bg-white px-2.5">
+                            <span className="text-[11px] font-semibold text-[#8E9196]">R$</span>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={valorMulta}
+                              onChange={e => setValorMulta(aplicarMascaraMoeda(e.target.value))}
+                              placeholder="0,00"
+                              className="bg-transparent text-xs font-semibold text-[var(--m3-on-surface)] tabular-nums outline-none w-full"
+                            />
+                          </div>
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-[11px] font-medium text-[#7A4100]">Juros (R$)</label>
+                          <div className="flex items-center gap-1.5 h-9 rounded-md bg-white px-2.5">
+                            <span className="text-[11px] font-semibold text-[#8E9196]">R$</span>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={valorJuros}
+                              onChange={e => setValorJuros(aplicarMascaraMoeda(e.target.value))}
+                              placeholder="0,00"
+                              className="bg-transparent text-xs font-semibold text-[var(--m3-on-surface)] tabular-nums outline-none w-full"
+                            />
+                          </div>
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-[11px] font-medium text-[#7A4100]">Vencimento</label>
+                          <input
+                            type="date"
+                            value={novoVencimento}
+                            onChange={e => setNovoVencimento(e.target.value)}
+                            className="w-full h-9 rounded-md bg-white px-2 text-xs font-semibold text-[var(--m3-on-surface)] tabular-nums outline-none"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between pt-2 border-t border-[#B06000]/15">
+                        <span className="text-xs font-medium text-[#7A4100]">Total da guia</span>
+                        <span className="text-sm font-bold text-[#7A4100] tabular-nums">
+                          {totalGuiaNum.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setIncluirAcrescimos(true)}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[var(--m3-surface-low)] hover:bg-[var(--m3-surface-container)] px-3.5 h-8 text-xs font-medium text-[var(--m3-on-surface-variant)] transition-colors"
+                    >
+                      + Adicionar multa e juros por atraso
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div className={`border border-dashed rounded-2xl p-6 transition-all text-center ${arquivo ? 'border-[var(--m3-primary)] bg-[var(--m3-primary-container)]/30' : 'border-[#C4C7C5] bg-[var(--m3-surface)] hover:border-[var(--m3-primary)] hover:bg-[var(--m3-primary-container)]/20'}`}>
                 <input
                   type="file"
                   id="upload-guia"
@@ -5988,31 +6466,31 @@ function ModalConclusaoObrigacao({
                   onChange={e => setArquivo(e.target.files?.[0] || null)}
                 />
                 <label htmlFor="upload-guia" className="cursor-pointer space-y-2 block">
-                  <div className="p-3 bg-white rounded-lg shadow-sm border border-slate-100 flex items-center justify-center mx-auto w-fit transition-transform">
-                    {arquivo ? <FileCheck className="text-blue-600" size={24} /> : <Upload className="text-slate-400" size={24} />}
+                  <div className="w-11 h-11 bg-white rounded-full shadow-[0_1px_3px_rgba(15,23,42,0.06)] flex items-center justify-center mx-auto">
+                    {arquivo ? <FileCheck className="text-[var(--m3-primary)]" size={20} /> : <Upload className="text-[#5F6368]" size={20} />}
                   </div>
                   {arquivo ? (
                     <div className="space-y-0.5">
-                      <p className="text-[11px] font-bold text-slate-700 truncate max-w-[200px] mx-auto">{arquivo.name}</p>
-                      <p className="text-[9px] text-blue-600 font-bold ">Clique para alterar</p>
+                      <p className="text-xs font-semibold text-[var(--m3-on-surface)] truncate max-w-[260px] mx-auto">{arquivo.name}</p>
+                      <p className="text-[11px] text-[var(--m3-primary)] font-medium">Clique para alterar</p>
                     </div>
                   ) : (
                     <div className="space-y-0.5">
-                      <p className="text-[11px] font-bold text-slate-700">Arraste ou clique para anexar</p>
-                      <p className="text-[9px] text-slate-400 font-bold ">Documento Digital (PDF/IMG)</p>
+                      <p className="text-xs font-semibold text-[var(--m3-on-surface)]">Clique para anexar o documento</p>
+                      <p className="text-[11px] text-[#5F6368]">PDF ou imagem da guia</p>
                     </div>
                   )}
                 </label>
               </div>
 
               {progresso > 0 && (
-                <div className="space-y-2">
-                  <div className="flex justify-between text-[9px] font-bold text-slate-400 ">
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs font-medium text-[#5F6368] tabular-nums">
                     <span>Enviando documento...</span>
                     <span>{Math.round(progresso)}%</span>
                   </div>
-                  <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
-                    <div className="h-full bg-blue-600 transition-all duration-300 shadow-[0_0_8px_rgba(37,99,235,0.4)]" style={{ width: `${progresso}%` }} />
+                  <div className="h-1.5 bg-[var(--m3-surface-low)] rounded-full overflow-hidden">
+                    <div className="h-full bg-[var(--m3-primary)] transition-all duration-300" style={{ width: `${progresso}%` }} />
                   </div>
                 </div>
               )}
@@ -6021,74 +6499,79 @@ function ModalConclusaoObrigacao({
 
           {opcao === 'sem_movimento' && (
             <div className="space-y-3 animate-in fade-in slide-in-from-top-2">
-              <label className="block text-[10px] font-bold text-slate-400 ml-1">Justificativa da Inatividade</label>
+              <label className="block text-xs font-medium text-[#5F6368]">Justificativa da inatividade</label>
               <textarea
                 value={justificativa}
                 onChange={e => setJustificativa(e.target.value)}
-                placeholder="Ex: Cliente informou que não houve faturamento no período de apuração..."
-                className="w-full border border-slate-200 rounded-lg px-4 py-3 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 min-h-[100px] resize-none bg-slate-50 focus:bg-white transition-all"
+                placeholder="Ex.: Cliente informou que não houve faturamento no período de apuração..."
+                className="w-full rounded-md bg-[var(--m3-surface-low)] border border-transparent px-3.5 py-2.5 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:bg-white focus:border-[var(--m3-primary)]/40 focus:ring-2 focus:ring-[var(--m3-primary)]/15 min-h-[96px] resize-none transition-all"
               />
-              <div className="bg-amber-50/50 rounded-lg p-4 border border-amber-100 flex gap-3 text-amber-800">
-                <Info size={16} className="shrink-0 mt-0.5 text-amber-500" />
-                <p className="text-[10px] font-bold leading-relaxed">
-                  <span className="font-bold">Nota técnica:</span> Esta opção gera um <span className="font-bold">Protocolo de Ciência Digital</span> informando ao cliente que a obrigação foi concluída sem movimento, resguardando o escritório juridicamente.
+              <div className="bg-[#FEF7E0] rounded-xl p-3.5 flex gap-2.5 text-[#7A4100]">
+                <Info size={16} className="shrink-0 mt-0.5 text-[#B06000]" />
+                <p className="text-xs leading-relaxed">
+                  <strong>Nota técnica:</strong> gera um protocolo de ciência digital informando ao cliente que a obrigação foi concluída sem movimento.
                 </p>
               </div>
             </div>
           )}
 
-          <div className="space-y-4 pt-2">
-            <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg border border-slate-200">
+          <div className="space-y-3.5 pt-2 border-t border-[#eef2f6]">
+            <div className="flex items-center justify-between p-3.5 bg-[var(--m3-surface)] rounded-xl">
               <div className="flex items-center gap-3">
-                <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${exibirPortal ? 'bg-blue-100 text-blue-600' : 'bg-slate-200 text-slate-500'}`}>
+                <div className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors ${exibirPortal ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]' : 'bg-[var(--m3-surface-container)] text-[#5F6368]'}`}>
                   <Globe size={16} />
                 </div>
                 <div>
-                  <p className="text-[11px] font-bold text-slate-700">Exibir no Portal do Cliente</p>
-                  <p className="text-[9px] text-slate-400 font-bold ">Permitir download e ciência digital</p>
+                  <p className="text-xs font-semibold text-[var(--m3-on-surface)]">Exibir no Portal do Cliente</p>
+                  <p className="text-[11px] text-[#5F6368]">Permitir download e ciência digital</p>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setExibirPortal(!exibirPortal)}
-                className={`w-10 h-6 rounded-full transition-all relative ${exibirPortal ? 'bg-blue-600' : 'bg-slate-300'}`}>
-                <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all shadow-sm ${exibirPortal ? 'right-1' : 'left-1'}`} />
+                className={`w-11 h-6 rounded-full transition-all relative ${exibirPortal ? 'bg-[var(--m3-primary)]' : 'bg-[#C4C7C5]'}`}
+              >
+                <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all shadow-sm ${exibirPortal ? 'left-6' : 'left-1'}`} />
               </button>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-[10px] font-bold text-slate-400 ml-1">Observação para o Cliente</label>
+              <label className="block text-xs font-medium text-[#5F6368]">Observação para o cliente</label>
               <textarea
                 value={infoAdicional}
                 onChange={e => setInfoAdicional(e.target.value)}
                 placeholder="O que o cliente verá ao acessar o documento no portal..."
-                className="w-full border border-slate-200 rounded-lg px-4 py-2.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 min-h-[60px] resize-none bg-slate-50 focus:bg-white transition-all"
+                rows={2}
+                className="w-full rounded-md bg-[var(--m3-surface-low)] border border-transparent px-3.5 py-2.5 text-xs font-medium text-[var(--m3-on-surface)] outline-none focus:bg-white focus:border-[var(--m3-primary)]/40 focus:ring-2 focus:ring-[var(--m3-primary)]/15 resize-none transition-all"
               />
             </div>
           </div>
 
           {erro && (
-            <div className="flex items-center gap-2 p-3 bg-rose-50 border border-rose-100 text-rose-600 rounded-lg">
-              <AlertCircle size={14} className="shrink-0" />
-              <p className="text-[10px] font-bold ">{erro}</p>
+            <div className="flex items-center gap-2 p-3 bg-[var(--m3-error-container)] text-[var(--m3-error)] rounded-xl">
+              <AlertCircle size={15} className="shrink-0" />
+              <p className="text-xs font-medium">{erro}</p>
             </div>
           )}
         </div>
 
-        <div className="p-6 bg-slate-50/50 border-t border-slate-100 flex gap-3">
+        <div className="px-6 py-4 bg-white border-t border-[#eef2f6] flex gap-3">
           <button
+            type="button"
             onClick={onClose}
             disabled={carregando}
-            className="flex-1 py-3 text-[11px] font-bold text-slate-500 hover:bg-white hover:text-slate-700 rounded-lg border border-slate-200 transition-all disabled:opacity-50 "
+            className="flex-1 h-10 rounded-full bg-[var(--m3-surface-low)] hover:bg-[var(--m3-surface-container)] text-xs font-semibold text-[var(--m3-on-surface-variant)] transition-colors disabled:opacity-50"
           >
             Fechar
           </button>
           <button
+            type="button"
             onClick={handleUploadEFinalizar}
             disabled={carregando}
-            className="flex-[2] py-3 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold rounded-lg transition-all shadow-sm flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] "
+            className="flex-[2] h-10 rounded-full bg-[var(--m3-primary)] hover:bg-[var(--m3-primary-hover)] text-white text-xs font-semibold transition-all flex items-center justify-center gap-2 disabled:opacity-50"
           >
-            {carregando ? <RefreshCw size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
-            {carregando ? 'PROCESSANDO...' : 'FINALIZAR'}
+            {carregando ? <RefreshCw size={15} className="animate-spin" /> : <ShieldCheck size={15} />}
+            {carregando ? 'Processando...' : 'Finalizar e protocolar'}
           </button>
         </div>
       </motion.div>

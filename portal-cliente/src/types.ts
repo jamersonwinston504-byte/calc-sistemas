@@ -6,6 +6,9 @@ export interface TributoCalendario {
   clienteId: string;
   titulo: string;
   valorApurado: number;
+  valorPrincipal?: number;
+  valorMulta?: number;
+  valorJuros?: number;
   dataVencimento: string; // YYYY-MM-DD
   competencia?: string;    // ex: "2025-04" (opcional se usar dataVencimento)
   status: 'pendente' | 'em_andamento' | 'aguardando_cliente' | 'concluido' | 'pago' | 'atrasado';
