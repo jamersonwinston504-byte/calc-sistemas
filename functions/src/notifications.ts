@@ -223,7 +223,12 @@ export const onObrigacaoNotificacao = onDocumentWritten('obrigacoes/{docId}', as
     (!before || before.exibirPortalCliente !== true || before.linkDocumento !== after.linkDocumento);
 
   if (clienteId && virouVisivelComArquivo && !isFinalizadaCliente(after)) {
-    const prefixo = semPagamento ? 'Novo documento disponível' : 'Nova guia disponível';
+    const reemitida = after.foiReemitida === true;
+    const prefixo = semPagamento
+      ? 'Novo documento disponível'
+      : reemitida
+        ? 'Guia atualizada disponível'
+        : 'Nova guia disponível';
     const detalhes = [titulo, comp ? `Comp. ${comp}` : '', vencBr ? `Venc. ${vencBr}` : ''].filter(Boolean).join(' · ');
     await Promise.allSettled([
       sendPushToClient(clienteId, {
@@ -245,6 +250,7 @@ export const onObrigacaoNotificacao = onDocumentWritten('obrigacoes/{docId}', as
             valorApurado: after.valorApurado,
             infoAdicionalPortal: after.infoAdicionalPortal || after.observacaoCliente,
             semPagamento,
+            reemitida,
           })
         : Promise.resolve(),
     ]);
@@ -266,6 +272,40 @@ export const onObrigacaoNotificacao = onDocumentWritten('obrigacoes/{docId}', as
       tab: 'obrigacoes',
       recordId: docId,
     });
+  }
+
+  // B2) Para o CONTADOR: cliente solicitou atualização/recálculo da guia vencida
+  const solAntes = before?.solicitacaoAtualizacaoGuia;
+  const solDepois = after.solicitacaoAtualizacaoGuia;
+  const novaSolicitacaoAtualizacao =
+    solDepois?.status === 'pendente' &&
+    Boolean(solDepois?.solicitadoEm) &&
+    (solAntes?.status !== 'pendente' || solAntes?.solicitadoEm !== solDepois.solicitadoEm);
+
+  if (officeId && novaSolicitacaoAtualizacao) {
+    const nomeEmpresa = await getClienteNome(clienteId);
+    const novaDataBr = formatDateBr(solDepois.novaDataPagamento);
+    const notifTitle = `Atualização de guia solicitada · ${nomeEmpresa}`;
+    const notifBody = `${titulo}${novaDataBr ? ` · Nova data desejada: ${novaDataBr}` : ''}${solDepois.observacao ? ` · ${solDepois.observacao}` : ''}`;
+
+    await Promise.allSettled([
+      createOfficeNotification({
+        officeId,
+        titulo: notifTitle,
+        mensagem: notifBody,
+        tipo: 'warning',
+        link: 'obrigacoes',
+      }),
+      sendPushToOffice(officeId, {
+        title: notifTitle,
+        body: notifBody,
+        url: `${PORTAL_CONTADOR_URL}/?page=obrigacoes`,
+        tag: `office-reemissao-${docId}-${solDepois.solicitadoEm}`,
+        priority: 'high',
+        page: 'obrigacoes',
+        recordId: docId,
+      }),
+    ]);
   }
 
   // C) Para o CONTADOR: cliente confirmou pagamento ou anexou comprovante

@@ -401,9 +401,18 @@ export interface Obrigacao {
  ipLeitura?: string;
  
  // Registro de Auditoria e Reemissão
- historico?: { texto: string; data: string; autor: string }[];
+ historico?: { texto: string; data: string; autor: string; tipo?: string; novaDataPagamento?: string; observacao?: string }[];
  foiReemitida?: boolean;
  tipoEnvioPortal?: 'original' | 'correcao' | 'complementar' | 'multa_juros';
+ solicitacaoAtualizacaoGuia?: {
+  status: 'pendente' | 'atendida';
+  solicitadoEm: string;
+  solicitadoPor?: string;
+  novaDataPagamento?: string;
+  observacao?: string;
+  atendidoEm?: string;
+  atendidoPor?: string;
+ } | null;
  historicoGuias?: {
  url: string;
  path: string;

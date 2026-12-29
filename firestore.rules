@@ -269,11 +269,12 @@ service cloud.firestore {
           // Regra para o Cliente no Portal (Marcar como Pago/Concluído)
           isPortalClientFor(resource.data.clienteId) &&
           resource.data.exibirPortalCliente == true &&
-          // O portal só pode registrar pagamento, comprovante e ciência de visualização. Todo o restante permanece imutável.
+          // O portal só pode registrar pagamento, comprovante, ciência e solicitação de atualização da guia. Todo o restante permanece imutável.
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'pagoPeloCliente', 'dataPagamentoCliente',
             'comprovanteUrl', 'comprovantePath', 'comprovanteNome', 'comprovanteEnviadoEm',
             'lidoEm', 'lidoPor', 'ipLeitura',
+            'solicitacaoAtualizacaoGuia',
             'updatedAt', 'historico'
           ])
         );
