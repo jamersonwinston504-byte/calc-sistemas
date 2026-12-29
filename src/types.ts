@@ -751,5 +751,9 @@ export interface Notificacao {
  tipo: NotificacaoTipo;
  lida: boolean;
  link?: string; // Para onde navegar ao clicar
+ obrigacaoId?: string;
+ clienteId?: string;
+ solicitacaoId?: string;
+ eventType?: string;
  data: any; // serverTimestamp
 }

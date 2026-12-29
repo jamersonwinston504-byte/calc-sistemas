@@ -288,11 +288,25 @@ export default function NotificationCenter({ onNavigate }: NotificationCenterPro
 
   const notifications = useMemo<UnifiedNotification[]>(() => {
     const items: UnifiedNotification[] = [];
+    const derivedIndexByKey = new Map<string, number>();
     const now = Date.now();
     const todayIso = new Date().toLocaleDateString('en-CA');
     const cutoff14d = now - 14 * 86400000;
     const cutoff7d = now - 7 * 86400000;
     const readSet = new Set(readIds);
+
+    const normalizeText = (value?: string) =>
+      String(value || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const pushDerived = (item: UnifiedNotification, dedupKey?: string) => {
+      const idx = items.push(item) - 1;
+      if (dedupKey) derivedIndexByKey.set(dedupKey, idx);
+    };
 
     // 1. Eventos das obrigações (pagamentos, comprovantes, ciência e vencimentos)
     const atrasadas: Obrigacao[] = [];
@@ -325,37 +339,44 @@ export default function NotificationCenter({ onNavigate }: NotificationCenterPro
       if (solAtualizacao && !o.pagoPeloCliente) {
         const solMs = toMs(solAtualizacao.solicitadoEm) || now;
         const id = `cli-reemissao-${o.id}-${solMs}`;
-        items.push({
-          id,
-          source: 'derived',
-          category: 'clientes',
-          kind: 'reissue_request',
-          title: `Atualização de guia solicitada · ${clienteNome}`,
-          message: `${o.titulo}${solAtualizacao.novaDataPagamento ? ` · Nova data: ${formatDateBr(solAtualizacao.novaDataPagamento)}` : ''}${solAtualizacao.observacao ? ` · ${solAtualizacao.observacao}` : ''}`,
-          timestamp: solMs,
-          read: readSet.has(id),
-          page: 'obrigacoes',
-          navData: { obrigacaoId: o.id, selectedObrigacao: o },
-          url: '/?page=obrigacoes',
-        });
+        pushDerived(
+          {
+            id,
+            source: 'derived',
+            category: 'clientes',
+            kind: 'reissue_request',
+            title: `Atualização de guia solicitada · ${clienteNome}`,
+            message: `${o.titulo}${solAtualizacao.novaDataPagamento ? ` · Nova data desejada: ${formatDateBr(solAtualizacao.novaDataPagamento)}` : ''}${solAtualizacao.observacao ? ` · ${solAtualizacao.observacao}` : ''}`,
+            timestamp: solMs,
+            read: readSet.has(id),
+            page: 'obrigacoes',
+            navData: { obrigacaoId: o.id, selectedObrigacao: o },
+            url: `/?page=obrigacoes&obrigacaoId=${encodeURIComponent(o.id)}`,
+          },
+          `reissue_request:${o.id}`
+        );
       }
 
       // 1a. Cliente confirmou pagamento ou enviou comprovante
       if ((o.pagoPeloCliente || o.comprovanteUrl) && pagoMs >= cutoff14d) {
         const id = `cli-pago-${o.id}-${pagoMs}`;
-        items.push({
-          id,
-          source: 'derived',
-          category: 'clientes',
-          kind: o.comprovanteUrl ? 'receipt' : 'payment',
-          title: o.comprovanteUrl ? `Comprovante enviado · ${clienteNome}` : `Pagamento confirmado · ${clienteNome}`,
-          message: `${o.titulo}${o.competencia || o.mesCompetencia ? ` (${o.competencia || o.mesCompetencia})` : ''}${o.comprovanteNome ? ` · ${o.comprovanteNome}` : ''}`,
-          timestamp: pagoMs,
-          read: readSet.has(id),
-          page: 'obrigacoes',
-          navData: { obrigacaoId: o.id, selectedObrigacao: o },
-          url: '/?page=obrigacoes',
-        });
+        const payKind: UnifiedNotification['kind'] = o.comprovanteUrl ? 'receipt' : 'payment';
+        pushDerived(
+          {
+            id,
+            source: 'derived',
+            category: 'clientes',
+            kind: payKind,
+            title: o.comprovanteUrl ? `Comprovante enviado · ${clienteNome}` : `Pagamento confirmado · ${clienteNome}`,
+            message: `${o.titulo}${o.competencia || o.mesCompetencia ? ` (${o.competencia || o.mesCompetencia})` : ''}${o.comprovanteNome ? ` · ${o.comprovanteNome}` : ''}`,
+            timestamp: pagoMs,
+            read: readSet.has(id),
+            page: 'obrigacoes',
+            navData: { obrigacaoId: o.id, selectedObrigacao: o },
+            url: `/?page=obrigacoes&obrigacaoId=${encodeURIComponent(o.id)}`,
+          },
+          `payment:${o.id}`
+        );
       }
 
       // 1b. Cliente visualizou guia/certidão no portal
@@ -372,7 +393,7 @@ export default function NotificationCenter({ onNavigate }: NotificationCenterPro
           read: readSet.has(id),
           page: 'obrigacoes',
           navData: { obrigacaoId: o.id, selectedObrigacao: o },
-          url: '/?page=obrigacoes',
+          url: `/?page=obrigacoes&obrigacaoId=${encodeURIComponent(o.id)}`,
         });
       }
 
@@ -403,7 +424,7 @@ export default function NotificationCenter({ onNavigate }: NotificationCenterPro
           read: readSet.has(id),
           page: 'obrigacoes',
           navData: { obrigacaoId: o.id, selectedObrigacao: o },
-          url: '/?page=obrigacoes',
+          url: `/?page=obrigacoes&obrigacaoId=${encodeURIComponent(o.id)}`,
         });
       }
     } else if (vencemHoje.length > 4) {
@@ -451,47 +472,153 @@ export default function NotificationCenter({ onNavigate }: NotificationCenterPro
       if (ms < cutoff14d) continue;
       const clienteNome = sol.clienteId ? clientesById.get(sol.clienteId)?.nome_empresa || 'Cliente' : 'Cliente';
       const id = `sol-recebida-${sol.id}-${ms}`;
-      items.push({
-        id,
-        source: 'derived',
-        category: 'clientes',
-        kind: 'document',
-        title: `Documento recebido · ${clienteNome}`,
-        message:
-          sol.tipoResposta === 'sem_movimento'
-            ? `${sol.titulo || 'Solicitação'} — cliente informou sem movimento.`
-            : `${sol.titulo || 'Solicitação'}${sol.arquivoNome ? ` · ${sol.arquivoNome}` : ''}`,
-        timestamp: ms,
-        read: readSet.has(id),
-        page: 'solicitacoes-documentos',
-        url: '/?page=solicitacoes-documentos',
-      });
+      pushDerived(
+        {
+          id,
+          source: 'derived',
+          category: 'clientes',
+          kind: 'document',
+          title: `Documento recebido · ${clienteNome}`,
+          message:
+            sol.tipoResposta === 'sem_movimento'
+              ? `${sol.titulo || 'Solicitação'} — cliente informou sem movimento.`
+              : `${sol.titulo || 'Solicitação'}${sol.arquivoNome ? ` · ${sol.arquivoNome}` : ''}`,
+          timestamp: ms,
+          read: readSet.has(id),
+          page: 'solicitacoes-documentos',
+          url: '/?page=solicitacoes-documentos',
+        },
+        `document:${sol.id}`
+      );
     }
+
+    const matchObrigacaoForExplicit = (n: Notificacao, inferredKind: UnifiedNotification['kind']): Obrigacao | undefined => {
+      if (n.obrigacaoId) {
+        return obrigacoes.find((o) => o.id === n.obrigacaoId);
+      }
+      if ((n.link || 'obrigacoes') !== 'obrigacoes') return undefined;
+
+      const tituloParts = String(n.titulo || '').split('·');
+      const clienteNorm = normalizeText(tituloParts.length > 1 ? tituloParts.slice(1).join('·') : '');
+      const msgFirstPart = String(n.mensagem || '').split('·')[0].split('(')[0];
+      const obrigNorm = normalizeText(msgFirstPart);
+      if (!clienteNorm && !obrigNorm) return undefined;
+
+      let best: Obrigacao | undefined;
+      let bestScore = 0;
+
+      for (const o of obrigacoes) {
+        let score = 0;
+        const cNome = normalizeText(o.clienteId ? clientesById.get(o.clienteId)?.nome_empresa : '');
+        const oTitulo = normalizeText(o.titulo);
+        const oApelido = normalizeText(o.apelido);
+
+        if (clienteNorm && cNome) {
+          if (cNome === clienteNorm) score += 50;
+          else if (cNome.includes(clienteNorm) || clienteNorm.includes(cNome)) score += 30;
+          else continue;
+        }
+        if (obrigNorm) {
+          if (oTitulo === obrigNorm || (oApelido && oApelido === obrigNorm)) score += 50;
+          else if (oTitulo.includes(obrigNorm) || obrigNorm.includes(oTitulo)) score += 30;
+          else continue;
+        }
+
+        if (inferredKind === 'reissue_request') {
+          if (o.solicitacaoAtualizacaoGuia?.status === 'pendente') score += 40;
+          else if (Array.isArray(o.historico) && o.historico.some((ev) => ev?.tipo === 'solicitacao_atualizacao_guia')) score += 25;
+        } else if (inferredKind === 'payment' || inferredKind === 'receipt') {
+          if (o.pagoPeloCliente || o.comprovanteUrl) score += 25;
+        }
+
+        if (score > bestScore) {
+          bestScore = score;
+          best = o;
+        }
+      }
+
+      return bestScore >= 50 ? best : undefined;
+    };
 
     // 3. Notificações explícitas (sendNotification / Cloud Functions)
     for (const n of explicitNotifs) {
       const ms = toMs(n.data) || now;
-      const kind: UnifiedNotification['kind'] =
-        n.tipo === 'success'
-          ? 'success'
-          : n.tipo === 'error'
-            ? 'error'
-            : n.tipo === 'warning'
-              ? 'warning'
-              : n.tipo === 'finance'
-                ? 'payment'
-                : 'info';
+      const titleLower = normalizeText(n.titulo);
+      const isReissue = n.eventType === 'reissue_request' || titleLower.includes('atualizacao de guia');
+      const isReceipt = n.eventType === 'receipt' || titleLower.includes('comprovante enviado');
+      const isPayment = n.eventType === 'payment' || titleLower.includes('pagamento confirmado');
+      const isDocument = n.eventType === 'document' || titleLower.includes('documento recebido');
+
+      const kind: UnifiedNotification['kind'] = isReissue
+        ? 'reissue_request'
+        : isReceipt
+          ? 'receipt'
+          : isPayment
+            ? 'payment'
+            : isDocument
+              ? 'document'
+              : n.tipo === 'success'
+                ? 'success'
+                : n.tipo === 'error'
+                  ? 'error'
+                  : n.tipo === 'warning'
+                    ? 'warning'
+                    : n.tipo === 'finance'
+                      ? 'payment'
+                      : 'info';
+
+      const category: UnifiedNotification['category'] =
+        isReissue || isReceipt || isPayment || isDocument
+          ? 'clientes'
+          : n.tipo === 'obrigacao'
+            ? 'prazos'
+            : 'sistema';
+
+      const matchedObrigacao = matchObrigacaoForExplicit(n, kind);
+      const dedupKey = isReissue && matchedObrigacao
+        ? `reissue_request:${matchedObrigacao.id}`
+        : (isPayment || isReceipt) && matchedObrigacao
+          ? `payment:${matchedObrigacao.id}`
+          : isDocument && n.solicitacaoId
+            ? `document:${n.solicitacaoId}`
+            : undefined;
+
+      if (dedupKey && derivedIndexByKey.has(dedupKey)) {
+        const existingIdx = derivedIndexByKey.get(dedupKey)!;
+        const existing = items[existingIdx];
+        items[existingIdx] = {
+          ...existing,
+          firestoreId: n.id,
+          timestamp: Math.max(existing.timestamp, ms),
+          read: existing.read || Boolean(n.lida) || readSet.has(`fs-${n.id}`),
+        };
+        continue;
+      }
+
+      const resolvedPage = (n.link as Page) || (matchedObrigacao ? 'obrigacoes' : undefined);
+      const navData = matchedObrigacao
+        ? { obrigacaoId: matchedObrigacao.id, selectedObrigacao: matchedObrigacao }
+        : n.obrigacaoId
+          ? { obrigacaoId: n.obrigacaoId }
+          : undefined;
+
       items.push({
         id: `fs-${n.id}`,
         source: 'firestore',
         firestoreId: n.id,
-        category: n.tipo === 'obrigacao' ? 'prazos' : 'sistema',
+        category,
         kind,
         title: n.titulo,
         message: n.mensagem,
         timestamp: ms,
         read: Boolean(n.lida) || readSet.has(`fs-${n.id}`),
-        page: (n.link as Page) || undefined,
+        page: resolvedPage,
+        navData,
+        url: matchedObrigacao
+          ? `/?page=obrigacoes&obrigacaoId=${encodeURIComponent(matchedObrigacao.id)}`
+          : resolvedPage
+            ? `/?page=${resolvedPage}`
+            : undefined,
       });
     }
 
@@ -550,19 +677,20 @@ export default function NotificationCenter({ onNavigate }: NotificationCenterPro
   };
 
   const markItemRead = async (item: UnifiedNotification) => {
-    if (item.source === 'firestore' && item.firestoreId) {
+    if (item.firestoreId) {
       await updateDoc(doc(db, 'notificacoes', item.firestoreId), { lida: true }).catch(() => {});
     }
-    if (!readIds.includes(item.id)) {
-      await persistReadIds([...readIds, item.id]);
+    const idsToAdd = [item.id, ...(item.firestoreId ? [`fs-${item.firestoreId}`] : [])];
+    if (idsToAdd.some((id) => !readIds.includes(id))) {
+      await persistReadIds([...readIds, ...idsToAdd]);
     }
   };
 
   const markAllAsRead = async () => {
-    const allIds = notifications.map((n) => n.id);
+    const allIds = notifications.flatMap((n) => (n.firestoreId ? [n.id, `fs-${n.firestoreId}`] : [n.id]));
     await persistReadIds([...readIds, ...allIds]);
 
-    const unreadFs = notifications.filter((n) => n.source === 'firestore' && !n.read && n.firestoreId);
+    const unreadFs = notifications.filter((n) => !n.read && n.firestoreId);
     if (unreadFs.length > 0) {
       try {
         const batch = writeBatch(db);

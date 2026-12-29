@@ -2020,25 +2020,28 @@ export default function ObrigacoesPage({
           />
         )}
 
-        {selectedObrigacaoForDetail && (
-          <ModalObrigacaoDetalhes
-            obrigacao={selectedObrigacaoForDetail}
-            onClose={() => setSelectedObrigacaoForDetail(null)}
-            onEdit={() => {
-              setEditando(selectedObrigacaoForDetail);
-              setShowModal(true);
-              setSelectedObrigacaoForDetail(null);
-            }}
-            onUpdate={handleUpdateObrigacao}
-            onStatusChange={handleStatusChange}
-            onFinalizar={(data) => handleFinalizarObrigacao(data, selectedObrigacaoForDetail)}
-            clientes={clientes}
-            funcionarios={funcionarios}
-            tags={tags}
-            modelos={modelos}
-            userData={userData}
-          />
-        )}
+        {selectedObrigacaoForDetail && (() => {
+          const liveObrigacao = obrigacoes.find(o => o.id === selectedObrigacaoForDetail.id) || selectedObrigacaoForDetail;
+          return (
+            <ModalObrigacaoDetalhes
+              obrigacao={liveObrigacao}
+              onClose={() => setSelectedObrigacaoForDetail(null)}
+              onEdit={() => {
+                setEditando(liveObrigacao);
+                setShowModal(true);
+                setSelectedObrigacaoForDetail(null);
+              }}
+              onUpdate={handleUpdateObrigacao}
+              onStatusChange={handleStatusChange}
+              onFinalizar={(data) => handleFinalizarObrigacao(data, liveObrigacao)}
+              clientes={clientes}
+              funcionarios={funcionarios}
+              tags={tags}
+              modelos={modelos}
+              userData={userData}
+            />
+          );
+        })()}
       </AnimatePresence>
 
       {/* Confirmar exclusão */}
