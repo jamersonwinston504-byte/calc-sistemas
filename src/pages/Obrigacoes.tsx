@@ -137,6 +137,33 @@ function getDataCienciaCliente(obrigacao: any): string | null {
   return null;
 }
 
+function getSolicitacaoAtualizacaoGuiaPendente(obrigacao: Obrigacao) {
+  if (obrigacao.pagoPeloCliente) return null;
+  if (obrigacao.solicitacaoAtualizacaoGuia?.status === 'pendente') {
+    return obrigacao.solicitacaoAtualizacaoGuia;
+  }
+  if (obrigacao.solicitacaoAtualizacaoGuia?.status === 'atendida') {
+    return null;
+  }
+  const historico = Array.isArray(obrigacao.historico) ? obrigacao.historico : [];
+  for (let i = historico.length - 1; i >= 0; i -= 1) {
+    const ev = historico[i];
+    if (ev?.tipo === 'reemissao_guia' || (typeof ev?.texto === 'string' && ev.texto.includes('Reemissão com multa/juros'))) {
+      return null;
+    }
+    if (ev?.tipo === 'solicitacao_atualizacao_guia') {
+      return {
+        status: 'pendente' as const,
+        solicitadoEm: String(ev.data || ''),
+        solicitadoPor: ev.autor ? String(ev.autor) : undefined,
+        novaDataPagamento: ev.novaDataPagamento ? String(ev.novaDataPagamento) : undefined,
+        observacao: ev.observacao ? String(ev.observacao) : undefined,
+      };
+    }
+  }
+  return null;
+}
+
 function obrigacaoTemAnexo(t: Obrigacao) {
   const anyT = t as any;
   return Boolean(
@@ -2318,12 +2345,27 @@ function FluxoView({
                             const semPagamento = isObrigacaoSemPagamento(t);
                             const mostrarPago = Boolean(t.pagoPeloCliente && !semPagamento);
                             const dataCiencia = getDataCienciaCliente(t);
+                            const solAtualizacao = getSolicitacaoAtualizacaoGuiaPendente(t);
                             const cienciaTooltip = dataCiencia && dataCiencia !== 'confirmado'
                               ? `O cliente visualizou este documento no portal em ${new Date(dataCiencia).toLocaleString('pt-BR')}`
                               : 'O cliente visualizou este documento no portal';
-                            if (!mostrarPago && !(t.status === 'concluido' && !t.semMovimento)) return null;
+                            if (!mostrarPago && !solAtualizacao && !(t.status === 'concluido' && !t.semMovimento)) return null;
                             return (
                               <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                {solAtualizacao && (
+                                  <span
+                                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#B06000] bg-[#FEF7E0] px-2 py-0.5 rounded-full whitespace-nowrap"
+                                    title={
+                                      solAtualizacao.novaDataPagamento
+                                        ? `Cliente solicitou atualização da guia para ${formatDate(solAtualizacao.novaDataPagamento)}${solAtualizacao.observacao ? ` · ${solAtualizacao.observacao}` : ''}`
+                                        : 'Cliente solicitou atualização da guia vencida'
+                                    }
+                                  >
+                                    <RefreshCw size={10} className="shrink-0" />
+                                    Atualização solicitada
+                                    {solAtualizacao.novaDataPagamento ? ` · ${formatDate(solAtualizacao.novaDataPagamento)}` : ''}
+                                  </span>
+                                )}
                                 {mostrarPago && (
                                   <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--m3-primary)] bg-[var(--m3-primary-container)]/60 px-2 py-0.5 rounded-full whitespace-nowrap">
                                     Pago
@@ -4940,6 +4982,9 @@ function ModalObrigacaoDetalhes({
         autor: userData?.nome || 'Sistema'
       };
 
+      const solicitacaoPendente = getSolicitacaoAtualizacaoGuiaPendente(obrigacao);
+      const agoraReemissao = new Date().toISOString();
+
       await onUpdate(obrigacao.id, {
         linkDocumento: linkDoc,
         valorApurado: valNum,
@@ -4949,11 +4994,23 @@ function ModalObrigacaoDetalhes({
         observacaoCliente: observacao,
         infoAdicionalPortal: observacao,
         foiReemitida: true,
+        lidoEm: '',
+        ...(solicitacaoPendente
+          ? {
+              solicitacaoAtualizacaoGuia: {
+                ...solicitacaoPendente,
+                status: 'atendida',
+                atendidoEm: agoraReemissao,
+                atendidoPor: userData?.nome || 'Escritório',
+              },
+            }
+          : {}),
         historicoGuias: [...historicoAntigo, novaGuiaHistorico],
         historico: [
           ...(obrigacao.historico || []),
           {
-            data: new Date().toISOString(),
+            tipo: 'reemissao_guia',
+            data: agoraReemissao,
             autor: userData?.nome || 'Sistema',
             texto: `${tipoLabel}: arquivo atualizado no Portal do Cliente. Valor: R$ ${(valNum || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} | Vencimento: ${novoVencimento ? novoVencimento.split('-').reverse().join('/') : 'S/ Data'}`
           }
@@ -5102,6 +5159,53 @@ function ModalObrigacaoDetalhes({
                   )}
                 </div>
               </div>
+
+              {(() => {
+                const solAtualizacao = getSolicitacaoAtualizacaoGuiaPendente(obrigacao);
+                if (!solAtualizacao) return null;
+                return (
+                  <div className="rounded-2xl bg-[#FEF7E0] p-4 sm:p-5 text-[#7A4100] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/80 text-[#B06000]">
+                        <RefreshCw size={17} />
+                      </span>
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-xs font-semibold text-[#7A4100]">
+                          O cliente solicitou atualização desta guia vencida
+                        </p>
+                        <p className="text-xs text-[#7A4100]/90 tabular-nums">
+                          {solAtualizacao.novaDataPagamento
+                            ? `Nova data desejada para pagamento: ${formatDate(solAtualizacao.novaDataPagamento)}`
+                            : 'O cliente solicitou recálculo com multa e juros.'}
+                          {solAtualizacao.solicitadoEm
+                            ? ` · Pedido em ${new Date(solAtualizacao.solicitadoEm).toLocaleDateString('pt-BR')} às ${new Date(solAtualizacao.solicitadoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+                            : ''}
+                        </p>
+                        {solAtualizacao.observacao && (
+                          <p className="text-xs text-[#7A4100]/85 italic">
+                            “{solAtualizacao.observacao}”
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTipoAtualizacaoPortal('multa_juros');
+                        if (solAtualizacao.novaDataPagamento) {
+                          setNovoVencimento(solAtualizacao.novaDataPagamento);
+                        }
+                        setExibirEntrega(true);
+                        setReemitindo(true);
+                      }}
+                      className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#B06000] hover:brightness-95 px-4 h-9 text-xs font-semibold text-white transition-all"
+                    >
+                      <RefreshCw size={13} />
+                      Reemitir guia agora
+                    </button>
+                  </div>
+                );
+              })()}
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="bg-white p-4 rounded-lg border border-slate-100 shadow-sm space-y-2">

@@ -14,6 +14,7 @@ import {
   FileCheck2,
   Info,
   Receipt,
+  RefreshCw,
   Send,
   Smartphone,
   Trash2,
@@ -60,7 +61,7 @@ interface UnifiedNotification {
   source: 'derived' | 'firestore';
   firestoreId?: string;
   category: 'clientes' | 'prazos' | 'sistema';
-  kind: 'payment' | 'receipt' | 'document' | 'viewed' | 'overdue' | 'today' | 'info' | 'warning' | 'error' | 'success';
+  kind: 'payment' | 'receipt' | 'reissue_request' | 'document' | 'viewed' | 'overdue' | 'today' | 'info' | 'warning' | 'error' | 'success';
   title: string;
   message: string;
   timestamp: number;
@@ -302,6 +303,42 @@ export default function NotificationCenter({ onNavigate }: NotificationCenterPro
       const pagoMs = toMs(o.dataPagamentoCliente) || toMs(o.comprovanteEnviadoEm);
       const cienciaMs = getCienciaMs(o);
       const semPagamento = isNaoRequerPagamento(o);
+
+      // 1.0. Cliente solicitou atualização/recálculo de guia vencida
+      let solAtualizacao = o.solicitacaoAtualizacaoGuia?.status === 'pendente' ? o.solicitacaoAtualizacaoGuia : null;
+      if (!solAtualizacao && o.solicitacaoAtualizacaoGuia?.status !== 'atendida' && !o.pagoPeloCliente) {
+        const hist = Array.isArray(o.historico) ? o.historico : [];
+        for (let i = hist.length - 1; i >= 0; i -= 1) {
+          const ev = hist[i];
+          if (ev?.tipo === 'reemissao_guia') break;
+          if (ev?.tipo === 'solicitacao_atualizacao_guia') {
+            solAtualizacao = {
+              status: 'pendente',
+              solicitadoEm: String(ev.data || ''),
+              novaDataPagamento: ev.novaDataPagamento ? String(ev.novaDataPagamento) : undefined,
+              observacao: ev.observacao ? String(ev.observacao) : undefined,
+            };
+            break;
+          }
+        }
+      }
+      if (solAtualizacao && !o.pagoPeloCliente) {
+        const solMs = toMs(solAtualizacao.solicitadoEm) || now;
+        const id = `cli-reemissao-${o.id}-${solMs}`;
+        items.push({
+          id,
+          source: 'derived',
+          category: 'clientes',
+          kind: 'reissue_request',
+          title: `Atualização de guia solicitada · ${clienteNome}`,
+          message: `${o.titulo}${solAtualizacao.novaDataPagamento ? ` · Nova data: ${formatDateBr(solAtualizacao.novaDataPagamento)}` : ''}${solAtualizacao.observacao ? ` · ${solAtualizacao.observacao}` : ''}`,
+          timestamp: solMs,
+          read: readSet.has(id),
+          page: 'obrigacoes',
+          navData: { obrigacaoId: o.id, selectedObrigacao: o },
+          url: '/?page=obrigacoes',
+        });
+      }
 
       // 1a. Cliente confirmou pagamento ou enviou comprovante
       if ((o.pagoPeloCliente || o.comprovanteUrl) && pagoMs >= cutoff14d) {
@@ -600,6 +637,8 @@ export default function NotificationCenter({ onNavigate }: NotificationCenterPro
         return { Icon: CreditCard, cls: 'bg-[var(--m3-success-container)] text-[var(--m3-success)]' };
       case 'receipt':
         return { Icon: Receipt, cls: 'bg-[var(--m3-success-container)] text-[var(--m3-success)]' };
+      case 'reissue_request':
+        return { Icon: RefreshCw, cls: 'bg-[#FEF7E0] text-[#B06000]' };
       case 'document':
         return { Icon: FileCheck2, cls: 'bg-violet-50 text-violet-700' };
       case 'viewed':

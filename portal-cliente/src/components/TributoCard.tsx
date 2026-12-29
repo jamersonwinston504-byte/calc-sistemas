@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { doc, updateDoc, serverTimestamp, arrayUnion } from 'firebase/firestore';
 import {
   CheckCircle2, Clock, AlertCircle, Check,
-  Download, Eye, ShieldCheck,
+  Download, Eye, ShieldCheck, RefreshCw, Calendar, Send,
 } from 'lucide-react';
 import { db } from '../services/firebase';
 import { useAuth } from '../contexts/AuthContext';
@@ -21,6 +21,21 @@ interface TributoCardProps {
   compact?: boolean;
 }
 
+type SolicitacaoAtualizacao = NonNullable<TributoCalendario['solicitacaoAtualizacaoGuia']>;
+
+function getHojeIsoLocal(): string {
+  const agora = new Date();
+  const y = agora.getFullYear();
+  const m = String(agora.getMonth() + 1).padStart(2, '0');
+  const d = String(agora.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function isGuiaVencida(dataVencimento?: string): boolean {
+  if (!dataVencimento || !/^\d{4}-\d{2}-\d{2}/.test(dataVencimento)) return false;
+  return dataVencimento.slice(0, 10) < getHojeIsoLocal();
+}
+
 function formatarCienciaLabel(iso?: string | null): string | null {
   if (!iso || iso === 'confirmado') return null;
   const dt = new Date(iso);
@@ -28,7 +43,41 @@ function formatarCienciaLabel(iso?: string | null): string | null {
   return `${dt.toLocaleDateString('pt-BR')} às ${dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
 }
 
-function resolverStatusVisual(t: TributoCalendario, semValorGuia: boolean, dataCiencia: string | null) {
+function getSolicitacaoAtualizacaoAtiva(t: TributoCalendario): SolicitacaoAtualizacao | null {
+  if (t.solicitacaoAtualizacaoGuia?.status === 'pendente') {
+    return t.solicitacaoAtualizacaoGuia;
+  }
+  if (t.solicitacaoAtualizacaoGuia?.status === 'atendida') {
+    return null;
+  }
+
+  // Fallback via histórico (garante funcionamento mesmo se regras estiverem em transição)
+  const historico = Array.isArray(t.historico) ? t.historico : [];
+  for (let i = historico.length - 1; i >= 0; i -= 1) {
+    const ev = historico[i];
+    if (ev?.tipo === 'reemissao_guia' || (typeof ev?.texto === 'string' && ev.texto.includes('Reemissão com multa/juros'))) {
+      return null;
+    }
+    if (ev?.tipo === 'solicitacao_atualizacao_guia') {
+      return {
+        status: 'pendente',
+        solicitadoEm: String(ev.data || ''),
+        solicitadoPor: ev.autor ? String(ev.autor) : undefined,
+        novaDataPagamento: ev.novaDataPagamento ? String(ev.novaDataPagamento) : undefined,
+        observacao: ev.observacao ? String(ev.observacao) : undefined,
+      };
+    }
+  }
+  return null;
+}
+
+function resolverStatusVisual(
+  t: TributoCalendario,
+  semValorGuia: boolean,
+  dataCiencia: string | null,
+  vencida: boolean,
+  solicitacaoAtiva: SolicitacaoAtualizacao | null,
+) {
   if (semValorGuia) {
     if (dataCiencia) {
       return {
@@ -66,6 +115,22 @@ function resolverStatusVisual(t: TributoCalendario, semValorGuia: boolean, dataC
     };
   }
 
+  if (solicitacaoAtiva) {
+    return {
+      label: 'Atualização solicitada',
+      cls: 'bg-[var(--m3-warning-container)] text-[var(--m3-warning)]',
+      icon: RefreshCw,
+    };
+  }
+
+  if (vencida) {
+    return {
+      label: 'Vencida',
+      cls: 'bg-[var(--m3-error-container)] text-[var(--m3-error)]',
+      icon: AlertCircle,
+    };
+  }
+
   if (t.status === 'concluido') {
     return {
       label: 'Disponível',
@@ -94,6 +159,7 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
   const isConcluido = tributo.status === 'concluido' || tributo.status === 'pago';
   const isPago = Boolean(tributo.pagoPeloCliente || tributo.status === 'pago');
   const semValorGuia = isObrigacaoSemPagamento(tributo);
+  const hojeIso = getHojeIsoLocal();
 
   const [marcando, setMarcando] = useState(false);
   const [pagoAgora, setPagoAgora] = useState(false);
@@ -102,9 +168,21 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
   const [baixadoLocal, setBaixadoLocal] = useState(false);
   const [cienciaLocal, setCienciaLocal] = useState<string | null>(null);
 
+  // Solicitação de atualização / recálculo da guia vencida
+  const [abrindoAtualizacao, setAbrindoAtualizacao] = useState(false);
+  const [novaDataPagamento, setNovaDataPagamento] = useState(hojeIso);
+  const [obsAtualizacao, setObsAtualizacao] = useState('');
+  const [enviandoAtualizacao, setEnviandoAtualizacao] = useState(false);
+  const [erroAtualizacao, setErroAtualizacao] = useState('');
+  const [solicitacaoLocal, setSolicitacaoLocal] = useState<SolicitacaoAtualizacao | null>(null);
+
   const dataCiencia = cienciaLocal || getDataCienciaCliente(tributo);
-  const visual = resolverStatusVisual(tributo, semValorGuia, dataCiencia);
   const baixaRegistrada = isPago || baixadoLocal;
+  const vencida = !semValorGuia && !baixaRegistrada && isGuiaVencida(tributo.dataVencimento);
+  const solicitacaoAtiva = solicitacaoLocal || getSolicitacaoAtualizacaoAtiva(tributo);
+  const podeSolicitarAtualizacao = !compact && !semValorGuia && !baixaRegistrada && !pagoAgora && vencida && (tributo.origemColecao || 'obrigacoes') === 'obrigacoes';
+
+  const visual = resolverStatusVisual(tributo, semValorGuia, dataCiencia, vencida, solicitacaoAtiva);
   const cienciaFormatada = formatarCienciaLabel(dataCiencia);
 
   const handleRegistrarCiencia = async () => {
@@ -145,11 +223,71 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
       setBaixadoLocal(true);
       setPagoAgora(true);
       setConfirmandoPagamento(false);
+      setAbrindoAtualizacao(false);
       setTimeout(() => setPagoAgora(false), 2000);
     } catch {
       setErroPagamento('Não foi possível registrar o pagamento. Tente novamente.');
     } finally {
       setMarcando(false);
+    }
+  };
+
+  const handleSolicitarAtualizacao = async () => {
+    if (!novaDataPagamento) {
+      setErroAtualizacao('Escolha a data em que pretende pagar.');
+      return;
+    }
+    setEnviandoAtualizacao(true);
+    setErroAtualizacao('');
+    const agora = new Date();
+    const agoraIso = agora.toISOString();
+    const dataBr = formatDataBR(novaDataPagamento);
+    const obsLimpa = obsAtualizacao.trim().slice(0, 300);
+    const solicitante = activeClienteData?.nomeEmpresa || activeClienteData?.email || 'Cliente (Portal)';
+
+    const payloadSolicitacao: SolicitacaoAtualizacao = {
+      status: 'pendente',
+      solicitadoEm: agoraIso,
+      solicitadoPor: solicitante,
+      novaDataPagamento,
+      ...(obsLimpa ? { observacao: obsLimpa } : {}),
+    };
+
+    const eventoHistorico = {
+      tipo: 'solicitacao_atualizacao_guia',
+      texto: `Cliente solicitou atualização da guia vencida para pagamento em ${dataBr}${obsLimpa ? ` · Obs.: ${obsLimpa}` : ''}`,
+      data: agoraIso,
+      novaDataPagamento,
+      ...(obsLimpa ? { observacao: obsLimpa } : {}),
+      autor: solicitante,
+    };
+
+    try {
+      const refDoc = doc(db, 'obrigacoes', tributo.id);
+      try {
+        await updateDoc(refDoc, {
+          solicitacaoAtualizacaoGuia: payloadSolicitacao,
+          updatedAt: serverTimestamp(),
+          historico: arrayUnion(eventoHistorico),
+        });
+      } catch (err: any) {
+        if (err?.code === 'permission-denied') {
+          await updateDoc(refDoc, {
+            updatedAt: serverTimestamp(),
+            historico: arrayUnion(eventoHistorico),
+          });
+        } else {
+          throw err;
+        }
+      }
+
+      setSolicitacaoLocal(payloadSolicitacao);
+      setAbrindoAtualizacao(false);
+      setObsAtualizacao('');
+    } catch {
+      setErroAtualizacao('Não foi possível enviar a solicitação agora. Tente novamente.');
+    } finally {
+      setEnviandoAtualizacao(false);
     }
   };
 
@@ -185,7 +323,7 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
 
           <div className="text-right shrink-0">
             <p className="text-[11px] font-medium text-[#747775]">Vencimento</p>
-            <p className={`text-sm font-bold tabular-nums mt-0.5 ${tributo.status !== 'concluido' && !isPago ? 'text-[var(--m3-error)]' : 'text-[var(--m3-on-surface)]'}`}>
+            <p className={`text-sm font-bold tabular-nums mt-0.5 ${(vencida || (tributo.status !== 'concluido' && !isPago)) ? 'text-[var(--m3-error)]' : 'text-[var(--m3-on-surface)]'}`}>
               {formatDataBR(tributo.dataVencimento)}
             </p>
           </div>
@@ -303,7 +441,7 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
         )}
 
         {!compact && !semValorGuia && (
-          <div className="flex flex-col gap-3 pt-1">
+          <div className="flex flex-col gap-2.5 pt-1">
             {!baixaRegistrada && !pagoAgora ? (
               confirmandoPagamento ? (
                 <div className="rounded-2xl bg-[var(--m3-warning-container)] p-4">
@@ -318,6 +456,7 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
                   </div>
                   <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                     <button
+                      type="button"
                       onClick={() => setConfirmandoPagamento(false)}
                       disabled={marcando}
                       className="m3-btn-outlined h-9 px-4 text-xs disabled:opacity-60"
@@ -325,6 +464,7 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
                       Cancelar
                     </button>
                     <button
+                      type="button"
                       onClick={handleMarcarPago}
                       disabled={marcando}
                       className="inline-flex items-center justify-center gap-2 rounded-full bg-[var(--m3-success)] hover:brightness-95 px-4 h-9 text-xs font-semibold text-white transition disabled:opacity-60"
@@ -335,13 +475,134 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
                   </div>
                 </div>
               ) : (
-                <button
-                  onClick={() => setConfirmandoPagamento(true)}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[var(--m3-success-container)] hover:brightness-95 text-[var(--m3-success)] px-4 h-10 text-xs font-semibold transition-all"
-                >
-                  <Check size={15} />
-                  Informar pagamento / dar baixa
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmandoPagamento(true);
+                      setAbrindoAtualizacao(false);
+                    }}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[var(--m3-success-container)] hover:brightness-95 text-[var(--m3-success)] px-4 h-10 text-xs font-semibold transition-all"
+                  >
+                    <Check size={15} />
+                    Informar pagamento / dar baixa
+                  </button>
+
+                  {/* Solicitação de atualização / recálculo quando a guia está vencida */}
+                  {podeSolicitarAtualizacao && (
+                    solicitacaoAtiva ? (
+                      <div className="rounded-2xl bg-[#FEF7E0] px-4 py-3.5 text-[#7A4100]">
+                        <div className="flex items-start gap-2.5">
+                          <RefreshCw size={16} className="mt-0.5 shrink-0 text-[#B06000]" />
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <p className="text-xs font-semibold">Atualização da guia solicitada</p>
+                            <p className="text-[11.5px] leading-relaxed text-[#7A4100]/90 tabular-nums">
+                              {solicitacaoAtiva.novaDataPagamento
+                                ? `Pedido enviado para pagamento em ${formatDataBR(solicitacaoAtiva.novaDataPagamento)}. `
+                                : 'Pedido enviado ao escritório. '}
+                              Assim que a guia recalculada for emitida, ela aparecerá aqui e você será avisado.
+                            </p>
+                            {solicitacaoAtiva.observacao && (
+                              <p className="text-[11px] text-[#7A4100]/80">
+                                Observação: {solicitacaoAtiva.observacao}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ) : abrindoAtualizacao ? (
+                      <div className="rounded-2xl bg-[var(--m3-surface)] p-4 space-y-3 border border-[#e5eaf2]">
+                        <div className="flex items-start gap-2.5">
+                          <RefreshCw size={16} className="mt-0.5 shrink-0 text-[var(--m3-primary)]" />
+                          <div>
+                            <p className="text-xs font-semibold text-[var(--m3-on-surface)]">
+                              Solicitar atualização da guia vencida
+                            </p>
+                            <p className="mt-0.5 text-[11.5px] leading-relaxed text-[var(--m3-on-surface-variant)]">
+                              Informe a data em que pretende efetuar o pagamento para o escritório recalcular com juros e multa.
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2.5">
+                          <div className="space-y-1">
+                            <label className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--m3-on-surface-variant)]">
+                              <Calendar size={12} />
+                              Nova data desejada para pagamento
+                            </label>
+                            <input
+                              type="date"
+                              min={hojeIso}
+                              value={novaDataPagamento}
+                              onChange={e => setNovaDataPagamento(e.target.value)}
+                              className="w-full rounded-xl bg-white border border-[#dbe3ef] px-3 py-2 text-xs font-medium text-[var(--m3-on-surface)] tabular-nums outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary-container)]"
+                            />
+                          </div>
+
+                          <div className="space-y-1">
+                            <label className="block text-[11px] font-semibold text-[var(--m3-on-surface-variant)]">
+                              Observação para o escritório (opcional)
+                            </label>
+                            <input
+                              type="text"
+                              maxLength={300}
+                              value={obsAtualizacao}
+                              onChange={e => setObsAtualizacao(e.target.value)}
+                              placeholder="Ex.: Esqueci de pagar no vencimento, pode atualizar?"
+                              className="w-full rounded-xl bg-white border border-[#dbe3ef] px-3 py-2 text-xs text-[var(--m3-on-surface)] placeholder:text-slate-400 outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary-container)]"
+                            />
+                          </div>
+                        </div>
+
+                        {erroAtualizacao && (
+                          <p className="rounded-xl bg-[var(--m3-error-container)] px-3 py-2 text-[11.5px] font-medium text-[var(--m3-error)]">
+                            {erroAtualizacao}
+                          </p>
+                        )}
+
+                        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end pt-1">
+                          <button
+                            type="button"
+                            disabled={enviandoAtualizacao}
+                            onClick={() => {
+                              setAbrindoAtualizacao(false);
+                              setErroAtualizacao('');
+                            }}
+                            className="m3-btn-outlined h-9 px-4 text-xs disabled:opacity-60"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="button"
+                            disabled={enviandoAtualizacao}
+                            onClick={() => void handleSolicitarAtualizacao()}
+                            className="m3-btn-filled h-9 px-4 text-xs disabled:opacity-60"
+                          >
+                            {enviandoAtualizacao ? (
+                              <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                            ) : (
+                              <Send size={13} />
+                            )}
+                            Enviar solicitação
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNovaDataPagamento(hojeIso);
+                          setAbrindoAtualizacao(true);
+                          setErroAtualizacao('');
+                        }}
+                        className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#FEF7E0] hover:brightness-95 text-[#7A4100] px-4 h-10 text-xs font-semibold transition-all"
+                      >
+                        <RefreshCw size={14} />
+                        Solicitar atualização da guia (em atraso)
+                      </button>
+                    )
+                  )}
+                </>
               )
             ) : (
               <div className="flex flex-col gap-3 bg-[var(--m3-success-container)] rounded-2xl px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">

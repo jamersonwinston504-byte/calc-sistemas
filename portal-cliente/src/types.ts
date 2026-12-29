@@ -35,6 +35,16 @@ export interface TributoCalendario {
   tipoObrigacao?: string;
   geraGuiaPagamento?: boolean;
   mesCompetencia?: string; // Algumas tarefas podem usar este nome
+  foiReemitida?: boolean;
+  solicitacaoAtualizacaoGuia?: {
+    status: 'pendente' | 'atendida';
+    solicitadoEm: string;
+    solicitadoPor?: string;
+    novaDataPagamento?: string;
+    observacao?: string;
+    atendidoEm?: string;
+    atendidoPor?: string;
+  } | null;
   createdAt: any;
   updatedAt: any;
   historico?: any[];

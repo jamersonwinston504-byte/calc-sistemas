@@ -433,6 +433,7 @@ export async function sendNovaGuiaEmailToClient(params: {
   valorApurado?: number;
   infoAdicionalPortal?: string;
   semPagamento?: boolean;
+  reemitida?: boolean;
 }): Promise<SendEmailResult> {
   const branding = await loadOfficeEmailBranding(params.officeId);
   if (!branding.enabled || !branding.notifyClientNewGuia) {
@@ -447,17 +448,23 @@ export async function sendNovaGuiaEmailToClient(params: {
   const compBr = formatCompetenciaBr(params.competencia);
   const vencBr = formatDateBr(params.dataVencimento);
   const valorBr = params.semPagamento ? '' : formatCurrencyBr(params.valorApurado);
-  const tipoLabel = params.semPagamento ? 'Novo documento' : 'Nova guia disponível';
+  const tipoLabel = params.semPagamento
+    ? 'Novo documento'
+    : params.reemitida
+      ? 'Guia atualizada disponível'
+      : 'Nova guia disponível';
   const subject = `${tipoLabel}: ${params.titulo}${vencBr ? ` (venc. ${vencBr})` : ''} — ${branding.companyName}`;
 
   const greeting = branding.customGreeting || `Olá, ${nomeEmpresa},`;
   const intro = params.semPagamento
     ? `Um novo documento contábil foi disponibilizado pela ${branding.companyName} no seu Portal do Cliente.`
-    : `Uma nova guia de pagamento foi disponibilizada pela ${branding.companyName} no seu Portal do Cliente. Acesse o portal para visualizar, baixar e confirmar o pagamento.`;
+    : params.reemitida
+      ? `A guia atualizada (recalculada) foi disponibilizada pela ${branding.companyName} no seu Portal do Cliente. Acesse o portal para baixar e confirmar o pagamento.`
+      : `Uma nova guia de pagamento foi disponibilizada pela ${branding.companyName} no seu Portal do Cliente. Acesse o portal para visualizar, baixar e confirmar o pagamento.`;
 
   const html = renderEmailShell({
     branding,
-    badgeText: params.semPagamento ? 'Documento disponível' : 'Guia disponível',
+    badgeText: params.semPagamento ? 'Documento disponível' : params.reemitida ? 'Guia atualizada' : 'Guia disponível',
     badgeBg: '#E8F0FE',
     badgeColor: branding.brandColor,
     headline: params.titulo,
