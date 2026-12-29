@@ -8,7 +8,7 @@ import {
   Plus, Search, X, Check, Trash2, Edit2, Edit3, AlertTriangle, HelpCircle,
   Calendar, ChevronLeft, ChevronRight, Filter, ChevronUp, ChevronDown,
   Clock, User, CheckSquare, Square, Circle, GripVertical, DollarSign, Paperclip,
-  Settings, Tag, FileText, Zap, RefreshCw, RefreshCcw, Users, Layout, List, Save, Link as LinkIcon, Download, Globe, CheckCircle, ArrowRight, Library, Layers, History as HistoryIcon, Info, ShieldCheck, AlertCircle, FileCheck, Upload, Eye, EyeOff, Flag, ArrowUpRight, Lock, Copy, CreditCard, MessageCircle, ClipboardList
+  Settings, Tag, FileText, Zap, RefreshCw, RefreshCcw, Users, Layout, List, Save, Link as LinkIcon, Download, Globe, CheckCircle, ArrowRight, Library, History as HistoryIcon, Info, ShieldCheck, AlertCircle, FileCheck, Upload, Eye, EyeOff, Flag, ArrowUpRight, Lock, Copy, CreditCard, MessageCircle, ClipboardList
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import {
@@ -228,7 +228,7 @@ const OBRIGACOES_PADRAO = [
 ];
 
 // ── Constantes ───────────────────────────────────────────────
-type ViewMode = 'fluxo' | 'configuracoes' | 'matriz' | 'robo';
+type ViewMode = 'fluxo' | 'configuracoes' | 'robo';
 
 export function useDepartamentosData() {
   const { currentUser, userData } = useAuth();
@@ -450,320 +450,6 @@ function MiniCalendarioFiltro({
   );
 }
 
-// ── Matriz de Pendências (Mapa de Guerra) ──────────────────────
-function MatrizView({
-  obrigacoes,
-  clientes,
-  onSelectObrigacao,
-  userData,
-  modelos,
-  funcionarios,
-  filtroRapido,
-  competenciaAtiva,
-  modoPeriodo,
-  onModoPeriodoChange,
-  onMesChange,
-}: {
-  obrigacoes: Obrigacao[]; clientes: Cliente[]; onSelectObrigacao: (t: Obrigacao) => void;
-  onAtivarCliente: (c: Cliente) => void; userData?: any; modelos: ModeloObrigacaoType[]; funcionarios: Funcionario[];
-  filtroRapido?: string | null;
-  competenciaAtiva?: string;
-  modoPeriodo: ModoFiltroPeriodoObrigacao;
-  onModoPeriodoChange?: (modo: ModoFiltroPeriodoObrigacao) => void;
-  onMesChange?: (mes: string) => void;
-}) {
-  const departamentos = useDepartamentosData();
-  const [mesMatriz, setMesMatriz] = useState(() => competenciaAtiva || new Date().toISOString().substring(0, 7));
-  const [visao, setVisao] = useState<'empresa' | 'regra'>('empresa');
-  const [filtroDept, setFiltroDept] = useState('');
-  const [filtroResp, setFiltroResp] = useState('');
-
-  useEffect(() => {
-    if (competenciaAtiva && competenciaAtiva !== mesMatriz) {
-      setMesMatriz(competenciaAtiva);
-    }
-  }, [competenciaAtiva, mesMatriz]);
-
-  const obrigacoesMes = useMemo(() => {
-    let ts = obrigacoes.filter(t => obrigacaoPertenceAoMes(t, mesMatriz, modoPeriodo));
-
-    if (filtroDept) ts = ts.filter(t => (t.departamentoPrincipal || '').toLowerCase().trim() === filtroDept.toLowerCase().trim());
-    if (filtroResp) ts = ts.filter(t => t.responsavelId === filtroResp);
-    return ts;
-  }, [obrigacoes, mesMatriz, modoPeriodo, filtroDept, filtroResp]);
-
-  const colunas = useMemo(() =>
-    Array.from(new Set(obrigacoesMes.map(t => t.apelido || t.titulo.substring(0, 3).toUpperCase()))).sort(),
-    [obrigacoesMes]);
-
-  const obrigacoesAgrupadas = useMemo(() => {
-    const map = new Map<string, { label: string; dept: string; obrigacoes: Obrigacao[] }>();
-    obrigacoesMes.forEach(t => {
-      const key = t.apelido || t.titulo.substring(0, 4).toUpperCase();
-      if (!map.has(key)) map.set(key, { label: t.titulo, dept: t.departamentoPrincipal || '—', obrigacoes: [] });
-      map.get(key)!.obrigacoes.push(t);
-    });
-    return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b));
-  }, [obrigacoesMes]);
-
-  const clientesComObrigacoes = useMemo(() =>
-    clientes.filter(cliente => obrigacoesMes.some(t => t.clienteId === cliente.id)),
-    [clientes, obrigacoesMes],
-  );
-
-  const resumoMatriz = useMemo(() => {
-    const concluidas = obrigacoesMes.filter(t => t.status === 'concluido').length;
-    const atrasadas = obrigacoesMes.filter(t => isForaVenc(t)).length;
-    const abertas = obrigacoesMes.length - concluidas;
-    return {
-      obrigacoes: obrigacoesMes.length,
-      clientes: clientesComObrigacoes.length,
-      regras: obrigacoesAgrupadas.length,
-      concluidas,
-      atrasadas,
-      abertas,
-    };
-  }, [clientesComObrigacoes.length, obrigacoesAgrupadas.length, obrigacoesMes]);
-
-  const getStatusInfo = (t: Obrigacao) => {
-    if (t.status === 'concluido') return { label: 'Concluído', color: 'bg-emerald-500', text: 'text-emerald-700', bg: 'bg-emerald-50' };
-    if (isForaVenc(t)) return { label: 'Atrasado', color: 'bg-rose-500', text: 'text-rose-700', bg: 'bg-rose-50' };
-    if (t.status === 'em_andamento' || t.status === 'aguardando_cliente') return { label: 'Em Andamento', color: 'bg-amber-500', text: 'text-amber-700', bg: 'bg-amber-50' };
-    return { label: 'Pendente', color: 'bg-slate-300', text: 'text-slate-500', bg: 'bg-slate-50' };
-  };
-
-  return (
-    <div className="space-y-4">
-      {/* Header Estilizado */}
-      {/* header estilizado */}
-      <div className="bg-white border border-slate-200 p-5 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
-        <div className="flex items-center gap-4 flex-wrap">
-          <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
-            <button onClick={() => setVisao('empresa')} className={`px-4 py-1.5 rounded-md text-xs font-bold transition-all ${visao === 'empresa' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>Por Empresa</button>
-            <button onClick={() => setVisao('regra')} className={`px-4 py-1.5 rounded-md text-xs font-bold transition-all ${visao === 'regra' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>Por Regra</button>
-          </div>
-
-          <div className="h-6 w-px bg-slate-200 hidden md:block" />
-
-          <select value={filtroDept} onChange={e => setFiltroDept(e.target.value)} className="text-xs font-bold border-slate-200 rounded-lg py-2 focus:ring-blue-50 focus:border-blue-400">
-            <option value="">Departamento</option>
-            {departamentos.map(d => <option key={d.id} value={d.nome}>{d.nome}</option>)}
-          </select>
-        </div>
-
-        <div className="flex items-center gap-3 flex-wrap">
-          {onModoPeriodoChange && (
-            <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
-              <button
-                type="button"
-                onClick={() => onModoPeriodoChange('vencimento')}
-                className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${modoPeriodo === 'vencimento' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-              >
-                Por vencimento
-              </button>
-              <button
-                type="button"
-                onClick={() => onModoPeriodoChange('competencia')}
-                className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${modoPeriodo === 'competencia' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-              >
-                Por competência
-              </button>
-            </div>
-          )}
-
-          <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-100">
-            <span className="text-[10px] font-bold text-slate-400 ">{modoPeriodo === 'competencia' ? 'Competência:' : 'Vencimento:'}</span>
-            <input
-              type="month"
-              value={mesMatriz}
-              onChange={e => {
-                setMesMatriz(e.target.value);
-                onMesChange?.(e.target.value);
-              }}
-              className="bg-transparent border-none p-0 text-xs font-bold text-slate-700 outline-none cursor-pointer"
-            />
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
-        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm xl:col-span-2">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Leitura da Matriz</p>
-          <p className="mt-1 text-sm font-bold text-slate-900">{mesMatriz}</p>
-          <p className="mt-1 text-[11px] text-slate-500">
-            {modoPeriodo === 'competencia'
-              ? 'A matriz cruza todas as obrigações da competência selecionada, mesmo com vencimento em outro mês.'
-              : 'A matriz cruza apenas obrigações já geradas no mês de vencimento selecionado.'}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Obrigações</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">{resumoMatriz.obrigacoes}</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Clientes</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">{resumoMatriz.clientes}</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Regras</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">{resumoMatriz.regras}</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Atrasadas</p>
-          <p className="mt-1 text-2xl font-bold text-rose-600">{resumoMatriz.atrasadas}</p>
-        </div>
-      </div>
-
-      {/* Legenda */}
-      <div className="flex flex-wrap items-center gap-6 px-2 py-1">
-        {[
-          { color: 'text-emerald-500', label: 'Concluído' },
-          { color: 'text-rose-500', label: 'Atrasado' },
-          { color: 'text-amber-500', label: 'Em Andamento' },
-          { color: 'text-slate-300', label: 'Pendente' },
-        ].map(item => (
-          <div key={item.label} className="flex items-center gap-1.5 group cursor-default">
-            <div className={`w-1 h-3 rounded-full ${item.color.replace('text-', 'bg-')}`} />
-            <span className="text-[10px] font-bold text-slate-500 group-hover:text-slate-900 transition-colors">{item.label}</span>
-          </div>
-        ))}
-      </div>
-
-      {/* Tabela Mapa de Guerra */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-lg">
-        <div className="overflow-x-auto custom-scrollbar">
-          {obrigacoesMes.length === 0 ? (
-            <div className="px-6 py-16 text-center">
-              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-300">
-                <Layers size={26} />
-              </div>
-              <p className="text-sm font-bold text-slate-700">Nenhuma obrigação gerada para {mesMatriz}</p>
-              <p className="mt-1 text-xs font-medium text-slate-400">Salve vínculos ou processe a competência para preencher a matriz.</p>
-            </div>
-          ) : visao === 'empresa' ? (
-            <table className="min-w-full text-left border-collapse table-fixed">
-              <thead className="sticky top-0 z-30">
-                <tr className="bg-slate-50 border-b border-slate-200">
-                  <th className="px-6 py-4 text-[10px] font-bold text-slate-500 sticky left-0 bg-slate-50 z-40 w-80 border-r border-slate-200 shadow-[2px_0_5px_rgba(0,0,0,0.02)]">Empresa / Cliente</th>
-                  {colunas.map(col => (
-                    <th
-                      key={col}
-                      title={col}
-                      className="h-32 w-12 min-w-12 px-1 py-2 text-[10px] font-bold text-slate-600 text-center align-bottom bg-slate-50"
-                    >
-                      <div className="mx-auto flex h-28 w-8 items-center justify-end rounded-md border border-slate-200 bg-white px-1 py-2 shadow-sm">
-                        <span className="matrix-vertical-header">{col}</span>
-                      </div>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 italic">
-                {clientesComObrigacoes.map(cliente => (
-                  <tr key={cliente.id} className="hover:bg-slate-50/50 transition-colors">
-                    <td className="px-6 py-4 sticky left-0 bg-white z-20 border-r border-slate-200 shadow-[2px_0_5px_rgba(0,0,0,0.02)]">
-                      <div className="flex flex-col">
-                        <span className="text-sm font-bold text-slate-800 not-italic leading-tight">{cliente.nome_empresa}</span>
-                        <span className="text-[10px] text-slate-400 font-medium not-italic">{cliente.regime_tributario}</span>
-                      </div>
-                    </td>
-                    {colunas.map(col => {
-                      const t = obrigacoesMes.find(x => x.clienteId === cliente.id && (x.apelido === col || x.titulo.substring(0, 3).toUpperCase() === col));
-                      if (!t) return <td key={col} className="px-4 py-4 text-center text-slate-100 opacity-20">—</td>;
-
-                      const info = getStatusInfo(t);
-                      return (
-                        <td key={col} className="px-1 py-3">
-                          <motion.div
-                            whileHover={{ scale: 1.05 }}
-                            onClick={() => onSelectObrigacao(t)}
-                            className={`group relative mx-auto h-8 w-8 rounded-lg cursor-pointer transition-all border-2 border-transparent flex flex-col items-center justify-center gap-0.5 ${info.bg} hover:border-slate-300`}
-                          >
-
-                            {/* Tooltip Hover */}
-                            <div className="opacity-0 group-hover:opacity-100 pointer-events-none absolute -top-12 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[10px] px-3 py-2 rounded-lg shadow-xl z-50 whitespace-nowrap transition-all transition-transform translate-y-2 group-hover:translate-y-0">
-                              <p className="font-bold">{t.titulo}</p>
-                              <p className="text-slate-400">Vencimento: {formatDate(t.dataVencimento)}</p>
-                              <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-slate-900 rotate-45" />
-                            </div>
-                          </motion.div>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200">
-                  <th className="px-6 py-4 text-[10px] font-bold text-slate-500 bg-slate-50">Regra / Origem</th>
-                  <th className="px-4 py-4 text-[10px] font-bold text-slate-500 text-center">Total</th>
-                  <th className="px-4 py-4 text-[10px] font-bold text-emerald-600 text-center">Concluído</th>
-                  <th className="px-4 py-4 text-[10px] font-bold text-rose-600 text-center">Atrasado</th>
-                  <th className="px-4 py-4 text-[10px] font-bold text-amber-600 text-center">Em Aberto</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {obrigacoesAgrupadas.map(([key, info]) => {
-                  const total = info.obrigacoes.length;
-                  const concluidas = info.obrigacoes.filter(t => t.status === 'concluido').length;
-                  const atrasadas = info.obrigacoes.filter(t => isForaVenc(t)).length;
-                  const pendentes = total - concluidas;
-                  const perc = (concluidas / total) * 100;
-
-                  return (
-                    <tr key={key} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${getDeptoStylesV3(info.dept).bg} ${getDeptoStylesV3(info.dept).text} border ${getDeptoStylesV3(info.dept).border} shadow-sm group-hover:scale-110 transition-transform`}>
-                            <FileText size={18} />
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <p className="text-sm font-bold text-slate-800">{info.label}</p>
-                              {info.obrigacoes.some(t => t.foiReemitida) && (
-                                <span className="text-[8px] font-bold bg-amber-100/50 text-amber-700 px-2 py-0.5 rounded-full border border-amber-200 shadow-sm flex items-center gap-1 italic animate-pulse">
-                                  REEMITIDAS
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-[10px] text-slate-400 font-bold ">{info.dept}</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-4 text-center">
-                        <span className="text-sm font-bold text-slate-700 bg-slate-100 px-3 py-1 rounded-lg">{total}</span>
-                      </td>
-                      <td className="px-4 py-4 text-center">
-                        <div className="flex flex-col items-center">
-                          <span className="text-sm font-bold text-emerald-600">{concluidas}</span>
-                          <div className="w-16 h-1 mt-1 bg-slate-100 rounded-full overflow-hidden">
-                            <div className="h-full bg-emerald-500" style={{ width: `${perc}%` }} />
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-4 text-center">
-                        <span className={`text-sm font-bold ${atrasadas > 0 ? 'text-rose-600 bg-rose-50 px-3 py-1 rounded-lg' : 'text-slate-300'}`}>
-                          {atrasadas}
-                        </span>
-                      </td>
-                      <td className="px-4 py-4 text-center">
-                        <span className="text-sm font-bold text-amber-600">{pendentes}</span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // ── Funções de Inteligência de Datas ───────────────────────────
 
 function calcularVencimentoInteligente(config: ConfigVencimento, mesReferencia: string, excecoes?: Record<number, number>, sabadoUtil?: boolean): string {
@@ -941,7 +627,7 @@ export default function ObrigacoesPage({
   const [vinculos, setVinculos] = useState<VinculoObrigacao[]>([]);
   const [view, setView] = useState<ViewMode>(() => {
     const v = localStorage.getItem('obrigacoes_view');
-    if (v === 'matriz' || v === 'fluxo' || v === 'configuracoes' || v === 'robo') return v as ViewMode;
+    if (v === 'fluxo' || v === 'configuracoes' || v === 'robo') return v as ViewMode;
     return 'fluxo';
   });
   const [showMobileFilters, setShowMobileFilters] = useState(false);
@@ -1116,8 +802,6 @@ export default function ObrigacoesPage({
     }
   };
 
-  const matrizBloqueada = isModuloBloqueado('matrizPendencias');
-
   // ── Dados em tempo real ──
   useEffect(() => {
     if (!currentUser) return;
@@ -1154,19 +838,6 @@ export default function ObrigacoesPage({
       return obrigacoes.find((obrigacao) => obrigacao.id === atual.id) || atual;
     });
   }, [obrigacoes]);
-
-  useEffect(() => {
-    // Lógica Mobile-First: Força fluxo se a tela for pequena
-    const handleResize = () => {
-      if (window.innerWidth < 768 && view === 'matriz') {
-        setView('fluxo');
-      }
-    };
-    window.addEventListener('resize', handleResize);
-    handleResize();
-
-    return () => window.removeEventListener('resize', handleResize);
-  }, [view]);
 
   useEffect(() => {
     if (!currentUser || !userData) return;
@@ -1504,7 +1175,7 @@ export default function ObrigacoesPage({
     gerarRelatorioObrigacoesPDF(pendencias, clientes);
   };
 
-  const isPainelOperacional = view === 'fluxo' || view === 'matriz';
+  const isPainelOperacional = view === 'fluxo';
   const responsavelPadraoImportacao = useMemo(() => {
     const jamerson = funcionarios.find(funcionario => normalizarTexto(funcionario.nome) === 'jamerson winston');
     return {
@@ -1518,12 +1189,6 @@ export default function ObrigacoesPage({
       description: modoPeriodo === 'competencia'
         ? `Exibindo todas as obrigações da competência ${formatCompetenciaMesAno(competenciaPainel)} (independentemente do mês de vencimento).`
         : `A agenda lateral define o mês de vencimento. O painel mostra as obrigações com vencimento em ${formatCompetenciaMesAno(competenciaPainel)}.`,
-    },
-    matriz: {
-      title: 'Matriz de Obrigações',
-      description: modoPeriodo === 'competencia'
-        ? `Cruze clientes e obrigações da competência ${formatCompetenciaMesAno(competenciaPainel)} para enxergar volume, atraso e distribuição da operação.`
-        : `Cruze clientes e obrigações com vencimento em ${formatCompetenciaMesAno(competenciaPainel)} para enxergar volume, atraso e distribuição da operação.`,
     },
     robo: {
       title: 'Robô de Guias e Recibos',
@@ -1548,11 +1213,9 @@ export default function ObrigacoesPage({
               title={viewMeta[view].title}
               description={view === 'fluxo'
                 ? 'Controle aqui as obrigações contábeis, fiscais e trabalhistas geradas para cada cliente e competência.'
-                : view === 'matriz'
-                  ? 'Use esta visão para comparar clientes e obrigações, identificando rapidamente volume, pendências e atrasos.'
-                  : view === 'robo'
-                    ? 'Envie várias guias, recibos, declarações e certidões em lote. O sistema extrai os dados automaticamente, deixa pendente o que precisar de ajuste e protocola tudo em 1 clique.'
-                    : 'Defina os modelos, vínculos e regras que determinam quais obrigações serão geradas para cada cliente.'}
+                : view === 'robo'
+                  ? 'Envie várias guias, recibos, declarações e certidões em lote. O sistema extrai os dados automaticamente, deixa pendente o que precisar de ajuste e protocola tudo em 1 clique.'
+                  : 'Defina os modelos, vínculos e regras que determinam quais obrigações serão geradas para cada cliente.'}
               items={view === 'fluxo'
                 ? ['Acompanhe vencimento, responsável e situação.', 'Registre andamento, conclusão, protocolo e documentos.', 'Obrigações recorrentes são geradas pelos vínculos configurados.']
                 : view === 'robo'
@@ -1589,24 +1252,21 @@ export default function ObrigacoesPage({
         {/* Barra de Navegação em Pílulas separada das ações */}
         <div className="flex flex-wrap items-center gap-2">
           {([
-            { id: 'fluxo', label: 'Painel', Icon: List, locked: false },
-            { id: 'matriz', label: 'Matriz', Icon: Layers, locked: matrizBloqueada },
-            { id: 'robo', label: 'Robô de Guias', Icon: Zap, locked: false },
-            { id: 'configuracoes', label: 'Configurações', Icon: Settings, locked: false },
-          ] as const).map(({ id, label, Icon, locked }) => (
+            { id: 'fluxo', label: 'Painel', Icon: List },
+            { id: 'robo', label: 'Robô de Guias', Icon: Zap },
+            { id: 'configuracoes', label: 'Configurações', Icon: Settings },
+          ] as const).map(({ id, label, Icon }) => (
             <button
               key={id}
               type="button"
-              onClick={() => locked ? null : switchView(id)}
-              title={locked ? 'Disponível no Plano Escritório' : undefined}
+              onClick={() => switchView(id)}
               className={`inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-xs whitespace-nowrap transition-colors ${view === id
                 ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
                 : 'bg-[var(--m3-surface-lowest)] text-[var(--m3-on-surface-variant)] font-medium hover:bg-[var(--m3-surface-low)] hover:text-[var(--m3-on-surface)] border border-[var(--m3-outline-variant)]'
-                } ${locked ? 'cursor-not-allowed opacity-50' : ''}`}
+                }`}
             >
               <Icon size={15} />
               {label}
-              {locked && <Lock size={11} className="shrink-0" />}
             </button>
           ))}
         </div>
@@ -1959,21 +1619,6 @@ export default function ObrigacoesPage({
                     if (selecionadas.length === obrigacoesFiltradas.length) setSelecionadas([]);
                     else setSelecionadas(obrigacoesFiltradas.map(t => t.id));
                   }}
-                />
-              ) : view === 'matriz' ? (
-                <MatrizView
-                  obrigacoes={obrigacoesFiltradas}
-                  clientes={clientes}
-                  onSelectObrigacao={setSelectedObrigacaoForDetail}
-                  onAtivarCliente={setClienteConfigurar}
-                  userData={userData}
-                  modelos={modelos}
-                  funcionarios={funcionarios}
-                  filtroRapido={filtroRapido}
-                  competenciaAtiva={competenciaPainel}
-                  modoPeriodo={modoPeriodo}
-                  onModoPeriodoChange={handleModoPeriodoChange}
-                  onMesChange={setCompetenciaPainel}
                 />
               ) : view === 'robo' ? (
                 <RoboObrigacoesView

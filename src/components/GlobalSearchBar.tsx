@@ -85,7 +85,7 @@ const STATIC_ENTRIES: Omit<SearchEntry, 'searchText'>[] = [
   // Módulos principais
   { id: 'mod-dashboard', category: 'modulos', title: 'Painel de Controle', subtitle: 'Resumo operacional, KPIs e calendário', page: 'dashboard', icon: 'modulo', scoreBoost: 10 },
   { id: 'mod-central', category: 'modulos', title: 'Central de Trabalho', subtitle: 'Agenda unificada de obrigações, processos e tarefas', page: 'central-trabalho', icon: 'modulo', scoreBoost: 10 },
-  { id: 'mod-obrigacoes', category: 'modulos', title: 'Obrigações', subtitle: 'Painel, matriz, robô de guias e configurações', page: 'obrigacoes', icon: 'modulo', scoreBoost: 10 },
+  { id: 'mod-obrigacoes', category: 'modulos', title: 'Obrigações', subtitle: 'Painel, robô de guias e configurações', page: 'obrigacoes', icon: 'modulo', scoreBoost: 10 },
   { id: 'mod-processos', category: 'modulos', title: 'Processos', subtitle: 'Fluxo de processos, legalização e modelos', page: 'processos', icon: 'modulo', scoreBoost: 10 },
   { id: 'mod-tarefas', category: 'modulos', title: 'Tarefas do Escritório', subtitle: 'Demandas internas e por carteira', page: 'tarefas-escritorio', icon: 'modulo', scoreBoost: 10 },
   { id: 'mod-solicitacoes', category: 'modulos', title: 'Solicitações de Documentos', subtitle: 'Pedidos enviados ao Portal do Cliente', page: 'solicitacoes-documentos', icon: 'modulo', scoreBoost: 10 },
