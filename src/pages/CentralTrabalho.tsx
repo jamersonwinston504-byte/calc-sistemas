@@ -11,6 +11,8 @@ import StandardMonthCalendar from '../components/StandardMonthCalendar';
 import { db } from '../services/firebase';
 import type { Cliente, Obrigacao, Page, Processo, TarefaEscritorio } from '../types';
 
+import { formatarDocumentoCliente } from '../utils/formatDocumento';
+
 type TipoItem = 'obrigacao' | 'processo' | 'tarefa';
 type StatusUnificado = 'pendente' | 'em_andamento' | 'aguardando_cliente' | 'bloqueado' | 'concluido' | 'atrasado';
 
@@ -24,6 +26,7 @@ interface ItemCentral {
   status: StatusUnificado;
   clienteId?: string;
   clienteNome?: string;
+  clienteCnpj?: string;
   responsavelId?: string;
   responsavelNome?: string;
   departamentoId?: string;
@@ -134,6 +137,7 @@ export default function CentralTrabalho({
         status,
         clienteId: item.clienteId,
         clienteNome: nomeCliente(clientesMap, item.clienteId),
+        clienteCnpj: formatarDocumentoCliente(item.clienteId ? clientesMap.get(item.clienteId)?.cnpj : undefined) || undefined,
         responsavelId: item.responsavelId,
         responsavelNome: (item as any).responsavelNome,
         departamentoId: (item as any).departamentoId,
@@ -159,6 +163,7 @@ export default function CentralTrabalho({
         status,
         clienteId: item.clienteId,
         clienteNome: nomeCliente(clientesMap, item.clienteId),
+        clienteCnpj: formatarDocumentoCliente(item.clienteId ? clientesMap.get(item.clienteId)?.cnpj : undefined) || undefined,
         responsavelId: etapa?.responsavelId || item.responsavelId,
         responsavelNome: etapa?.responsavelNome || (item as any).responsavelNome,
         departamentoId: (item as any).departamentoId,
@@ -203,7 +208,12 @@ export default function CentralTrabalho({
     if (responsavelId && item.responsavelId !== responsavelId) return false;
     if (minhaFila && item.responsavelId !== currentUser?.uid) return false;
     const termo = busca.trim().toLowerCase();
-    if (termo && !`${item.titulo} ${item.subtitulo || ''} ${item.clienteNome || ''} ${item.responsavelNome || ''}`.toLowerCase().includes(termo)) return false;
+    const termoDigits = termo.replace(/\D/g, '');
+    if (termo) {
+      const matchTexto = `${item.titulo} ${item.subtitulo || ''} ${item.clienteNome || ''} ${item.clienteCnpj || ''} ${item.responsavelNome || ''}`.toLowerCase().includes(termo);
+      const matchDigits = Boolean(termoDigits && item.clienteCnpj && item.clienteCnpj.replace(/\D/g, '').includes(termoDigits));
+      if (!matchTexto && !matchDigits) return false;
+    }
     return true;
   }), [busca, clienteId, currentUser?.uid, itens, minhaFila, mostrarConcluidos, responsavelId, tipo]);
 
@@ -382,7 +392,13 @@ function ItemCard({ item, onOpen }: { item: ItemCentral; onOpen: () => void }) {
           <p className="mt-1.5 truncate text-[13.5px] font-semibold text-[var(--m3-on-surface)] group-hover:text-[var(--m3-primary)]">{item.titulo}</p>
           {item.subtitulo && <p className="mt-0.5 truncate text-xs text-slate-500">{item.subtitulo}</p>}
           <div className="mt-2 flex flex-wrap gap-x-3.5 gap-y-1 text-[11.5px] text-slate-500 tabular-nums">
-            {item.clienteNome && <span className="flex items-center gap-1"><UsersRound size={12} />{item.clienteNome}</span>}
+            {item.clienteNome && (
+              <span className="flex items-center gap-1">
+                <UsersRound size={12} />
+                {item.clienteNome}
+                {item.clienteCnpj && <span className="text-[10.5px] text-[#8E9196] tabular-nums">· {item.clienteCnpj}</span>}
+              </span>
+            )}
             <span className="flex items-center gap-1"><CalendarDays size={12} />{formatarData(item.data)}</span>
             {item.responsavelNome && <span className="flex items-center gap-1"><UserRound size={12} />{item.responsavelNome}</span>}
           </div>
