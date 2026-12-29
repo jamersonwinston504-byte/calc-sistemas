@@ -333,13 +333,28 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
         {(!semValorGuia || (isConcluido && tributo.linkDocumento)) && (
           <div className="flex items-center justify-between gap-3 bg-[var(--m3-surface)] rounded-2xl px-4 py-3">
             {!semValorGuia ? (
-              <div className="flex flex-col">
+              <div className="flex flex-col min-w-0">
                 <span className="text-[11px] font-medium text-[#747775]">Valor da guia</span>
                 <span className="text-base font-bold text-[var(--m3-on-surface)] tabular-nums mt-0.5">
                   {tributo.valorApurado
                     ? tributo.valorApurado.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
                     : 'Pendente'}
                 </span>
+                {((tributo.valorMulta || 0) > 0 || (tributo.valorJuros || 0) > 0) && (
+                  <span className="text-[11px] text-[#5F6368] tabular-nums mt-0.5">
+                    Principal{' '}
+                    {(
+                      tributo.valorPrincipal ??
+                      Math.max(0, (tributo.valorApurado || 0) - (tributo.valorMulta || 0) - (tributo.valorJuros || 0))
+                    ).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                    {(tributo.valorMulta || 0) > 0
+                      ? ` · Multa ${(tributo.valorMulta || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`
+                      : ''}
+                    {(tributo.valorJuros || 0) > 0
+                      ? ` · Juros ${(tributo.valorJuros || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`
+                      : ''}
+                  </span>
+                )}
               </div>
             ) : (
               <div className="flex flex-col">
