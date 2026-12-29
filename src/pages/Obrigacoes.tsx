@@ -41,6 +41,7 @@ import {
   salvarModoFiltroPeriodoObrigacao,
   obrigacaoPertenceAoMes,
 } from '../utils/obrigacaoPeriodo';
+import { formatarDocumentoCliente, copiarDocumentoCliente } from '../utils/formatDocumento';
 
 function removeUndefinedFields<T extends Record<string, any>>(obj: T): Partial<T> {
   return Object.fromEntries(
@@ -971,11 +972,17 @@ export default function ObrigacoesPage({
         matchRole = t.responsavelId === currentUser?.uid || !t.responsavelId;
       }
 
-      const nomeC = clientes.find(c => c.id === t.clienteId)?.nome_empresa ?? '';
+      const clienteObj = clientes.find(c => c.id === t.clienteId);
+      const nomeC = clienteObj?.nome_empresa ?? '';
+      const cnpjC = clienteObj?.cnpj ?? '';
+      const buscaLower = busca.toLowerCase();
+      const buscaDigits = busca.replace(/\D/g, '');
       const matchBusca = !busca ||
-        (t.titulo || '').toLowerCase().includes(busca.toLowerCase()) ||
-        (t.apelido || '').toLowerCase().includes(busca.toLowerCase()) ||
-        nomeC.toLowerCase().includes(busca.toLowerCase());
+        (t.titulo || '').toLowerCase().includes(buscaLower) ||
+        (t.apelido || '').toLowerCase().includes(buscaLower) ||
+        nomeC.toLowerCase().includes(buscaLower) ||
+        cnpjC.toLowerCase().includes(buscaLower) ||
+        Boolean(buscaDigits && cnpjC.replace(/\D/g, '').includes(buscaDigits));
       const matchCliente = !filtroCliente || t.clienteId === filtroCliente;
       const matchDepartamento = !filtroDepartamento || (t.departamentoPrincipal || '').toLowerCase().trim() === filtroDepartamento.toLowerCase().trim();
       const matchPrio = !filtroPrioridade || t.prioridade === filtroPrioridade;
@@ -1889,9 +1896,27 @@ function FluxoView({
                         <button onClick={(e) => { e.stopPropagation(); onToggleSelecao(t.id); }} className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${selecionadas.includes(t.id) ? 'bg-blue-600 border-blue-600' : 'border-slate-200 bg-white'}`}>
                           {selecionadas.includes(t.id) && <Check size={12} className="text-white" />}
                         </button>
-                        <div className="space-y-0.5">
+                        <div className="space-y-0.5 min-w-0">
                           <p className={`text-sm font-bold text-slate-800 ${t.status === 'concluido' ? 'line-through text-slate-400' : ''}`}>{t.titulo}</p>
-                          <p className="text-[10px] font-medium text-slate-500">{nomeCliente(t.clienteId)}</p>
+                          <p className="text-[11px] font-medium text-slate-500 truncate">{nomeCliente(t.clienteId)}</p>
+                          {(() => {
+                            const cnpj = formatarDocumentoCliente(clientes.find(c => c.id === t.clienteId)?.cnpj);
+                            if (!cnpj) return null;
+                            return (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  copiarDocumentoCliente(cnpj);
+                                }}
+                                title={`Clique para copiar: ${cnpj}`}
+                                className="inline-flex items-center gap-1 text-[10.5px] text-[#8E9196] hover:text-[var(--m3-primary)] tabular-nums"
+                              >
+                                <span>{cnpj}</span>
+                                <Copy size={10} className="opacity-65" />
+                              </button>
+                            );
+                          })()}
                         </div>
                       </div>
                       <div className={`px-2 py-0.5 rounded text-[9px] font-bold border shrink-0 ${status.bg} ${status.cor} ${status.border}`}>
@@ -2029,12 +2054,32 @@ function FluxoView({
                             )}
                           </div>
 
-                          <p
-                            title={nomeCliente(t.clienteId)}
-                            className="text-[11.5px] font-medium text-[#5F6368] truncate"
-                          >
-                            {nomeCliente(t.clienteId)}
-                          </p>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+                            <p
+                              title={nomeCliente(t.clienteId)}
+                              className="text-[11.5px] font-medium text-[#5F6368] truncate max-w-full"
+                            >
+                              {nomeCliente(t.clienteId)}
+                            </p>
+                            {(() => {
+                              const cnpj = formatarDocumentoCliente(clientes.find(c => c.id === t.clienteId)?.cnpj);
+                              if (!cnpj) return null;
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    copiarDocumentoCliente(cnpj);
+                                  }}
+                                  title={`Clique para copiar: ${cnpj}`}
+                                  className="inline-flex shrink-0 items-center gap-1 text-[10.5px] font-medium text-[#8E9196] hover:text-[var(--m3-primary)] tabular-nums transition-colors"
+                                >
+                                  <span>{cnpj}</span>
+                                  <Copy size={10} className="opacity-0 group-hover:opacity-75 transition-opacity" />
+                                </button>
+                              );
+                            })()}
+                          </div>
 
                           {(() => {
                             const semPagamento = isObrigacaoSemPagamento(t);
@@ -4928,6 +4973,20 @@ function ModalObrigacaoDetalhes({
                   <span className="inline-flex items-center rounded-full bg-[var(--m3-primary-container)]/70 px-3 py-1 text-xs font-medium text-[var(--m3-on-primary-container)]">
                     {cliente?.nome_empresa || 'Cliente não identificado'}
                   </span>
+                  {cliente?.cnpj && (() => {
+                    const cnpjFmt = formatarDocumentoCliente(cliente.cnpj);
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => copiarDocumentoCliente(cnpjFmt)}
+                        title={`Clique para copiar: ${cnpjFmt}`}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[var(--m3-surface-low)] hover:bg-[var(--m3-surface-container)] px-2.5 py-1 text-[11px] font-medium text-[#5F6368] hover:text-[var(--m3-primary)] tabular-nums transition-colors"
+                      >
+                        <span>{cnpjFmt}</span>
+                        <Copy size={11} className="opacity-70" />
+                      </button>
+                    );
+                  })()}
                   {obrigacao.foiReemitida && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF7E0] px-3 py-1 text-xs font-medium text-[#B06000]">
                       <RefreshCw size={12} />

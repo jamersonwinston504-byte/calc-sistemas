@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Sparkles,
   CalendarDays,
+  Copy,
 } from 'lucide-react';
 import { db } from '../services/firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
@@ -19,6 +20,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { Page, SimulationHistoryItem, Obrigacao, Cliente } from '../types';
 import { DashboardCalendar } from '../components/DashboardCalendar';
 import CentralTrabalho from './CentralTrabalho';
+import { formatarDocumentoCliente, copiarDocumentoCliente } from '../utils/formatDocumento';
 
 export type DashboardTab = 'visao_geral' | 'central_trabalho';
 
@@ -578,7 +580,9 @@ export default function Dashboard({
                         obrigacoesPrioritarias.map(ob => {
                           const isDone = ob.status === 'concluido';
                           const isOverdue = !isDone && Boolean(ob.dataVencimento && ob.dataVencimento < todayIso);
-                          const clienteNome = clientesPorId.get(ob.clienteId)?.nome_empresa || (ob as any).clienteNome || '—';
+                          const clienteObj = clientesPorId.get(ob.clienteId);
+                          const clienteNome = clienteObj?.nome_empresa || (ob as any).clienteNome || '—';
+                          const clienteCnpj = formatarDocumentoCliente(clienteObj?.cnpj);
                           const responsavel = (ob as any).responsavelNome || 'Equipe';
 
                           return (
@@ -590,8 +594,26 @@ export default function Dashboard({
                               <td className="py-3 pl-5 pr-2 font-semibold text-[var(--m3-on-surface)] truncate" title={ob.titulo}>
                                 {ob.titulo}
                               </td>
-                              <td className="py-3 px-2 text-slate-600 truncate" title={clienteNome}>
-                                {clienteNome}
+                              <td className="py-3 px-2 min-w-0">
+                                <div className="min-w-0">
+                                  <p className="text-slate-700 font-medium truncate" title={clienteNome}>
+                                    {clienteNome}
+                                  </p>
+                                  {clienteCnpj && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        copiarDocumentoCliente(clienteCnpj);
+                                      }}
+                                      title={`Clique para copiar: ${clienteCnpj}`}
+                                      className="inline-flex items-center gap-1 text-[11px] text-[#8E9196] hover:text-[var(--m3-primary)] tabular-nums transition-colors"
+                                    >
+                                      <span>{clienteCnpj}</span>
+                                      <Copy size={10} className="opacity-60" />
+                                    </button>
+                                  )}
+                                </div>
                               </td>
                               <td className="py-3 px-2 text-slate-500 hidden 2xl:table-cell truncate" title={responsavel}>
                                 {responsavel}
