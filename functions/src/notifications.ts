@@ -189,6 +189,10 @@ async function createOfficeNotification(params: {
   mensagem: string;
   tipo: 'info' | 'warning' | 'error' | 'success' | 'obrigacao' | 'finance';
   link?: string;
+  obrigacaoId?: string;
+  clienteId?: string;
+  solicitacaoId?: string;
+  eventType?: string;
 }): Promise<void> {
   if (!params.officeId) return;
   await db().collection('notificacoes').add({
@@ -197,6 +201,10 @@ async function createOfficeNotification(params: {
     mensagem: params.mensagem,
     tipo: params.tipo,
     link: params.link || 'obrigacoes',
+    ...(params.obrigacaoId ? { obrigacaoId: params.obrigacaoId } : {}),
+    ...(params.clienteId ? { clienteId: params.clienteId } : {}),
+    ...(params.solicitacaoId ? { solicitacaoId: params.solicitacaoId } : {}),
+    ...(params.eventType ? { eventType: params.eventType } : {}),
     lida: false,
     data: admin.firestore.FieldValue.serverTimestamp(),
   });
@@ -295,11 +303,14 @@ export const onObrigacaoNotificacao = onDocumentWritten('obrigacoes/{docId}', as
         mensagem: notifBody,
         tipo: 'warning',
         link: 'obrigacoes',
+        obrigacaoId: docId,
+        clienteId,
+        eventType: 'reissue_request',
       }),
       sendPushToOffice(officeId, {
         title: notifTitle,
         body: notifBody,
-        url: `${PORTAL_CONTADOR_URL}/?page=obrigacoes`,
+        url: `${PORTAL_CONTADOR_URL}/?page=obrigacoes&obrigacaoId=${encodeURIComponent(docId)}`,
         tag: `office-reemissao-${docId}-${solDepois.solicitadoEm}`,
         priority: 'high',
         page: 'obrigacoes',
@@ -324,11 +335,14 @@ export const onObrigacaoNotificacao = onDocumentWritten('obrigacoes/{docId}', as
         mensagem: notifBody,
         tipo: 'success',
         link: 'obrigacoes',
+        obrigacaoId: docId,
+        clienteId,
+        eventType: novoComprovante ? 'receipt' : 'payment',
       }),
       sendPushToOffice(officeId, {
         title: notifTitle,
         body: notifBody,
-        url: `${PORTAL_CONTADOR_URL}/?page=obrigacoes`,
+        url: `${PORTAL_CONTADOR_URL}/?page=obrigacoes&obrigacaoId=${encodeURIComponent(docId)}`,
         tag: `office-pago-${docId}`,
         priority: 'high',
         page: 'obrigacoes',
@@ -355,7 +369,7 @@ export const onObrigacaoNotificacao = onDocumentWritten('obrigacoes/{docId}', as
     await sendPushToOffice(officeId, {
       title: notifTitle,
       body: notifBody,
-      url: `${PORTAL_CONTADOR_URL}/?page=obrigacoes`,
+      url: `${PORTAL_CONTADOR_URL}/?page=obrigacoes&obrigacaoId=${encodeURIComponent(docId)}`,
       tag: `office-ciencia-${docId}`,
       page: 'obrigacoes',
       recordId: docId,
@@ -418,6 +432,9 @@ export const onSolicitacaoDocumentoNotificacao = onDocumentWritten(
           mensagem: notifBody,
           tipo: 'info',
           link: 'solicitacoes-documentos',
+          clienteId,
+          solicitacaoId: docId,
+          eventType: 'document',
         }),
         sendPushToOffice(officeId, {
           title: notifTitle,

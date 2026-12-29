@@ -175,6 +175,10 @@ export default function App() {
     if (page && page !== currentPage) {
       setCurrentPage(page);
     }
+    const obrigacaoId = params.get('obrigacaoId');
+    if (obrigacaoId) {
+      setReportData((prev: any) => ({ ...(prev || {}), obrigacaoId }));
+    }
 
     // Check for public tracking link
     if (window.location.pathname.startsWith('/track/')) {
