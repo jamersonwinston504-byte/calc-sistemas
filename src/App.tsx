@@ -511,7 +511,7 @@ export default function App() {
       }`}>
         {/* Superior Header — Google Workspace M3 */}
         <header className={`sticky top-0 z-30 transition-all duration-150 no-print ${isScrolled ? 'bg-[var(--m3-surface)]/92 backdrop-blur-md border-b border-[var(--m3-outline-variant)]' : 'bg-[var(--m3-surface)]'}`}>
-          <div className="mx-auto flex h-16 w-full max-w-[1380px] min-w-0 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto flex h-16 w-full max-w-[1600px] min-w-0 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -740,7 +740,7 @@ export default function App() {
         )}
 
         {/* Page Content */}
-        <div className="mx-auto w-full max-w-7xl min-w-0 flex-1 overflow-x-hidden p-4 print:block print:w-full print:max-w-none print:p-0 sm:p-5 lg:p-6">
+        <div className="mx-auto w-full max-w-[1600px] min-w-0 flex-1 overflow-x-hidden p-4 print:block print:w-full print:max-w-none print:p-0 sm:p-5 lg:p-6">
           <AnimatePresence mode="wait">
             <motion.div
               key={currentPage}

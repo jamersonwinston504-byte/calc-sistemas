@@ -1653,7 +1653,7 @@ export default function ObrigacoesPage({
       <div className="flex flex-col lg:flex-row gap-5">
         {/* Sidebar Lateral (Desktop) */}
         {isPainelOperacional && (
-          <div className="hidden lg:flex w-80 flex-col gap-5 shrink-0">
+          <div className="hidden lg:flex w-[268px] flex-col gap-5 shrink-0">
             {/* Bloco Agenda / Mini Calendário */}
             <div className="m3-card p-5">
               <div className="flex items-center justify-between mb-3 px-0.5">
@@ -2205,12 +2205,12 @@ function FluxoView({
     });
   }, [obrigacoes, sortConfig, nomeCliente, funcionarios]);
 
-  const SortHeader = ({ sortKey, children, className = 'px-6 py-4' }: { sortKey: ObrigacaoSortKey; children: React.ReactNode; className?: string }) => (
+  const SortHeader = ({ sortKey, children, className = 'px-2.5 py-3.5' }: { sortKey: ObrigacaoSortKey; children: React.ReactNode; className?: string }) => (
     <th className={className}>
       <button
         type="button"
         onClick={() => toggleSort(sortKey)}
-        className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-400 hover:text-blue-600 transition-colors"
+        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5F6368] hover:text-[var(--m3-primary)] transition-colors whitespace-nowrap"
       >
         {children}
         {sortConfig.key === sortKey
@@ -2222,7 +2222,7 @@ function FluxoView({
 
   return (
     <div className="space-y-4">
-      <div className="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
+      <div className="bg-white rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
         <div className="lg:hidden">
           {obrigacoes.length === 0 ? (
             <div className="py-20 text-center">
@@ -2312,29 +2312,29 @@ function FluxoView({
           )}
         </div>
 
-        <div className="hidden lg:block overflow-x-auto">
-          <table className="w-full text-left">
-            <thead className="bg-slate-50/50 border-b border-slate-100">
+        <div className="hidden lg:block w-full">
+          <table className="w-full table-fixed text-left">
+            <thead className="bg-[var(--m3-surface)]/80 border-b border-[#eef2f6]">
               <tr>
-                <th className="px-6 py-4 w-10">
-                  <button onClick={onToggleTodos} className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${selecionadas.length > 0 && selecionadas.length === obrigacoes.length ? 'bg-blue-600 border-blue-600' : 'border-slate-300 bg-white'}`}>
-                    {selecionadas.length > 0 && <Check size={12} className={selecionadas.length === obrigacoes.length ? 'text-white' : 'text-blue-600'} />}
+                <th className="pl-4 pr-1 py-3.5 w-10">
+                  <button onClick={onToggleTodos} className={`w-4 h-4 rounded border-2 flex items-center justify-center transition-all ${selecionadas.length > 0 && selecionadas.length === obrigacoes.length ? 'bg-[var(--m3-primary)] border-[var(--m3-primary)]' : 'border-[#C4C7C5] bg-white'}`}>
+                    {selecionadas.length > 0 && <Check size={11} className={selecionadas.length === obrigacoes.length ? 'text-white' : 'text-[var(--m3-primary)]'} />}
                   </button>
                 </th>
-                <SortHeader sortKey="titulo" className="px-2 py-4">Obrigação / Cliente</SortHeader>
-                <SortHeader sortKey="status">Status</SortHeader>
-                <SortHeader sortKey="responsavel">Responsável</SortHeader>
-                <SortHeader sortKey="competencia">Competência</SortHeader>
-                <SortHeader sortKey="vencimento">Vencimento</SortHeader>
-                <SortHeader sortKey="meta">Meta interna</SortHeader>
-                <SortHeader sortKey="prioridade">Prioridade</SortHeader>
-                <th className="px-6 py-4 text-[10px] font-bold text-slate-400 text-right">Ações</th>
+                <SortHeader sortKey="titulo" className="px-2 py-3.5">Obrigação / Cliente</SortHeader>
+                <SortHeader sortKey="status" className="px-2 py-3.5 w-[104px]">Status</SortHeader>
+                <SortHeader sortKey="responsavel" className="px-2 py-3.5 w-[98px]">Responsável</SortHeader>
+                <SortHeader sortKey="competencia" className="px-2 py-3.5 w-[88px]">Competência</SortHeader>
+                <SortHeader sortKey="vencimento" className="px-2 py-3.5 w-[98px]">Vencimento</SortHeader>
+                <SortHeader sortKey="meta" className="px-2 py-3.5 w-[96px] hidden min-[1360px]:table-cell">Meta interna</SortHeader>
+                <SortHeader sortKey="prioridade" className="px-2 py-3.5 w-[84px] hidden min-[1440px]:table-cell">Prioridade</SortHeader>
+                <th className="pl-2 pr-4 py-3.5 w-[72px] text-[11px] font-semibold text-[#5F6368] text-right">Ações</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#f1f5f9]">
               {obrigacoes.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-6 py-12 text-center text-slate-400 text-sm italic">Nenhuma obrigação gerada para os filtros atuais</td>
+                  <td colSpan={9} className="px-6 py-12 text-center text-[#5F6368] text-sm">Nenhuma obrigação gerada para os filtros atuais</td>
                 </tr>
               ) : (
                 sortedObrigacoes.map(t => {
@@ -2343,36 +2343,42 @@ function FluxoView({
                   const responsavel = funcionarios.find(f => f.id === t.responsavelId);
                   const isVenc = isForaVenc(t);
                   const vHoje = isVenceHoje(t.dataVencimento);
+                  const protCurto = t.idProtocolo
+                    ? (t.idProtocolo.length > 12 ? `PROT · ${t.idProtocolo.slice(-4)}` : t.idProtocolo)
+                    : '';
                   return (
                     <tr key={t.id}
                       onClick={() => onSelectObrigacao(t)}
-                      className={`hover:bg-slate-50 transition-colors group cursor-pointer border-b border-slate-50 last:border-0 ${selecionadas.includes(t.id) ? 'bg-blue-50/30' : ''}`}>
-                      <td className="px-6 py-4">
-                        <button onClick={(e) => { e.stopPropagation(); onToggleSelecao(t.id); }} className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${selecionadas.includes(t.id) ? 'bg-blue-600 border-blue-600' : 'border-slate-200 bg-white group-hover:border-blue-400'}`}>
-                          {selecionadas.includes(t.id) && <Check size={12} className="text-white" />}
+                      className={`hover:bg-[var(--m3-surface)]/80 transition-colors group cursor-pointer ${selecionadas.includes(t.id) ? 'bg-[var(--m3-primary-container)]/20' : ''}`}>
+                      <td className="pl-4 pr-1 py-3.5 align-middle">
+                        <button onClick={(e) => { e.stopPropagation(); onToggleSelecao(t.id); }} className={`w-4 h-4 rounded border-2 flex items-center justify-center transition-all ${selecionadas.includes(t.id) ? 'bg-[var(--m3-primary)] border-[var(--m3-primary)]' : 'border-[#C4C7C5] bg-white group-hover:border-[var(--m3-primary)]'}`}>
+                          {selecionadas.includes(t.id) && <Check size={11} className="text-white" />}
                         </button>
                       </td>
-                      <td className="px-2 py-3.5 max-w-[340px]">
+                      <td className="px-2 py-3.5 align-middle min-w-0">
                         <div className="flex flex-col gap-0.5 min-w-0">
                           <div className="flex items-center gap-1.5 min-w-0">
                             <p
                               title={t.titulo}
-                              className={`text-[13.5px] font-semibold text-[var(--m3-on-surface)] truncate flex items-center gap-1.5 ${t.status === 'concluido' ? 'line-through text-slate-400' : ''}`}
+                              className={`text-[13px] font-semibold text-[var(--m3-on-surface)] truncate flex items-center gap-1 min-w-0 ${t.status === 'concluido' ? 'line-through text-[#8E9196]' : ''}`}
                             >
                               <span className="truncate">{t.titulo}</span>
                               {t.modeloId && (
                                 <span title="Item vinculado à Lista (Bloqueado)" className="shrink-0">
-                                  <Lock size={11} className="text-slate-400" />
+                                  <Lock size={11} className="text-[#8E9196]" />
                                 </span>
                               )}
                             </p>
-                            {t.idProtocolo && (
-                              <span className="shrink-0 text-[9px] font-semibold bg-[var(--m3-surface-low)] text-[var(--m3-on-surface-variant)] px-1.5 py-0.5 rounded-full" title="ID do Protocolo de Entrega">
-                                {t.idProtocolo}
+                            {protCurto && (
+                              <span
+                                className="shrink-0 text-[10px] font-medium bg-[var(--m3-surface-low)] text-[#5F6368] px-2 py-0.5 rounded-full tabular-nums"
+                                title={`Protocolo: ${t.idProtocolo}`}
+                              >
+                                {protCurto}
                               </span>
                             )}
                             {t.foiReemitida && (
-                              <span className="shrink-0 text-[9px] font-semibold bg-amber-500/10 text-amber-700 px-2 py-0.5 rounded-full" title="Esta obrigação foi reemitida com juros/multas">
+                              <span className="shrink-0 text-[10px] font-semibold bg-[#FEF7E0] text-[#B06000] px-2 py-0.5 rounded-full" title="Esta obrigação foi reemitida com juros/multas">
                                 Reemitida
                               </span>
                             )}
@@ -2380,7 +2386,7 @@ function FluxoView({
 
                           <p
                             title={nomeCliente(t.clienteId)}
-                            className="text-[11.5px] font-medium text-[var(--m3-on-surface-variant)] truncate"
+                            className="text-[11.5px] font-medium text-[#5F6368] truncate"
                           >
                             {nomeCliente(t.clienteId)}
                           </p>
@@ -2434,50 +2440,57 @@ function FluxoView({
                           })()}
                         </div>
                       </td>
-                      <td className="px-6 py-4">
-                        <div className={`px-2 py-1 rounded-lg text-center text-[9px] font-bold border ${status.bg} ${status.cor} ${status.border} border`}>
+                      <td className="px-2 py-3.5 align-middle">
+                        <span className={`inline-flex items-center justify-center px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap ${status.bg} ${status.cor}`}>
                           {status.label}
-                        </div>
+                        </span>
                       </td>
-                      <td className="px-6 py-4">
-                        <span className="text-[11px] font-bold text-slate-600">
+                      <td className="px-2 py-3.5 align-middle min-w-0">
+                        <span title={responsavel?.nome || 'Equipe'} className="block truncate text-xs font-medium text-[var(--m3-on-surface-variant)]">
                           {responsavel?.nome || 'Equipe'}
                         </span>
                       </td>
-                      <td className="px-6 py-4">
-                        <span className="inline-flex items-center rounded-lg bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">
+                      <td className="px-2 py-3.5 align-middle">
+                        <span className="inline-flex items-center rounded-full bg-[var(--m3-surface-low)] px-2.5 py-1 text-[11px] font-semibold text-[var(--m3-on-surface-variant)] tabular-nums whitespace-nowrap">
                           {formatCompetenciaMesAno(t.mesCompetencia)}
                         </span>
                       </td>
-                      <td className="px-6 py-4">
-                        <div className={`flex items-center gap-1.5 text-[11px] font-bold ${isVenc ? 'text-rose-600' : vHoje ? 'text-orange-600' : 'text-slate-600'}`}>
-                          {formatDate(t.dataVencimento) || 'S/ Data'}
+                      <td className="px-2 py-3.5 align-middle">
+                        <div className="flex flex-col">
+                          <span className={`text-xs font-semibold tabular-nums whitespace-nowrap ${isVenc ? 'text-[var(--m3-error)]' : vHoje ? 'text-[#B06000]' : 'text-[var(--m3-on-surface)]'}`}>
+                            {formatDate(t.dataVencimento) || 'S/ Data'}
+                          </span>
+                          {t.dataMeta && (
+                            <span className={`min-[1360px]:hidden text-[10px] font-medium tabular-nums whitespace-nowrap ${isForaMeta(t) ? 'text-[var(--m3-success)]' : 'text-[#5F6368]'}`}>
+                              Meta {formatDate(t.dataMeta)}
+                            </span>
+                          )}
                         </div>
                       </td>
-                      <td className="px-6 py-4">
-                        <div className={`text-[11px] font-bold ${isForaMeta(t) ? 'text-emerald-600' : 'text-slate-600'}`}>
+                      <td className="px-2 py-3.5 align-middle hidden min-[1360px]:table-cell">
+                        <span className={`text-xs font-medium tabular-nums whitespace-nowrap ${isForaMeta(t) ? 'text-[var(--m3-success)]' : 'text-[#5F6368]'}`}>
                           {t.dataMeta ? formatDate(t.dataMeta) : '--'}
-                        </div>
+                        </span>
                       </td>
-                      <td className="px-6 py-4">
-                        <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg text-[9px] font-bold border ${prio.cor}`}>
+                      <td className="px-2 py-3.5 align-middle hidden min-[1440px]:table-cell">
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${prio.cor}`}>
                           {prio.label}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-right">
+                      <td className="pl-2 pr-4 py-3.5 align-middle text-right">
                         <div className="flex items-center justify-end gap-1">
                           {t.status === 'concluido' && (
-                            <button onClick={(e) => { e.stopPropagation(); gerarProtocoloEntregaPDF(t, nomeCliente(t.clienteId)); }} title={t.foiReemitida ? "Imprimir Protocolo (Guia Reemitida)" : "Imprimir Protocolo Digital"} className={`p-1.5 rounded-lg transition-colors border ${t.foiReemitida ? 'text-amber-600 bg-amber-50 hover:bg-amber-100 border-amber-100' : 'text-blue-600 bg-blue-50 hover:bg-blue-100 border-blue-100'}`}>
+                            <button onClick={(e) => { e.stopPropagation(); gerarProtocoloEntregaPDF(t, nomeCliente(t.clienteId)); }} title={t.foiReemitida ? "Imprimir Protocolo (Guia Reemitida)" : "Imprimir Protocolo Digital"} className={`p-1.5 rounded-full transition-colors ${t.foiReemitida ? 'text-[#B06000] bg-[#FEF7E0] hover:brightness-95' : 'text-[var(--m3-primary)] bg-[var(--m3-primary-container)]/60 hover:bg-[var(--m3-primary-container)]'}`}>
                               <ShieldCheck size={14} />
                             </button>
                           )}
                           {(!t.modeloId && !modelos.some(m => m.titulo === t.titulo)) || canDeleteGeneratedObrigacoes ? (
-                            <button onClick={(e) => { e.stopPropagation(); onDeletar(t); }} className="p-1.5 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"><Trash2 size={14} /></button>
+                            <button onClick={(e) => { e.stopPropagation(); onDeletar(t); }} className="p-1.5 text-[#8E9196] hover:text-[var(--m3-error)] hover:bg-[var(--m3-error-container)] rounded-full transition-colors"><Trash2 size={14} /></button>
                           ) : null}
                         </div>
                       </td>
                     </tr>
-                  )
+                  );
                 })
               )}
             </tbody>
