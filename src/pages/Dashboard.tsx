@@ -555,14 +555,105 @@ export default function Dashboard({
                   )}
                 </div>
 
-                <div className="w-full overflow-x-auto">
+                {/* Versão Mobile (cards limpos, sem sobreposição) */}
+                <div className="md:hidden divide-y divide-[var(--m3-surface-low)] border-t border-[var(--m3-surface-low)]">
+                  {obrigacoesPrioritarias.length === 0 ? (
+                    <div className="py-10 px-5 text-center text-xs text-slate-500">
+                      {selectedDayIso
+                        ? 'Nenhuma obrigação com vencimento nesta data.'
+                        : 'Nenhuma obrigação pendente neste filtro.'}
+                    </div>
+                  ) : (
+                    obrigacoesPrioritarias.map(ob => {
+                      const isDone = ob.status === 'concluido';
+                      const isOverdue = !isDone && Boolean(ob.dataVencimento && ob.dataVencimento < todayIso);
+                      const clienteObj = clientesPorId.get(ob.clienteId);
+                      const clienteNome = clienteObj?.nome_empresa || (ob as any).clienteNome || '—';
+                      const clienteCnpj = formatarDocumentoCliente(clienteObj?.cnpj);
+
+                      return (
+                        <div
+                          key={ob.id}
+                          onClick={() => onNavigate('obrigacoes', { selectedObrigacao: ob })}
+                          className="px-4 py-3.5 cursor-pointer active:bg-[var(--m3-surface-low)]/70 transition-colors space-y-2"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <p className="text-[13.5px] font-semibold text-[var(--m3-on-surface)] leading-snug">
+                              {ob.titulo}
+                            </p>
+                            <span
+                              className={`inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium ${
+                                isOverdue
+                                  ? 'text-[var(--m3-error)]'
+                                  : isDone
+                                    ? 'text-[var(--m3-success)]'
+                                    : 'text-[var(--m3-warning)]'
+                              }`}
+                            >
+                              <span
+                                className={`size-1.5 rounded-full shrink-0 ${
+                                  isOverdue
+                                    ? 'bg-[var(--m3-error)]'
+                                    : isDone
+                                      ? 'bg-[var(--m3-success)]'
+                                      : 'bg-[var(--m3-warning)]'
+                                }`}
+                              />
+                              {isOverdue ? 'Atrasado' : isDone ? 'Concluído' : 'Pendente'}
+                            </span>
+                          </div>
+
+                          <div className="space-y-0.5">
+                            <p className="text-xs font-medium text-slate-600 leading-snug">
+                              {clienteNome}
+                            </p>
+                            {clienteCnpj && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  copiarDocumentoCliente(clienteCnpj);
+                                }}
+                                title={`Clique para copiar: ${clienteCnpj}`}
+                                className="inline-flex items-center gap-1 text-[11px] text-[#8E9196] active:text-[var(--m3-primary)] tabular-nums"
+                              >
+                                <span>{clienteCnpj}</span>
+                                <Copy size={10} className="opacity-70" />
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="flex items-center justify-between pt-0.5">
+                            <span
+                              className={`text-xs tabular-nums font-medium ${
+                                isOverdue
+                                  ? 'text-[var(--m3-error)]'
+                                  : isDone
+                                    ? 'text-[var(--m3-success)]'
+                                    : 'text-slate-600'
+                              }`}
+                            >
+                              Venc. {formatDateBr(ob.dataVencimento)}
+                            </span>
+                            <span className="text-xs font-semibold text-[var(--m3-primary)]">
+                              {isDone ? 'Abrir' : 'Concluir'}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Versão Tablet / Desktop */}
+                <div className="hidden md:block w-full overflow-x-auto">
                   <table className="w-full table-fixed text-left border-collapse">
                     <thead>
                       <tr className="border-y border-[var(--m3-surface-low)] text-[11.5px] font-medium text-slate-500">
                         <th className="py-2.5 pl-5 pr-2 font-medium w-[27%]">Obrigação</th>
                         <th className="py-2.5 px-2 font-medium w-[33%]">Cliente</th>
                         <th className="py-2.5 px-2 font-medium hidden 2xl:table-cell w-[12%]">Responsável</th>
-                        <th className="py-2.5 px-2 font-medium w-[92px]">Vencimento</th>
+                        <th className="py-2.5 px-2 font-medium w-[100px]">Vencimento</th>
                         <th className="py-2.5 px-2 font-medium w-[96px]">Situação</th>
                         <th className="py-2.5 pl-2 pr-5 font-medium text-right w-[72px]">Ação</th>
                       </tr>
@@ -594,7 +685,7 @@ export default function Dashboard({
                               <td className="py-3 pl-5 pr-2 font-semibold text-[var(--m3-on-surface)] truncate" title={ob.titulo}>
                                 {ob.titulo}
                               </td>
-                              <td className="py-3 px-2 min-w-0">
+                              <td className="py-3 px-2 min-w-0 overflow-hidden">
                                 <div className="min-w-0">
                                   <p className="text-slate-700 font-medium truncate" title={clienteNome}>
                                     {clienteNome}
@@ -607,10 +698,10 @@ export default function Dashboard({
                                         copiarDocumentoCliente(clienteCnpj);
                                       }}
                                       title={`Clique para copiar: ${clienteCnpj}`}
-                                      className="inline-flex items-center gap-1 text-[11px] text-[#8E9196] hover:text-[var(--m3-primary)] tabular-nums transition-colors"
+                                      className="inline-flex max-w-full items-center gap-1 text-[11px] text-[#8E9196] hover:text-[var(--m3-primary)] tabular-nums transition-colors"
                                     >
-                                      <span>{clienteCnpj}</span>
-                                      <Copy size={10} className="opacity-60" />
+                                      <span className="truncate">{clienteCnpj}</span>
+                                      <Copy size={10} className="shrink-0 opacity-60" />
                                     </button>
                                   )}
                                 </div>
