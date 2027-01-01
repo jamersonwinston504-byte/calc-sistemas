@@ -28,6 +28,7 @@ import {
   Obrigacao, ObrigacaoStatus, ObrigacaoPrioridade, ObrigacaoRecorrencia,
   ChecklistItem, TagObrigacao, ModeloObrigacao as ModeloObrigacaoType, Cliente, Funcionario, Page, Departamento,
   TipoObrigacao, RegraExecucao, AjusteFDS, RegraDiaNaoUtil, ConfigVencimento, GrupoObrigacoes, VinculoObrigacao,
+  AnexoObrigacao,
 } from '../types';
 import { gerarBibliotecaObrigacoesPDF, gerarProtocoloEntregaPDF, gerarRelatorioObrigacoesPDF } from '../services/pdfProtocoloService';
 import { cleanupRecurringDuplicateObrigacoes } from '../services/ObrigacaoAutomationService';
@@ -35,6 +36,8 @@ import ImportarCadastroObrigacoesModal from '../components/ImportarCadastroObrig
 import PageHelp from '../components/PageHelp';
 import StandardMonthCalendar from '../components/StandardMonthCalendar';
 import RoboObrigacoesView from '../components/RoboObrigacoesView';
+import SeletorAnexosObrigacao, { type ArquivoPendenteAnexo } from '../components/SeletorAnexosObrigacao';
+import WhatsAppResumoModal from '../components/WhatsAppResumoModal';
 import {
   ModoFiltroPeriodoObrigacao,
   lerModoFiltroPeriodoObrigacao,
@@ -42,6 +45,70 @@ import {
   obrigacaoPertenceAoMes,
 } from '../utils/obrigacaoPeriodo';
 import { formatarDocumentoCliente, copiarDocumentoCliente } from '../utils/formatDocumento';
+import {
+  detectarRotuloAnexo,
+  normalizarListaAnexos,
+  obterAnexosObrigacao,
+} from '../utils/anexosObrigacao';
+import {
+  obrigacaoTemValorAPagar,
+  obterNomeCurtoCliente,
+  type DadosMensagemWhatsAppObrigacao,
+} from '../utils/whatsappObrigacao';
+
+async function uploadMultiplosAnexosObrigacao(params: {
+  uid: string;
+  obrigacaoId: string;
+  arquivos: ArquivoPendenteAnexo[];
+  prefixo: string;
+  autor: string;
+  onProgress?: (pct: number) => void;
+}): Promise<{ linkPrincipal: string; anexos: AnexoObrigacao[] }> {
+  const { uid, obrigacaoId, arquivos, prefixo, autor, onProgress } = params;
+  if (arquivos.length === 0) return { linkPrincipal: '', anexos: [] };
+  const ordenados = [...arquivos].sort((a, b) => Number(b.principal) - Number(a.principal));
+  const agora = new Date().toISOString();
+  const enviados: AnexoObrigacao[] = [];
+
+  for (let idx = 0; idx < ordenados.length; idx += 1) {
+    const item = ordenados[idx];
+    const safeName = item.file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 140) || 'documento.pdf';
+    const storagePath = `documentos/${uid}/obrigacoes/${obrigacaoId}/${prefixo}_${Date.now()}_${idx}_${safeName}`;
+    const fileRef = ref(storage, storagePath);
+    const uploadTask = uploadBytesResumable(fileRef, item.file);
+
+    await new Promise<void>((resolve, reject) => {
+      uploadTask.on(
+        'state_changed',
+        (snap) => {
+          const frac = snap.totalBytes > 0 ? snap.bytesTransferred / snap.totalBytes : 0.5;
+          onProgress?.(Math.round(((idx + frac) / ordenados.length) * 100));
+        },
+        reject,
+        () => resolve(),
+      );
+    });
+
+    const url = await getDownloadURL(fileRef);
+    enviados.push({
+      id: `${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 7)}`,
+      nome: item.file.name,
+      rotulo: item.rotulo.trim() || 'Documento',
+      url,
+      path: storagePath,
+      tipoDocumento: item.tipoDocumento,
+      tamanho: item.file.size,
+      principal: idx === 0,
+      dataUpload: agora,
+      autor,
+    });
+  }
+
+  return {
+    linkPrincipal: enviados[0]?.url || '',
+    anexos: enviados,
+  };
+}
 
 function removeUndefinedFields<T extends Record<string, any>>(obj: T): Partial<T> {
   return Object.fromEntries(
@@ -654,6 +721,7 @@ export default function ObrigacoesPage({
   const [vincularInitialKey, setVincularInitialKey] = useState('');
   const [conclusaoModalOpen, setConclusaoModalOpen] = useState(false);
   const [obrigacaoEmConclusao, setObrigacaoEmConclusao] = useState<Obrigacao | null>(null);
+  const [whatsAppResumo, setWhatsAppResumo] = useState<DadosMensagemWhatsAppObrigacao | null>(null);
   const [selecionadas, setSelecionadas] = useState<string[]>([]);
   const [batchModalOpen, setBatchModalOpen] = useState(false);
   const [selectedObrigacaoForDetail, setSelectedObrigacaoForDetail] = useState<Obrigacao | null>(null);
@@ -672,6 +740,7 @@ export default function ObrigacoesPage({
 
   const handleFinalizarObrigacao = async (data: {
     linkDocumento?: string;
+    anexos?: AnexoObrigacao[];
     semMovimento: boolean;
     justificativaSemMovimento?: string;
     tipoDocumento?: string;
@@ -694,10 +763,13 @@ export default function ObrigacoesPage({
 
     const responsavel = funcionarios.find(f => f.id === obrigacaoParaFinalizar.responsavelId);
     const responsavelNome = responsavel ? responsavel.nome : 'Equipe Calc';
-    const { valorTotal, valorPrincipal, valorMulta, valorJuros, dataVencimento, ...restData } = data;
+    const { valorTotal, valorPrincipal, valorMulta, valorJuros, dataVencimento, anexos, ...restData } = data;
     const solicitacaoPendente = getSolicitacaoAtualizacaoGuiaPendente(obrigacaoParaFinalizar);
     const temAcrescimo = (valorMulta || 0) > 0 || (valorJuros || 0) > 0;
     const vencimentoFinal = dataVencimento || obrigacaoParaFinalizar.dataVencimento;
+    const anexosNormalizados = Array.isArray(anexos) && anexos.length > 0
+      ? normalizarListaAnexos(anexos)
+      : undefined;
 
     const historicoAtualizado = (solicitacaoPendente || temAcrescimo)
       ? [
@@ -723,6 +795,7 @@ export default function ObrigacoesPage({
       valorMulta: valorMulta && valorMulta > 0 ? valorMulta : undefined,
       valorJuros: valorJuros && valorJuros > 0 ? valorJuros : undefined,
       dataVencimento: dataVencimento || undefined,
+      ...(anexosNormalizados ? { anexos: anexosNormalizados } : {}),
       ...(temAcrescimo || solicitacaoPendente
         ? {
             foiReemitida: true,
@@ -751,6 +824,37 @@ export default function ObrigacoesPage({
 
       setConclusaoModalOpen(false);
       setObrigacaoEmConclusao(null);
+
+      // Se a obrigação tem valor a pagar e foi publicada no Portal do Cliente, abre resumo pronto para WhatsApp
+      if (
+        obrigacaoTemValorAPagar({
+          exibirPortalCliente: data.exibirPortalCliente !== false,
+          semMovimento: data.semMovimento,
+          valorTotal,
+          tipoDocumento: data.tipoDocumento,
+        })
+      ) {
+        const clienteObj = clientes.find(c => c.id === obrigacaoParaFinalizar.clienteId);
+        const nomeEscritorio = userData?.officeData?.companyName || userData?.nomeEscritorio || '';
+        setWhatsAppResumo({
+          clienteNome: obterNomeCurtoCliente(clienteObj, obrigacaoParaFinalizar.titulo),
+          clienteTelefone: clienteObj?.telefone,
+          tituloObrigacao: obrigacaoParaFinalizar.titulo,
+          competencia: data.competencia || obrigacaoParaFinalizar.mesCompetencia || obrigacaoParaFinalizar.competencia,
+          dataVencimento: vencimentoFinal,
+          valorTotal: valorTotal || 0,
+          valorPrincipal,
+          valorMulta,
+          valorJuros,
+          anexos: anexosNormalizados || obterAnexosObrigacao({
+            ...obrigacaoParaFinalizar,
+            linkDocumento: data.linkDocumento || obrigacaoParaFinalizar.linkDocumento,
+          }),
+          infoAdicional: data.infoAdicionalPortal,
+          nomeEscritorio,
+          ehAtualizacao: Boolean(temAcrescimo || solicitacaoPendente),
+        });
+      }
     } catch (err: any) {
       console.error('Erro ao finalizar obrigação:', err, payload);
       toast.error('Ocorreu um erro ao finalizar a obrigação.');
@@ -1727,6 +1831,7 @@ export default function ObrigacoesPage({
               onUpdate={handleUpdateObrigacao}
               onStatusChange={handleStatusChange}
               onFinalizar={(data) => handleFinalizarObrigacao(data, liveObrigacao)}
+              onAbrirWhatsApp={setWhatsAppResumo}
               clientes={clientes}
               funcionarios={funcionarios}
               tags={tags}
@@ -1736,6 +1841,13 @@ export default function ObrigacoesPage({
           );
         })()}
       </AnimatePresence>
+
+      {whatsAppResumo && (
+        <WhatsAppResumoModal
+          dados={whatsAppResumo}
+          onClose={() => setWhatsAppResumo(null)}
+        />
+      )}
 
       {/* Confirmar exclusão */}
       <AnimatePresence>
@@ -4542,13 +4654,14 @@ function isObrigacaoEmAtrasoHoje(dataVencimento?: string): boolean {
 
 // ── Modal: Detalhes da Obrigação (Google Workspace / M3) ──────────────────
 function ModalObrigacaoDetalhes({
-  obrigacao, onClose, onEdit, onStatusChange, onFinalizar, onUpdate,
+  obrigacao, onClose, onEdit, onStatusChange, onFinalizar, onUpdate, onAbrirWhatsApp,
   clientes, funcionarios, tags: _tags, modelos, userData
 }: {
   obrigacao: Obrigacao; onClose: () => void; onEdit: () => void;
   onStatusChange: (id: string, s: ObrigacaoStatus) => void;
   onFinalizar?: (data?: any) => Promise<void> | void;
   onUpdate: (id: string, partial: Partial<Obrigacao>) => Promise<void>;
+  onAbrirWhatsApp?: (dados: DadosMensagemWhatsAppObrigacao) => void;
   clientes: Cliente[]; funcionarios: Funcionario[]; tags: TagObrigacao[];
   modelos: ModeloObrigacaoType[]; userData: any;
 }) {
@@ -4562,12 +4675,15 @@ function ModalObrigacaoDetalhes({
   const solicitacaoPendente = getSolicitacaoAtualizacaoGuiaPendente(obrigacao);
   const emAtraso = isObrigacaoEmAtrasoHoje(obrigacao.dataVencimento);
   const valorPrincipalInicial = obrigacao.valorPrincipal ?? obrigacao.valorApurado;
+  const anexosAtuais = obterAnexosObrigacao(obrigacao);
+  const nomeEscritorio = userData?.officeData?.companyName || userData?.nomeEscritorio || '';
 
   // --- Lógica de Entrega Integrada ---
   const [exibirEntrega, setExibirEntrega] = useState(false);
   const [reemitindo, setReemitindo] = useState(false);
   const [opcao, setOpcao] = useState<'movimento' | 'sem_movimento'>(obrigacao.tipoObrigacao === 'Pagamento' ? 'movimento' : 'sem_movimento');
-  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [arquivosPendentes, setArquivosPendentes] = useState<ArquivoPendenteAnexo[]>([]);
+  const [adicionandoAnexoExtra, setAdicionandoAnexoExtra] = useState(false);
   const [justificativa, setJustificativa] = useState('');
   const [progresso, setProgresso] = useState(0);
   const [carregando, setCarregando] = useState(false);
@@ -4632,6 +4748,7 @@ function ModalObrigacaoDetalhes({
     setIncluirAcrescimos(
       Boolean(isObrigacaoEmAtrasoHoje(obrigacao.dataVencimento) || sol || (obrigacao.valorMulta || 0) > 0 || (obrigacao.valorJuros || 0) > 0)
     );
+    setArquivosPendentes([]);
   }, [obrigacao.id]);
 
   const handleValorChange = (val: string) => setValorTotal(aplicarMascaraMoeda(val));
@@ -4647,6 +4764,87 @@ function ModalObrigacaoDetalhes({
   const jurosReemissaoNum = (tipoAtualizacaoPortal === 'multa_juros' || incluirAcrescimos) ? parseMoedaCampo(valorJuros) : 0;
   const totalGuiaReemissao = Number((principalNum + multaReemissaoNum + jurosReemissaoNum).toFixed(2));
 
+  const podeAvisarWhatsApp = obrigacaoTemValorAPagar({
+    exibirPortalCliente: obrigacao.exibirPortalCliente !== false,
+    semMovimento: obrigacao.semMovimento,
+    valorTotal: obrigacao.valorApurado,
+    tipoDocumento: obrigacao.tipoDocumento,
+  });
+
+  const handleAbrirResumoWhatsApp = () => {
+    if (!onAbrirWhatsApp) return;
+    onAbrirWhatsApp({
+      clienteNome: obterNomeCurtoCliente(cliente, obrigacao.titulo),
+      clienteTelefone: cliente?.telefone,
+      tituloObrigacao: obrigacao.titulo,
+      competencia: obrigacao.competencia || obrigacao.mesCompetencia,
+      dataVencimento: obrigacao.dataVencimento,
+      valorTotal: obrigacao.valorApurado || 0,
+      valorPrincipal: obrigacao.valorPrincipal,
+      valorMulta: obrigacao.valorMulta,
+      valorJuros: obrigacao.valorJuros,
+      anexos: anexosAtuais,
+      infoAdicional: obrigacao.infoAdicionalPortal || obrigacao.observacaoCliente,
+      nomeEscritorio,
+      ehAtualizacao: Boolean(obrigacao.foiReemitida),
+    });
+  };
+
+  const handleAdicionarAnexosExtras = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const currentUid = currentUser?.uid;
+    if (!currentUid) return;
+    setAdicionandoAnexoExtra(true);
+    setEntregaErro('');
+    try {
+      const autorNome = userData?.nome || currentUser.displayName || currentUser.email || 'Escritório';
+      const pendentes: ArquivoPendenteAnexo[] = Array.from(files).map((file, idx) => {
+        const det = detectarRotuloAnexo(file.name);
+        return {
+          id: `${Date.now()}_${idx}`,
+          file,
+          rotulo: det.rotulo,
+          tipoDocumento: det.tipoDocumento,
+          prioridadePrincipal: det.prioridadePrincipal,
+          principal: false,
+        };
+      });
+
+      const { anexos: novos } = await uploadMultiplosAnexosObrigacao({
+        uid: currentUid,
+        obrigacaoId: obrigacao.id,
+        arquivos: pendentes,
+        prefixo: 'anexo',
+        autor: autorNome,
+      });
+
+      const existentes = obterAnexosObrigacao(obrigacao);
+      const extrasMarcados = novos.map(a => ({ ...a, principal: false }));
+      const combinados = normalizarListaAnexos([...existentes, ...extrasMarcados]);
+      const agora = new Date().toISOString();
+
+      await onUpdate(obrigacao.id, {
+        anexos: combinados,
+        linkDocumento: obrigacao.linkDocumento || combinados[0]?.url,
+        historico: [
+          ...(obrigacao.historico || []),
+          {
+            data: agora,
+            autor: autorNome,
+            texto: `${novos.length} arquivo(s) anexado(s) à obrigação: ${novos.map(n => `${n.rotulo} (${n.nome})`).join(', ')}.`,
+          },
+        ],
+      });
+
+      toast.success(`${novos.length} arquivo(s) adicionado(s) à obrigação!`);
+    } catch (err) {
+      console.error('Erro ao adicionar anexo extra:', err);
+      toast.error('Não foi possível anexar o(s) arquivo(s).');
+    } finally {
+      setAdicionandoAnexoExtra(false);
+    }
+  };
+
   const handleFinalizarEProtocolar = async () => {
     setCarregando(true);
     setEntregaErro('');
@@ -4655,29 +4853,26 @@ function ModalObrigacaoDetalhes({
       if (!currentUid) throw new Error('Usuário não autenticado');
 
       let linkDoc = '';
-      if (opcao === 'movimento' && arquivo) {
-        const fileRef = ref(storage, `documentos/${currentUid}/obrigacoes/${obrigacao.id}/${arquivo.name}`);
-        const uploadTask = uploadBytesResumable(fileRef, arquivo);
-        await new Promise<void>((resolve, reject) => {
-          uploadTask.on(
-            'state_changed',
-            (snap) => setProgresso((snap.bytesTransferred / snap.totalBytes) * 100),
-            reject,
-            () => {
-              getDownloadURL(uploadTask.snapshot.ref)
-                .then((url) => {
-                  linkDoc = url;
-                  resolve();
-                })
-                .catch(reject);
-            }
-          );
+      let anexosEnviados: AnexoObrigacao[] = [];
+
+      if (opcao === 'movimento' && arquivosPendentes.length > 0) {
+        const autorNome = userData?.nome || currentUser.displayName || currentUser.email || 'Escritório';
+        const uploadRes = await uploadMultiplosAnexosObrigacao({
+          uid: currentUid,
+          obrigacaoId: obrigacao.id,
+          arquivos: arquivosPendentes,
+          prefixo: 'envio',
+          autor: autorNome,
+          onProgress: setProgresso,
         });
+        linkDoc = uploadRes.linkPrincipal;
+        anexosEnviados = uploadRes.anexos;
       }
 
       if (onFinalizar) {
         await onFinalizar({
           linkDocumento: linkDoc || undefined,
+          anexos: anexosEnviados.length > 0 ? anexosEnviados : undefined,
           semMovimento: opcao === 'sem_movimento',
           justificativaSemMovimento: opcao === 'sem_movimento' ? justificativa : undefined,
           tipoDocumento,
@@ -4699,8 +4894,8 @@ function ModalObrigacaoDetalhes({
   };
 
   const handleAtualizarEnvioCliente = async () => {
-    if (!arquivo) {
-      setEntregaErro('Selecione o arquivo que será enviado ao cliente.');
+    if (arquivosPendentes.length === 0) {
+      setEntregaErro('Selecione ao menos um arquivo que será enviado ao cliente.');
       return;
     }
     setCarregando(true);
@@ -4708,26 +4903,19 @@ function ModalObrigacaoDetalhes({
     try {
       const currentUid = currentUser?.uid;
       if (!currentUid) throw new Error('Usuário não autenticado');
+      const autorNome = userData?.nome || currentUser.displayName || currentUser.email || 'Sistema';
 
-      const fileRef = ref(storage, `documentos/${currentUid}/obrigacoes/${obrigacao.id}/reemissao_${Date.now()}_${arquivo.name}`);
-      const uploadTask = uploadBytesResumable(fileRef, arquivo);
-
-      let linkDoc = '';
-      await new Promise<void>((resolve, reject) => {
-        uploadTask.on(
-          'state_changed',
-          (snap) => setProgresso((snap.bytesTransferred / snap.totalBytes) * 100),
-          reject,
-          () => {
-            getDownloadURL(uploadTask.snapshot.ref)
-              .then((url) => {
-                linkDoc = url;
-                resolve();
-              })
-              .catch(reject);
-          }
-        );
+      const uploadRes = await uploadMultiplosAnexosObrigacao({
+        uid: currentUid,
+        obrigacaoId: obrigacao.id,
+        arquivos: arquivosPendentes,
+        prefixo: 'reemissao',
+        autor: autorNome,
+        onProgress: setProgresso,
       });
+
+      const linkDoc = uploadRes.linkPrincipal;
+      const novosAnexos = uploadRes.anexos;
 
       const valNum = totalGuiaReemissao;
       const temAcrescimo = multaReemissaoNum > 0 || jurosReemissaoNum > 0;
@@ -4744,11 +4932,11 @@ function ModalObrigacaoDetalhes({
             : 'Guia reemitida com multa e juros.');
       const itemAtualizado = {
         url: linkDoc,
-        path: linkDoc,
+        path: novosAnexos[0]?.path || linkDoc,
         valor: valNum || 0,
         vencimento: novoVencimento || '',
         dataUpload: new Date().toISOString(),
-        autor: userData?.nome || 'Sistema',
+        autor: autorNome,
         observacao
       };
 
@@ -4763,13 +4951,27 @@ function ModalObrigacaoDetalhes({
             ...(obrigacao.historico || []),
             {
               data: new Date().toISOString(),
-              autor: userData?.nome || 'Sistema',
+              autor: autorNome,
               texto: `Guia complementar enviada ao cliente. Valor: R$ ${(valNum || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} | Vencimento: ${novoVencimento ? novoVencimento.split('-').reverse().join('/') : 'S/ Data'}`
             }
           ]
         });
 
         toast.success('Guia complementar enviada ao Portal do Cliente.');
+        if (onAbrirWhatsApp && valNum > 0) {
+          onAbrirWhatsApp({
+            clienteNome: obterNomeCurtoCliente(cliente, obrigacao.titulo),
+            clienteTelefone: cliente?.telefone,
+            tituloObrigacao: `${obrigacao.titulo} (Guia complementar)`,
+            competencia: obrigacao.competencia || obrigacao.mesCompetencia,
+            dataVencimento: novoVencimento || obrigacao.dataVencimento,
+            valorTotal: valNum,
+            anexos: novosAnexos,
+            infoAdicional: observacao,
+            nomeEscritorio,
+            ehAtualizacao: true,
+          });
+        }
         onClose();
         return;
       }
@@ -4781,14 +4983,24 @@ function ModalObrigacaoDetalhes({
         valor: obrigacao.valorApurado || 0,
         vencimento: obrigacao.dataVencimento || '',
         dataUpload: obrigacao.concluidoEm || new Date().toISOString(),
-        autor: userData?.nome || 'Sistema'
+        autor: autorNome
       };
 
       const solAtual = getSolicitacaoAtualizacaoGuiaPendente(obrigacao);
       const agoraReemissao = new Date().toISOString();
 
+      // Mantém anexos secundários existentes caso esteja substituindo apenas 1 arquivo (a guia principal)
+      const existentes = obterAnexosObrigacao(obrigacao);
+      const anexosFinais = novosAnexos.length > 1
+        ? normalizarListaAnexos(novosAnexos)
+        : normalizarListaAnexos([
+            novosAnexos[0],
+            ...existentes.filter(a => !a.principal && a.url !== obrigacao.linkDocumento),
+          ]);
+
       await onUpdate(obrigacao.id, {
         linkDocumento: linkDoc,
+        anexos: anexosFinais,
         valorApurado: valNum,
         valorPrincipal: principalNum > 0 ? principalNum : undefined,
         valorMulta: multaReemissaoNum > 0 ? multaReemissaoNum : 0,
@@ -4806,7 +5018,7 @@ function ModalObrigacaoDetalhes({
                 ...solAtual,
                 status: 'atendida',
                 atendidoEm: agoraReemissao,
-                atendidoPor: userData?.nome || 'Escritório',
+                atendidoPor: autorNome,
               },
             }
           : {}),
@@ -4816,13 +5028,30 @@ function ModalObrigacaoDetalhes({
           {
             tipo: 'reemissao_guia',
             data: agoraReemissao,
-            autor: userData?.nome || 'Sistema',
+            autor: autorNome,
             texto: `${tipoLabel}: arquivo atualizado no Portal do Cliente. Total: R$ ${(valNum || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}${temAcrescimo ? ` (Principal R$ ${principalNum.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} · Multa R$ ${multaReemissaoNum.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} · Juros R$ ${jurosReemissaoNum.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})` : ''} | Vencimento: ${novoVencimento ? novoVencimento.split('-').reverse().join('/') : 'S/ Data'}`
           }
         ]
       });
 
       toast.success(`${tipoLabel} enviada ao Portal do Cliente.`);
+      if (onAbrirWhatsApp && valNum > 0) {
+        onAbrirWhatsApp({
+          clienteNome: obterNomeCurtoCliente(cliente, obrigacao.titulo),
+          clienteTelefone: cliente?.telefone,
+          tituloObrigacao: obrigacao.titulo,
+          competencia: obrigacao.competencia || obrigacao.mesCompetencia,
+          dataVencimento: novoVencimento || obrigacao.dataVencimento,
+          valorTotal: valNum,
+          valorPrincipal: principalNum > 0 ? principalNum : undefined,
+          valorMulta: multaReemissaoNum > 0 ? multaReemissaoNum : undefined,
+          valorJuros: jurosReemissaoNum > 0 ? jurosReemissaoNum : undefined,
+          anexos: anexosFinais,
+          infoAdicional: observacao,
+          nomeEscritorio,
+          ehAtualizacao: true,
+        });
+      }
       onClose();
     } catch (err) {
       setEntregaErro('Erro ao atualizar o envio. Tente novamente.');
@@ -5111,22 +5340,57 @@ function ModalObrigacaoDetalhes({
                 </div>
               </div>
 
-              {obrigacao.linkDocumento && (
-                <div className="flex flex-col gap-3 rounded-2xl bg-[var(--m3-success-container)] p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <p className="text-xs font-semibold text-[var(--m3-success)]">Documento já vinculado</p>
-                    <p className="mt-0.5 text-xs text-[var(--m3-success)]/85">
-                      O arquivo foi anexado ao CALC e esta obrigação está {obrigacao.status === 'concluido' ? 'concluída' : 'pendente'}.
-                    </p>
+              {anexosAtuais.length > 0 && (
+                <div className="rounded-2xl bg-[var(--m3-success-container)]/75 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-semibold text-[var(--m3-success)]">
+                        {anexosAtuais.length === 1
+                          ? 'Documento vinculado'
+                          : `${anexosAtuais.length} documentos vinculados nesta obrigação`}
+                      </p>
+                      <p className="mt-0.5 text-xs text-[var(--m3-success)]/85">
+                        Os arquivos estão disponíveis no CALC{obrigacao.exibirPortalCliente ? ' e no Portal do Cliente' : ''}.
+                      </p>
+                    </div>
+                    <label className={`inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 h-8 text-xs font-semibold text-[var(--m3-success)] hover:brightness-95 transition-all cursor-pointer ${adicionandoAnexoExtra ? 'opacity-60 pointer-events-none' : ''}`}>
+                      <Plus size={13} />
+                      {adicionandoAnexoExtra ? 'Anexando...' : 'Adicionar arquivo'}
+                      <input
+                        type="file"
+                        multiple
+                        accept="application/pdf,image/png,image/jpeg,image/jpg"
+                        className="hidden"
+                        onChange={e => {
+                          void handleAdicionarAnexosExtras(e.target.files);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
                   </div>
-                  <a
-                    href={obrigacao.linkDocumento}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex shrink-0 items-center justify-center rounded-full bg-[var(--m3-success)] px-4 h-9 text-xs font-semibold text-white transition-all hover:brightness-95"
-                  >
-                    Abrir documento
-                  </a>
+
+                  <div className="space-y-1.5">
+                    {anexosAtuais.map((anexo, idx) => (
+                      <div key={anexo.id || `${anexo.url}-${idx}`} className="flex items-center justify-between gap-3 rounded-xl bg-white/90 px-3.5 py-2.5">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="inline-flex shrink-0 items-center rounded-full bg-[var(--m3-success-container)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--m3-success)]">
+                            {anexo.rotulo || 'Documento'}
+                          </span>
+                          <span className="truncate text-xs font-medium text-[var(--m3-on-surface)]" title={anexo.nome}>
+                            {anexo.nome}
+                          </span>
+                        </div>
+                        <a
+                          href={anexo.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--m3-success)] px-3 h-7 text-[11px] font-semibold text-white hover:brightness-95 transition-all"
+                        >
+                          <Download size={12} /> Abrir
+                        </a>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -5169,7 +5433,17 @@ function ModalObrigacaoDetalhes({
 
               {/* Ação principal */}
               {obrigacao.status === 'concluido' && possuiProtocolo ? (
-                <div className="flex justify-end">
+                <div className="flex flex-wrap items-center justify-end gap-2.5">
+                  {podeAvisarWhatsApp && onAbrirWhatsApp && (
+                    <button
+                      type="button"
+                      onClick={handleAbrirResumoWhatsApp}
+                      className="inline-flex items-center justify-center gap-2 rounded-full bg-[#188038] hover:bg-[#137333] px-5 h-10 text-white text-xs font-semibold transition-all"
+                    >
+                      <MessageCircle size={14} />
+                      Avisar no WhatsApp
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={handleReenviarPortal}
@@ -5188,7 +5462,7 @@ function ModalObrigacaoDetalhes({
                 <div className="w-full rounded-2xl bg-[var(--m3-success-container)] px-5 py-4 text-center">
                   <p className="text-sm font-semibold text-[var(--m3-success)]">Concluída internamente</p>
                   <p className="mt-0.5 text-xs text-[var(--m3-success)]/85">
-                    Nenhum protocolo ou envio ao cliente foi criado{obrigacao.linkDocumento ? '; o documento vinculado permanece disponível.' : '.'}
+                    Nenhum protocolo ou envio ao cliente foi criado{anexosAtuais.length > 0 ? '; os documentos vinculados permanecem disponíveis.' : '.'}
                   </p>
                 </div>
               ) : (
@@ -5259,19 +5533,6 @@ function ModalObrigacaoDetalhes({
                         )}
                       </div>
 
-                      {!possuiProtocolo && obrigacao.linkDocumento && (
-                        <div className="p-4 bg-[var(--m3-success-container)] rounded-xl flex items-center justify-between gap-4">
-                          <div className="space-y-0.5">
-                            <p className="text-xs font-semibold text-[var(--m3-success)]">Documento vinculado</p>
-                            <p className="text-xs text-[var(--m3-success)]/85">Arquivo anexado na conclusão interna</p>
-                          </div>
-                          <a href={obrigacao.linkDocumento} target="_blank" rel="noopener noreferrer"
-                            className="inline-flex items-center rounded-full bg-white px-4 h-9 text-xs font-semibold text-[var(--m3-success)] hover:brightness-95 transition-all">
-                            Abrir documento
-                          </a>
-                        </div>
-                      )}
-
                       {possuiProtocolo && !documentoSemValorTributo && (
                         <div className="p-4 bg-[var(--m3-primary-container)]/40 rounded-xl flex items-center justify-between gap-4">
                           <div className="space-y-0.5 min-w-0">
@@ -5295,6 +5556,57 @@ function ModalObrigacaoDetalhes({
                           )}
                         </div>
                       )}
+
+                      {/* Lista completa de arquivos anexados na obrigação + botão de adicionar mais */}
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-semibold text-[#5F6368]">
+                            Arquivos desta obrigação ({anexosAtuais.length})
+                          </p>
+                          <label className={`inline-flex items-center gap-1 rounded-full bg-[var(--m3-surface-low)] hover:bg-[var(--m3-primary-container)]/60 px-3 h-7 text-[11px] font-semibold text-[var(--m3-primary)] cursor-pointer transition-colors ${adicionandoAnexoExtra ? 'opacity-60 pointer-events-none' : ''}`}>
+                            <Plus size={12} />
+                            {adicionandoAnexoExtra ? 'Anexando...' : 'Adicionar arquivo'}
+                            <input
+                              type="file"
+                              multiple
+                              accept="application/pdf,image/png,image/jpeg,image/jpg"
+                              className="hidden"
+                              onChange={e => {
+                                void handleAdicionarAnexosExtras(e.target.files);
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+                        </div>
+                        {anexosAtuais.length > 0 ? (
+                          <div className="divide-y divide-[#f1f5f9] rounded-xl bg-[var(--m3-surface)] px-3.5">
+                            {anexosAtuais.map((anexo, idx) => (
+                              <div key={anexo.id || `${anexo.url}-${idx}`} className="flex items-center justify-between gap-3 py-2.5">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="inline-flex shrink-0 items-center rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[var(--m3-primary)]">
+                                    {anexo.rotulo || 'Documento'}
+                                  </span>
+                                  <span className="truncate text-xs font-medium text-[var(--m3-on-surface)]" title={anexo.nome}>
+                                    {anexo.nome}
+                                  </span>
+                                </div>
+                                <a
+                                  href={anexo.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 h-7 text-[11px] font-semibold text-[var(--m3-primary)] hover:bg-[var(--m3-primary)] hover:text-white transition-colors"
+                                >
+                                  <Download size={12} /> Baixar
+                                </a>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="rounded-xl bg-[var(--m3-surface)] px-4 py-3 text-xs text-[#5F6368]">
+                            Nenhum arquivo anexado ainda. Use “+ Adicionar arquivo” para enviar guias, declarações, recibos ou extratos.
+                          </p>
+                        )}
+                      </div>
 
                       {/* Histórico de Versões de Guias */}
                       {possuiProtocolo && !documentoSemValorTributo && obrigacao.historicoGuias && obrigacao.historicoGuias.length > 0 && (
@@ -5353,6 +5665,16 @@ function ModalObrigacaoDetalhes({
                       )}
 
                       <div className="pt-2 flex flex-col gap-2.5">
+                        {podeAvisarWhatsApp && onAbrirWhatsApp && (
+                          <button
+                            type="button"
+                            onClick={handleAbrirResumoWhatsApp}
+                            className="w-full h-11 rounded-full bg-[#188038] hover:bg-[#137333] text-white text-xs font-semibold transition-all flex items-center justify-center gap-2"
+                          >
+                            <MessageCircle size={15} />
+                            Enviar resumo ao cliente no WhatsApp
+                          </button>
+                        )}
                         {possuiProtocolo && obrigacao.exibirPortalCliente && (
                           <button
                             type="button"
@@ -5526,21 +5848,13 @@ function ModalObrigacaoDetalhes({
                       </div>
 
                       <div className="space-y-1.5">
-                        <label className="block text-xs font-medium text-[#5F6368]">Anexar arquivo atualizado (PDF)</label>
-                        <div className="relative group cursor-pointer">
-                          <input
-                            type="file"
-                            onChange={e => setArquivo(e.target.files?.[0] || null)}
-                            className="absolute inset-0 opacity-0 cursor-pointer z-20"
-                          />
-                          <div className={`w-full py-6 border border-dashed rounded-2xl flex flex-col items-center justify-center gap-1.5 transition-all ${arquivo ? 'border-[var(--m3-primary)] bg-[var(--m3-primary-container)]/35' : 'border-[#C4C7C5] bg-[var(--m3-surface)] hover:border-[var(--m3-primary)] hover:bg-[var(--m3-primary-container)]/20'}`}>
-                            <Upload size={18} className={arquivo ? 'text-[var(--m3-primary)]' : 'text-[#5F6368]'} />
-                            <span className={`text-xs font-semibold ${arquivo ? 'text-[var(--m3-primary)]' : 'text-[var(--m3-on-surface-variant)]'}`}>
-                              {arquivo ? arquivo.name : 'Clique ou arraste o novo arquivo PDF'}
-                            </span>
-                            {arquivo && <span className="text-[11px] text-[var(--m3-primary)]">Arquivo pronto para envio</span>}
-                          </div>
-                        </div>
+                        <label className="block text-xs font-medium text-[#5F6368]">Anexar arquivo(s) atualizado(s)</label>
+                        <SeletorAnexosObrigacao
+                          arquivos={arquivosPendentes}
+                          onChange={setArquivosPendentes}
+                          tituloVazio="Clique ou arraste um ou mais arquivos atualizados"
+                          subtituloVazio="Você pode anexar a guia atualizada e, se quiser, recibo/declaração juntos (PDF ou imagem)"
+                        />
                       </div>
 
                       <div className="space-y-1.5">
@@ -5571,7 +5885,7 @@ function ModalObrigacaoDetalhes({
                         <button
                           type="button"
                           onClick={handleAtualizarEnvioCliente}
-                          disabled={carregando || !arquivo}
+                          disabled={carregando || arquivosPendentes.length === 0}
                           className="flex-[2] h-10 rounded-full bg-[var(--m3-primary)] hover:bg-[var(--m3-primary-hover)] text-white text-xs font-semibold transition-all flex items-center justify-center disabled:opacity-50"
                         >
                           {carregando ? 'Processando...' : 'Enviar guia atualizada ao cliente'}
@@ -5754,30 +6068,23 @@ function ModalObrigacaoDetalhes({
                         </div>
                       )}
 
-                      {/* Upload */}
+                      {/* Upload de múltiplos documentos */}
                       <div className="space-y-1.5">
-                        <label className="block text-xs font-medium text-[#5F6368]">Anexar PDF</label>
-                        {obrigacao.linkDocumento && (
+                        <label className="block text-xs font-medium text-[#5F6368]">Anexar documento(s) da obrigação</label>
+                        {anexosAtuais.length > 0 && (
                           <div className="flex items-center justify-between gap-3 rounded-xl bg-[var(--m3-success-container)] px-3.5 py-2.5">
-                            <span className="text-xs font-medium text-[var(--m3-success)]">Já existe um documento vinculado.</span>
-                            <a href={obrigacao.linkDocumento} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-[var(--m3-success)] underline">
+                            <span className="text-xs font-medium text-[var(--m3-success)]">
+                              Já existe(m) {anexosAtuais.length} documento(s) vinculado(s).
+                            </span>
+                            <a href={anexosAtuais[0].url} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-[var(--m3-success)] underline">
                               Abrir atual
                             </a>
                           </div>
                         )}
-                        <div className="relative group cursor-pointer">
-                          <input
-                            type="file"
-                            onChange={e => setArquivo(e.target.files?.[0] || null)}
-                            className="absolute inset-0 opacity-0 cursor-pointer z-20"
-                          />
-                          <div className={`w-full py-5 border border-dashed rounded-2xl flex items-center justify-center gap-2 transition-all ${arquivo ? 'border-[var(--m3-primary)] bg-[var(--m3-primary-container)]/35' : 'border-[#C4C7C5] bg-[var(--m3-surface)] hover:border-[var(--m3-primary)] hover:bg-[var(--m3-primary-container)]/20'}`}>
-                            <Upload size={16} className={arquivo ? 'text-[var(--m3-primary)]' : 'text-[#5F6368]'} />
-                            <span className={`text-xs font-semibold ${arquivo ? 'text-[var(--m3-primary)]' : 'text-[var(--m3-on-surface-variant)]'}`}>
-                              {arquivo ? arquivo.name : 'Selecionar documento'}
-                            </span>
-                          </div>
-                        </div>
+                        <SeletorAnexosObrigacao
+                          arquivos={arquivosPendentes}
+                          onChange={setArquivosPendentes}
+                        />
                       </div>
                     </div>
                   ) : (
@@ -5885,6 +6192,7 @@ function ModalConclusaoObrigacao({
   onClose: () => void;
   onFinalizar: (data: {
     linkDocumento?: string;
+    anexos?: AnexoObrigacao[];
     semMovimento: boolean;
     justificativaSemMovimento?: string;
     tipoDocumento?: string;
@@ -5903,7 +6211,7 @@ function ModalConclusaoObrigacao({
   const emAtraso = isObrigacaoEmAtrasoHoje(obrigacao.dataVencimento);
 
   const [opcao, setOpcao] = useState<'movimento' | 'sem_movimento'>(obrigacao.tipoObrigacao === 'Pagamento' ? 'movimento' : 'sem_movimento');
-  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [arquivosPendentes, setArquivosPendentes] = useState<ArquivoPendenteAnexo[]>([]);
   const [justificativa, setJustificativa] = useState('');
   const [progresso, setProgresso] = useState(0);
   const [carregando, setCarregando] = useState(false);
@@ -5947,40 +6255,33 @@ function ModalConclusaoObrigacao({
       if (!currentUid) throw new Error('Usuário não autenticado');
 
       let linkDocumento = '';
+      let anexosEnviados: AnexoObrigacao[] = [];
 
       if (opcao === 'movimento') {
-        if (!arquivo && (obrigacao.geraGuiaPagamento || obrigacao.tipoObrigacao === 'Pagamento')) {
-          setErro('Por favor, anexe o documento/guia para concluir com movimento.');
+        if (arquivosPendentes.length === 0 && (obrigacao.geraGuiaPagamento || obrigacao.tipoObrigacao === 'Pagamento')) {
+          setErro('Por favor, anexe ao menos um documento/guia para concluir com movimento.');
           setCarregando(false);
           return;
         }
 
-        if (arquivo) {
-          const fileRef = ref(storage, `documentos/${currentUid}/obrigacoes/${obrigacao.id}/${arquivo.name}`);
-          const uploadTask = uploadBytesResumable(fileRef, arquivo);
-
-          await new Promise<void>((resolve, reject) => {
-            uploadTask.on('state_changed',
-              (snapshot) => {
-                const p = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-                setProgresso(p);
-              },
-              (error) => reject(error),
-              () => {
-                getDownloadURL(uploadTask.snapshot.ref)
-                  .then((url) => {
-                    linkDocumento = url;
-                    resolve();
-                  })
-                  .catch(reject);
-              }
-            );
+        if (arquivosPendentes.length > 0) {
+          const autorNome = currentUser.displayName || currentUser.email || 'Escritório';
+          const resUpload = await uploadMultiplosAnexosObrigacao({
+            uid: currentUid,
+            obrigacaoId: obrigacao.id,
+            arquivos: arquivosPendentes,
+            prefixo: 'envio',
+            autor: autorNome,
+            onProgress: setProgresso,
           });
+          linkDocumento = resUpload.linkPrincipal;
+          anexosEnviados = resUpload.anexos;
         }
       }
 
       await onFinalizar({
         linkDocumento: linkDocumento || undefined,
+        anexos: anexosEnviados.length > 0 ? anexosEnviados : undefined,
         semMovimento: opcao === 'sem_movimento',
         justificativaSemMovimento: opcao === 'sem_movimento' ? justificativa : undefined,
         tipoDocumento,
@@ -6175,35 +6476,15 @@ function ModalConclusaoObrigacao({
                 </div>
               )}
 
-              <div className={`border border-dashed rounded-2xl p-6 transition-all text-center ${arquivo ? 'border-[var(--m3-primary)] bg-[var(--m3-primary-container)]/30' : 'border-[#C4C7C5] bg-[var(--m3-surface)] hover:border-[var(--m3-primary)] hover:bg-[var(--m3-primary-container)]/20'}`}>
-                <input
-                  type="file"
-                  id="upload-guia"
-                  className="hidden"
-                  onChange={e => setArquivo(e.target.files?.[0] || null)}
-                />
-                <label htmlFor="upload-guia" className="cursor-pointer space-y-2 block">
-                  <div className="w-11 h-11 bg-white rounded-full shadow-[0_1px_3px_rgba(15,23,42,0.06)] flex items-center justify-center mx-auto">
-                    {arquivo ? <FileCheck className="text-[var(--m3-primary)]" size={20} /> : <Upload className="text-[#5F6368]" size={20} />}
-                  </div>
-                  {arquivo ? (
-                    <div className="space-y-0.5">
-                      <p className="text-xs font-semibold text-[var(--m3-on-surface)] truncate max-w-[260px] mx-auto">{arquivo.name}</p>
-                      <p className="text-[11px] text-[var(--m3-primary)] font-medium">Clique para alterar</p>
-                    </div>
-                  ) : (
-                    <div className="space-y-0.5">
-                      <p className="text-xs font-semibold text-[var(--m3-on-surface)]">Clique para anexar o documento</p>
-                      <p className="text-[11px] text-[#5F6368]">PDF ou imagem da guia</p>
-                    </div>
-                  )}
-                </label>
-              </div>
+              <SeletorAnexosObrigacao
+                arquivos={arquivosPendentes}
+                onChange={setArquivosPendentes}
+              />
 
               {progresso > 0 && (
                 <div className="space-y-1.5">
                   <div className="flex justify-between text-xs font-medium text-[#5F6368] tabular-nums">
-                    <span>Enviando documento...</span>
+                    <span>Enviando documento(s)...</span>
                     <span>{Math.round(progresso)}%</span>
                   </div>
                   <div className="h-1.5 bg-[var(--m3-surface-low)] rounded-full overflow-hidden">

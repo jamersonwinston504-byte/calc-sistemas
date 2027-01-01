@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { doc, updateDoc, serverTimestamp, arrayUnion } from 'firebase/firestore';
 import {
   CheckCircle2, Clock, AlertCircle, Check,
-  Download, Eye, ShieldCheck, RefreshCw, Calendar, Send,
+  Download, Eye, ShieldCheck, RefreshCw, Calendar, Send, Paperclip,
 } from 'lucide-react';
 import { db } from '../services/firebase';
 import { useAuth } from '../contexts/AuthContext';
-import type { TributoCalendario } from '../types';
+import type { AnexoObrigacaoPortal, TributoCalendario } from '../types';
 import UploadComprovante from './UploadComprovante';
 import { formatCompetenciaBR, formatDataBR, formatTituloObrigacao } from '../utils/portalFormatters';
 import {
@@ -185,6 +185,30 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
   const visual = resolverStatusVisual(tributo, semValorGuia, dataCiencia, vencida, solicitacaoAtiva);
   const cienciaFormatada = formatarCienciaLabel(dataCiencia);
 
+  const anexosDisponiveis: AnexoObrigacaoPortal[] = (() => {
+    const lista = Array.isArray(tributo.anexos)
+      ? tributo.anexos.filter(a => Boolean(a?.url))
+      : [];
+    if (lista.length > 0) {
+      if (tributo.linkDocumento && !lista.some(a => a.url === tributo.linkDocumento)) {
+        return [
+          {
+            id: 'principal',
+            nome: semValorGuia ? 'Documento.pdf' : 'Guia.pdf',
+            rotulo: semValorGuia ? 'Documento principal' : 'Guia de pagamento',
+            url: tributo.linkDocumento,
+            principal: true,
+          },
+          ...lista,
+        ];
+      }
+      return lista;
+    }
+    return [];
+  })();
+
+  const linkPrincipal = tributo.linkDocumento || anexosDisponiveis[0]?.url || null;
+
   const handleRegistrarCiencia = async () => {
     const registrada = await registrarCienciaDocumento(tributo, activeClienteData?.nomeEmpresa);
     if (registrada) setCienciaLocal(registrada);
@@ -315,6 +339,12 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
               <span className="text-xs font-medium text-[#747775] tabular-nums">
                 {formatCompetenciaBR(tributo.competencia || tributo.mesCompetencia)}
               </span>
+              {anexosDisponiveis.length > 1 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--m3-primary-container)]/70 px-2 py-0.5 text-[10.5px] font-semibold text-[var(--m3-on-primary-container)] tabular-nums">
+                  <Paperclip size={10} />
+                  {anexosDisponiveis.length} arquivos
+                </span>
+              )}
             </div>
             <h3 className="font-semibold text-[var(--m3-on-surface)] text-sm leading-snug">
               {formatTituloObrigacao(tributo.titulo)}
@@ -329,8 +359,8 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
           </div>
         </div>
 
-        {/* Valor e Download */}
-        {(!semValorGuia || (isConcluido && tributo.linkDocumento)) && (
+        {/* Valor e Download Principal */}
+        {(!semValorGuia || (isConcluido && linkPrincipal)) && (
           <div className="flex items-center justify-between gap-3 bg-[var(--m3-surface)] rounded-2xl px-4 py-3">
             {!semValorGuia ? (
               <div className="flex flex-col min-w-0">
@@ -358,28 +388,68 @@ export default function TributoCard({ tributo, compact = false }: TributoCardPro
               </div>
             ) : (
               <div className="flex flex-col">
-                <span className="text-[11px] font-medium text-[#747775]">Documento</span>
+                <span className="text-[11px] font-medium text-[#747775]">
+                  {anexosDisponiveis.length > 1 ? 'Documentos' : 'Documento'}
+                </span>
                 <span className="text-sm font-semibold text-[var(--m3-on-surface)] mt-0.5">
-                  {labelDocumentoSemPagamento(tributo)}
+                  {anexosDisponiveis.length > 1
+                    ? `${anexosDisponiveis.length} arquivos disponíveis`
+                    : labelDocumentoSemPagamento(tributo)}
                 </span>
               </div>
             )}
 
-            {isConcluido && tributo.linkDocumento && (
+            {isConcluido && linkPrincipal && (
               <a
-                href={tributo.linkDocumento}
+                href={linkPrincipal}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={e => {
                   e.stopPropagation();
                   void handleRegistrarCiencia();
                 }}
-                className="m3-btn-filled h-9 px-4 text-xs"
+                className="m3-btn-filled h-9 px-4 text-xs shrink-0"
               >
                 <Download size={14} />
-                Baixar PDF
+                {!semValorGuia && anexosDisponiveis.length > 1 ? 'Baixar guia' : 'Baixar PDF'}
               </a>
             )}
+          </div>
+        )}
+
+        {/* Pacote de Arquivos da Obrigação (ex: Guia + Declaração + Recibo, ou Recibos + Resumo + Extrato) */}
+        {isConcluido && anexosDisponiveis.length > 1 && (
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-semibold text-[#747775]">
+              Arquivos da obrigação ({anexosDisponiveis.length})
+            </p>
+            <div className="divide-y divide-[#eef2f6] rounded-2xl bg-[var(--m3-surface)] px-3.5">
+              {anexosDisponiveis.map((anexo, index) => (
+                <div key={anexo.id || `${anexo.url}-${index}`} className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="inline-flex shrink-0 items-center rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-semibold text-[var(--m3-primary)] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                      {anexo.rotulo || 'Documento'}
+                    </span>
+                    <span className="truncate text-xs font-medium text-[var(--m3-on-surface)]" title={anexo.nome}>
+                      {anexo.nome}
+                    </span>
+                  </div>
+                  <a
+                    href={anexo.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={e => {
+                      e.stopPropagation();
+                      void handleRegistrarCiencia();
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 h-7 text-[11px] font-semibold text-[var(--m3-primary)] hover:bg-[var(--m3-primary)] hover:text-white transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+                  >
+                    <Download size={12} />
+                    Baixar
+                  </a>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 

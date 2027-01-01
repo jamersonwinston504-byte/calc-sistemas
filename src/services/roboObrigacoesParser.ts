@@ -1,5 +1,6 @@
 import type { Cliente, Obrigacao } from '../types';
 import { obterCompetenciaIsoObrigacao } from '../utils/obrigacaoPeriodo';
+import { detectarRotuloAnexo } from '../utils/anexosObrigacao';
 
 export type TipoDocumentoRobo = 'guia' | 'folha' | 'declaracao' | 'recibo' | 'outros';
 export type StatusConfiancaRobo = 'pronto' | 'revisar' | 'pendente';
@@ -12,6 +13,8 @@ export interface DocumentoExtraidoRobo {
   valor: number | null;
   tipoDocumento: TipoDocumentoRobo;
   categoriaDetectada: string | null;
+  rotuloAnexo: string;
+  prioridadePrincipal: number;
   palavrasChave: string[];
   pdfSemTexto: boolean;
   origemLeitura: 'local' | 'ia';
@@ -28,11 +31,12 @@ export interface ResultadoVinculoRobo {
 }
 
 export function obrigacaoJaFoiEnviada(
-  obrigacao: Pick<Obrigacao, 'status' | 'linkDocumento' | 'idProtocolo' | 'historicoGuias' | 'guiasComplementares'>,
+  obrigacao: Pick<Obrigacao, 'status' | 'linkDocumento' | 'anexos' | 'idProtocolo' | 'historicoGuias' | 'guiasComplementares'>,
 ): boolean {
   return Boolean(
     obrigacao.status === 'concluido' ||
     obrigacao.linkDocumento ||
+    (Array.isArray(obrigacao.anexos) && obrigacao.anexos.length > 0) ||
     obrigacao.idProtocolo ||
     (Array.isArray(obrigacao.historicoGuias) && obrigacao.historicoGuias.length > 0) ||
     (Array.isArray(obrigacao.guiasComplementares) && obrigacao.guiasComplementares.length > 0),
@@ -120,28 +124,28 @@ const REGRAS_DOCUMENTOS: RegraClassificacao[] = [
     palavrasMatch: ['certidao municipal', 'cnd municipal', 'municipal'],
   },
   {
-    categoria: 'PGDAS-D',
+    categoria: 'Simples Nacional (PGDAS-D)',
     tipoDocumento: 'declaracao',
     padroesTexto: [
-      /programa\s+gerador\s+do\s+documento\s+de\s+arrecadacao.*(extrato|declaracao|recibo)/i,
-      /recibo\s+de\s+entrega\s+da\s+declaracao.*pgdas/i,
+      /programa\s+gerador\s+do\s+documento\s+de\s+arrecadacao.*(extrato|declaracao|recibo|declaratorio)/i,
+      /recibo\s+de\s+entrega\s+da\s+(declaracao|apuracao).*pgdas/i,
       /declaracao\s+(mensal|original|retificadora).*pgdas/i,
       /\bpgdas-?d\b.*(recibo|extrato|declaracao)/i,
       /extrato\s+do\s+simples\s+nacional/i,
     ],
-    padroesNomeArquivo: [/pgdas-?d[\s_-]*(declaracao|recibo|extrato)/i, /pgdas/i, /extrato[\s_-]*simples/i],
-    palavrasMatch: ['pgdas-d', 'pgdas', 'simples nacional'],
+    padroesNomeArquivo: [/pgdas-?d[\s_-]*(declaracao|recibo|extrato)/i, /extrato[\s_-]*simples/i],
+    palavrasMatch: ['simples nacional', 'das', 'pgdas-d', 'pgdas'],
   },
   {
-    categoria: 'DAS',
+    categoria: 'Simples Nacional (DAS)',
     tipoDocumento: 'guia',
     padroesTexto: [
       /documento\s+de\s+arrecadacao\s+do\s+simples\s+nacional/i,
       /simples\s+nacional.*valor\s+total\s+do\s+documento/i,
       /\bdas\b.*simples\s+nacional/i,
     ],
-    padroesNomeArquivo: [/\bdas\b/i, /guia[\s_-]*das/i, /simples[\s_-]*nacional/i],
-    palavrasMatch: ['das', 'simples nacional', 'pgdas'],
+    padroesNomeArquivo: [/pgdas-?d[\s_-]*das\b/i, /\bdas\b/i, /guia[\s_-]*das/i, /simples[\s_-]*nacional/i],
+    palavrasMatch: ['simples nacional', 'das', 'pgdas-d', 'pgdas'],
   },
   {
     categoria: 'FGTS Digital',
@@ -228,13 +232,19 @@ const REGRAS_DOCUMENTOS: RegraClassificacao[] = [
     tipoDocumento: 'folha',
     padroesTexto: [
       /folha\s+de\s+pagamento/i,
+      /resumo\s+da\s+folha/i,
+      /extrato\s+mensal.*folha\s+mensal|folha\s+mensal.*extrato\s+mensal/i,
+      /calculo\s*:\s*folha\s+mensal/i,
+      /folha\s+mensal/i,
       /recibo\s+de\s+pagamento\s+de\s+salario/i,
+      /declaro\s+ter\s+recebido\s+a\s+importancia\s+liquida/i,
+      /salario\s+base.*total\s+de\s+vencimentos/i,
       /demonstrativo\s+de\s+pagamento/i,
       /pro-?labore/i,
       /termo\s+de\s+rescisao/i,
     ],
-    padroesNomeArquivo: [/folha/i, /holerite/i, /contracheque/i, /prolabore/i, /pro-labore/i, /ferias/i, /rescisao/i],
-    palavrasMatch: ['folha', 'pro-labore', 'salario', 'ferias', 'rescisao', 'esocial'],
+    padroesNomeArquivo: [/folha/i, /holerite/i, /contracheque/i, /prolabore/i, /pro-labore/i, /ferias/i, /rescisao/i, /\bresumo\b/i, /\bextrato\b/i, /\brecibos\b/i],
+    palavrasMatch: ['folha de pagamento', 'folha', 'pro-labore', 'salario', 'ferias', 'rescisao', 'esocial'],
   },
 ];
 
@@ -350,12 +360,44 @@ function extrairCompetencia(texto: string, nomeArquivo: string): string | null {
     if (mes >= 1 && mes <= 12) return `${m2[1]}-${m2[2]}`;
   }
 
-  // 2) Rótulo com nome do mês em português (ex: "Período de Apuração: Novembro/2026")
-  const mesNomeRegex = /(?:periodo\s+de\s+apuracao|competencia|referencia|ref\.?)[^a-z0-9\n]{0,16}([a-z]{3,10})\s*(?:\/|de\s+)?(20\d{2})/i;
+  // 1b) Período de apuração com faixa completa (ex: "Período de Apuração: 01/11/2026 a 30/11/2026")
+  const mRange = norm.match(
+    /(?:periodo\s+de\s+apuracao|competencia|referencia|apuracao)[^\d\na-z]{0,20}\d{2}\/(0[1-9]|1[0-2])\/(20\d{2})/i,
+  );
+  if (mRange) {
+    return `${mRange[2]}-${mRange[1]}`;
+  }
+
+  // 1c) Layout tabular de folha (ex: "EXTRATO MENSAL 11/2026 Empresa: Competência:")
+  const mExtrato = norm.match(
+    /(?:extrato\s+mensal|resumo\s+da\s+folha|folha\s+mensal)[^\d]{0,24}(0[1-9]|1[0-2])\/(20\d{2})/i,
+  );
+  if (mExtrato) {
+    return `${mExtrato[2]}-${mExtrato[1]}`;
+  }
+
+  // 2) Rótulo com nome do mês em português (ex: "Período de Apuração: Novembro/2026" ou "Folha Mensal Novembro de 2026")
+  const mesNomeRegex = /(?:periodo\s+de\s+apuracao|competencia|referencia|ref\.?|folha\s+mensal)[^a-z0-9\n]{0,20}([a-z]{3,10})\s*(?:\/|de\s+)?(20\d{2})/i;
   const m3 = norm.match(mesNomeRegex);
   if (m3) {
     const mesNum = MESES_PT[m3[1].toLowerCase()];
     if (mesNum) return `${m3[2]}-${mesNum}`;
+  }
+
+  // 2b) Mês por extenso seguido de ano no corpo do documento (ex: "novembro/2026", "Novembro de 2026")
+  const mesSoltoRegex = /\b(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s*(?:de\s+|\/)\s*(20\d{2})\b/i;
+  const mSolto = norm.match(mesSoltoRegex);
+  if (mSolto) {
+    const mesNum = MESES_PT[mSolto[1].toLowerCase()];
+    if (mesNum) return `${mSolto[2]}-${mesNum}`;
+  }
+
+  // 2c) MM/YYYY isolado (não parte de DD/MM/YYYY como data de abertura) próximo à palavra "apuracao" ou "competencia"
+  if (/apuracao|competencia/i.test(norm)) {
+    const mmYyyy = norm.match(/(?:^|[^/\d])(0[1-9]|1[0-2])\/(20\d{2})(?:$|[^/\d])/);
+    if (mmYyyy) {
+      return `${mmYyyy[2]}-${mmYyyy[1]}`;
+    }
   }
 
   // 3) Nome do arquivo (ex: DAS_11-2026.pdf ou 2026-12_Certidao.pdf)
@@ -428,9 +470,9 @@ function classificarDocumento(texto: string, nomeArquivo: string): {
   if (/pgdas-?d[\s_-]*(declaracao|recibo|extrato)/i.test(arquivoNorm)) {
     const isRecibo = /recibo/i.test(arquivoNorm);
     return {
-      categoria: 'PGDAS-D',
+      categoria: 'Simples Nacional (PGDAS-D)',
       tipoDocumento: isRecibo ? 'recibo' : 'declaracao',
-      palavrasChave: ['pgdas-d', 'pgdas', 'simples nacional'],
+      palavrasChave: ['simples nacional', 'das', 'pgdas-d', 'pgdas'],
     };
   }
 
@@ -477,11 +519,12 @@ export function analisarTextoDocumentoContabil(
   const textoLimpo = (texto || '').trim();
   const pdfSemTexto = textoLimpo.replace(/\s+/g, '').length < 20;
   const classificacao = classificarDocumento(textoLimpo, nomeArquivo);
+  const anexoInfo = detectarRotuloAnexo(nomeArquivo, textoLimpo);
   const cnpj = extrairCnpj(textoLimpo, nomeArquivo);
   const cpf = cnpj ? null : extrairCpf(textoLimpo, nomeArquivo);
   const competencia = extrairCompetencia(textoLimpo, nomeArquivo);
   const dataVencimento = extrairDataVencimento(textoLimpo);
-  const valor = classificacao.tipoDocumento === 'guia' || classificacao.tipoDocumento === 'folha'
+  const valor = classificacao.tipoDocumento === 'guia'
     ? extrairValor(textoLimpo)
     : null;
 
@@ -493,6 +536,8 @@ export function analisarTextoDocumentoContabil(
     valor,
     tipoDocumento: classificacao.tipoDocumento,
     categoriaDetectada: classificacao.categoria,
+    rotuloAnexo: anexoInfo.rotulo,
+    prioridadePrincipal: anexoInfo.prioridadePrincipal,
     palavrasChave: classificacao.palavrasChave,
     pdfSemTexto,
     origemLeitura: 'local',
