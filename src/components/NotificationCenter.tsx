@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { POPOVER_MOTION, SPRING_SNAPPY } from '../utils/motion';
 import toast from 'react-hot-toast';
 import {
   collection,
@@ -811,14 +812,11 @@ export default function NotificationCenter({ onNavigate }: NotificationCenterPro
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            initial={{ opacity: 0, y: 8, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 6, scale: 0.97 }}
-            transition={{ duration: 0.15 }}
-            className="fixed inset-x-3 top-[68px] z-[120] overflow-hidden rounded-2xl bg-white shadow-[0_8px_30px_rgba(15,23,42,0.14)] ring-1 ring-[#e5eaf2] sm:absolute sm:inset-auto sm:right-0 sm:top-12 sm:w-[410px]"
+            {...POPOVER_MOTION}
+            className="fixed inset-x-3 top-[68px] z-[120] overflow-hidden rounded-2xl m3-glass-popover sm:absolute sm:inset-auto sm:right-0 sm:top-12 sm:w-[410px]"
           >
             {/* Cabeçalho */}
-            <div className="flex items-center justify-between gap-3 border-b border-[#eef2f6] px-5 py-4">
+            <div className="flex items-center justify-between gap-3 border-b border-[#eef2f6]/80 px-5 py-4">
               <div>
                 <h3 className="text-[15px] font-semibold text-[var(--m3-on-surface)]">Notificações</h3>
                 <p className="mt-0.5 text-xs text-[var(--m3-on-surface-variant)] tabular-nums">
@@ -832,7 +830,7 @@ export default function NotificationCenter({ onNavigate }: NotificationCenterPro
                   <button
                     type="button"
                     onClick={() => void markAllAsRead()}
-                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-[var(--m3-primary)] transition-colors hover:bg-[var(--m3-primary-container)]/50"
+                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-[var(--m3-primary)] transition-colors hover:bg-[var(--m3-primary-container)]/50 active:scale-95"
                     title="Marcar todas como lidas"
                   >
                     <CheckCheck size={15} />
@@ -851,7 +849,7 @@ export default function NotificationCenter({ onNavigate }: NotificationCenterPro
             </div>
 
             {/* Faixa de Alertas no Dispositivo (PC / Celular / PWA) */}
-            <div className="border-b border-[#eef2f6] bg-[#F8FAFD] px-5 py-3">
+            <div className="border-b border-[#eef2f6]/80 bg-[var(--m3-surface)]/65 px-5 py-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span
@@ -888,7 +886,7 @@ export default function NotificationCenter({ onNavigate }: NotificationCenterPro
                     <button
                       type="button"
                       onClick={() => void handleTestNotification()}
-                      className="rounded-full bg-white px-2.5 py-1.5 text-[11px] font-medium text-[var(--m3-on-surface-variant)] ring-1 ring-[#e5eaf2] transition-colors hover:text-[var(--m3-primary)]"
+                      className="rounded-full bg-white/85 px-2.5 py-1.5 text-[11px] font-medium text-[var(--m3-on-surface-variant)] ring-1 ring-[#e5eaf2] transition-colors hover:text-[var(--m3-primary)] active:scale-95"
                       title="Enviar notificação de teste"
                     >
                       <Send size={12} />
@@ -898,9 +896,9 @@ export default function NotificationCenter({ onNavigate }: NotificationCenterPro
                     type="button"
                     disabled={togglingPush || deviceStatus.needsIosInstall}
                     onClick={() => void handleToggleDevicePush()}
-                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11.5px] font-semibold transition-colors disabled:opacity-50 ${
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11.5px] font-semibold transition-all active:scale-95 disabled:opacity-50 ${
                       deviceStatus.enabled
-                        ? 'bg-white text-[var(--m3-on-surface-variant)] ring-1 ring-[#e5eaf2] hover:bg-slate-50'
+                        ? 'bg-white/85 text-[var(--m3-on-surface-variant)] ring-1 ring-[#e5eaf2] hover:bg-white'
                         : 'bg-[var(--m3-primary)] text-white hover:opacity-95'
                     }`}
                   >
@@ -920,7 +918,7 @@ export default function NotificationCenter({ onNavigate }: NotificationCenterPro
                 <button
                   type="button"
                   onClick={() => void triggerPwaInstall()}
-                  className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11.5px] font-semibold text-[var(--m3-primary)] ring-1 ring-[#dbe3ef] transition-colors hover:bg-[var(--m3-primary-container)]/40"
+                  className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-full bg-white/85 px-3 py-1.5 text-[11.5px] font-semibold text-[var(--m3-primary)] ring-1 ring-[#dbe3ef] transition-colors hover:bg-[var(--m3-primary-container)]/40 active:scale-[0.98]"
                 >
                   <Download size={13} />
                   Instalar Calc Sistemas neste dispositivo
@@ -928,8 +926,8 @@ export default function NotificationCenter({ onNavigate }: NotificationCenterPro
               )}
             </div>
 
-            {/* Filtros em pílula */}
-            <div className="flex items-center gap-1.5 overflow-x-auto border-b border-[#eef2f6] px-4 py-2.5">
+            {/* Filtros em pílula com deslize */}
+            <div className="flex items-center gap-1.5 overflow-x-auto border-b border-[#eef2f6]/80 px-4 py-2.5">
               {(
                 [
                   { id: 'todas', label: 'Todas' },
@@ -944,13 +942,20 @@ export default function NotificationCenter({ onNavigate }: NotificationCenterPro
                     key={tab.id}
                     type="button"
                     onClick={() => setFilterTab(tab.id)}
-                    className={`shrink-0 rounded-full px-3 py-1 text-[11.5px] font-medium transition-colors tabular-nums ${
+                    className={`relative shrink-0 rounded-full px-3 py-1 text-[11.5px] transition-colors tabular-nums ${
                       active
-                        ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
-                        : 'text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-low)]'
+                        ? 'text-[var(--m3-on-primary-container)] font-semibold'
+                        : 'text-[var(--m3-on-surface-variant)] font-medium hover:bg-[var(--m3-surface-low)]/80'
                     }`}
                   >
-                    {tab.label}
+                    {active && (
+                      <motion.span
+                        layoutId="notif-filter-pill"
+                        transition={SPRING_SNAPPY}
+                        className="absolute inset-0 rounded-full m3-glass-active-pill"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
                   </button>
                 );
               })}

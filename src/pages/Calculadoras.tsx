@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { Receipt, Contact, BarChart3, FileText, Lock } from 'lucide-react';
 import PageHelp from '../components/PageHelp';
 import { PainelFiscal } from '../components/PainelFiscal';
@@ -6,6 +7,7 @@ import { PainelPessoal } from '../components/PainelPessoal';
 import { PainelGestao } from '../components/PainelGestao';
 import { ReportsPage } from './ReportsPage';
 import { Page, ReportData, SimulationHistoryItem } from '../types';
+import { SPRING_SNAPPY, PAGE_MOTION } from '../utils/motion';
 
 export type CalculadorasTab =
   | 'calculadoraFiscal'
@@ -70,11 +72,11 @@ export default function CalculadorasPage({
           />
         </div>
 
-        {/* Abas em pílula Material Design 3 */}
+        {/* Abas em pílula Liquid Glass + indicador deslizante */}
         <div
           role="tablist"
           aria-label="Categorias de Calculadoras"
-          className="inline-flex items-center gap-1 rounded-full bg-white p-1 shadow-[0_1px_3px_rgba(15,23,42,0.04)] self-start lg:self-auto overflow-x-auto max-w-full"
+          className="m3-glass-pill inline-flex items-center gap-1 rounded-full p-1 self-start lg:self-auto overflow-x-auto max-w-full"
         >
           {tabs.map(tab => {
             const Icon = tab.icon;
@@ -86,15 +88,25 @@ export default function CalculadorasPage({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => onNavigate(tab.id)}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs transition-all whitespace-nowrap ${
+                className={`relative inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs transition-colors whitespace-nowrap ${
                   isActive
-                    ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
-                    : 'text-[var(--m3-on-surface-variant)] hover:bg-[#F0F4F9] hover:text-[var(--m3-on-surface)] font-medium'
+                    ? 'text-[var(--m3-on-primary-container)] font-semibold'
+                    : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] font-medium'
                 }`}
               >
-                <Icon size={15} />
-                <span>{tab.label}</span>
-                {tab.locked && <Lock size={12} className="opacity-60" />}
+                {isActive && (
+                  <motion.span
+                    layoutId="calculadoras-nav-pill"
+                    transition={SPRING_SNAPPY}
+                    className="m3-glass-active-pill absolute inset-0 rounded-full"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10 inline-flex items-center gap-2">
+                  <Icon size={15} />
+                  <span>{tab.label}</span>
+                  {tab.locked && <Lock size={12} className="opacity-60" />}
+                </span>
               </button>
             );
           })}
@@ -102,42 +114,44 @@ export default function CalculadorasPage({
       </div>
 
       {/* Conteúdo da aba ativa */}
-      <div>
-        {activeTab === 'calculadoraFiscal' && (
-          <PainelFiscal
-            onNavigate={(page) => onNavigate(page as Page)}
-            locked={lockedFiscal}
-            onBloqueado={onBloqueado}
-            embedded
-          />
-        )}
-        {activeTab === 'calculadoraPessoal' && (
-          <PainelPessoal
-            onNavigate={(page) => onNavigate(page as Page)}
-            locked={lockedPessoal}
-            onBloqueado={onBloqueado}
-            embedded
-          />
-        )}
-        {activeTab === 'gestaoAvancada' && (
-          <PainelGestao
-            onNavigate={(page) => onNavigate(page as Page)}
-            locked={lockedGestao}
-            onBloqueado={onBloqueado}
-            embedded
-          />
-        )}
-        {activeTab === 'reports' && (
-          <ReportsPage
-            onNavigate={onNavigate}
-            history={history}
-            setHistory={setHistory}
-            onEdit={onEditReport}
-            onView={onViewReport}
-            embedded
-          />
-        )}
-      </div>
+      <AnimatePresence mode="wait">
+        <motion.div key={activeTab} {...PAGE_MOTION}>
+          {activeTab === 'calculadoraFiscal' && (
+            <PainelFiscal
+              onNavigate={(page) => onNavigate(page as Page)}
+              locked={lockedFiscal}
+              onBloqueado={onBloqueado}
+              embedded
+            />
+          )}
+          {activeTab === 'calculadoraPessoal' && (
+            <PainelPessoal
+              onNavigate={(page) => onNavigate(page as Page)}
+              locked={lockedPessoal}
+              onBloqueado={onBloqueado}
+              embedded
+            />
+          )}
+          {activeTab === 'gestaoAvancada' && (
+            <PainelGestao
+              onNavigate={(page) => onNavigate(page as Page)}
+              locked={lockedGestao}
+              onBloqueado={onBloqueado}
+              embedded
+            />
+          )}
+          {activeTab === 'reports' && (
+            <ReportsPage
+              onNavigate={onNavigate}
+              history={history}
+              setHistory={setHistory}
+              onEdit={onEditReport}
+              onView={onViewReport}
+              embedded
+            />
+          )}
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }
