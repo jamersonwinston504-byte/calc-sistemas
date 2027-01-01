@@ -1,5 +1,18 @@
 import type { Timestamp } from 'firebase/firestore';
 
+export interface AnexoObrigacaoPortal {
+  id: string;
+  nome: string;
+  rotulo: string;
+  url: string;
+  path?: string;
+  tipoDocumento?: 'guia' | 'folha' | 'declaracao' | 'recibo' | 'outros';
+  tamanho?: number;
+  principal?: boolean;
+  dataUpload?: string;
+  autor?: string;
+}
+
 export interface TributoCalendario {
   id: string;
   origemColecao?: 'obrigacoes' | 'tributos_calendario';
@@ -22,6 +35,7 @@ export interface TributoCalendario {
   comprovanteNome?: string | null;
   comprovanteEnviadoEm?: string | null;
   linkDocumento?: string | null;
+  anexos?: AnexoObrigacaoPortal[];
   observacaoCliente?: string | null;
   tipoEnvioPortal?: 'original' | 'correcao' | 'complementar' | 'multa_juros';
   guiasComplementares?: {

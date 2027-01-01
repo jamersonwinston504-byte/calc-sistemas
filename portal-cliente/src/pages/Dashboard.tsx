@@ -833,9 +833,16 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                                       className="cursor-pointer transition-colors hover:bg-[var(--m3-surface)] focus:bg-[var(--m3-surface)] focus:outline-none group"
                                     >
                                       <td className="pl-5 pr-3 py-3.5">
-                                        <p title={tituloFmt} className="truncate text-[13px] font-semibold text-[var(--m3-on-surface)] group-hover:text-[var(--m3-primary)] transition-colors">
-                                          {tituloFmt}
-                                        </p>
+                                        <div className="flex items-center gap-2 min-w-0">
+                                          <p title={tituloFmt} className="truncate text-[13px] font-semibold text-[var(--m3-on-surface)] group-hover:text-[var(--m3-primary)] transition-colors">
+                                            {tituloFmt}
+                                          </p>
+                                          {Array.isArray(t.anexos) && t.anexos.length > 1 && (
+                                            <span className="shrink-0 inline-flex items-center rounded-full bg-[var(--m3-primary-container)]/70 px-2 py-0.5 text-[10px] font-semibold text-[var(--m3-on-primary-container)] tabular-nums">
+                                              {t.anexos.length} arquivos
+                                            </span>
+                                          )}
+                                        </div>
                                       </td>
                                       <td className="px-2.5 py-3.5 text-xs text-[var(--m3-on-surface-variant)] tabular-nums truncate">{formatCompetencia(t)}</td>
                                       <td className="px-2.5 py-3.5 text-xs text-[var(--m3-on-surface-variant)] tabular-nums">{formatDataBR(t.dataVencimento)}</td>
@@ -876,7 +883,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                                                 void registrarCienciaDocumento(t, activeClienteData?.nomeEmpresa);
                                               }}
                                               className="p-1.5 text-[#747775] hover:text-[var(--m3-primary)] hover:bg-[var(--m3-surface-low)] rounded-full transition-colors"
-                                              title="Ver documento"
+                                              title="Ver documento principal"
                                             >
                                               <ExternalLink size={14} />
                                             </a>
@@ -914,7 +921,14 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                                   className="cursor-pointer m3-card p-4 space-y-3 transition-shadow hover:shadow-md"
                                 >
                                   <div className="flex items-start justify-between gap-3">
-                                    <p className="text-sm font-semibold text-[var(--m3-on-surface)] flex-1 leading-snug">{formatTituloObrigacao(t.titulo)}</p>
+                                    <div className="min-w-0 flex-1 space-y-1">
+                                      <p className="text-sm font-semibold text-[var(--m3-on-surface)] leading-snug">{formatTituloObrigacao(t.titulo)}</p>
+                                      {Array.isArray(t.anexos) && t.anexos.length > 1 && (
+                                        <span className="inline-flex items-center rounded-full bg-[var(--m3-primary-container)]/70 px-2 py-0.5 text-[10px] font-semibold text-[var(--m3-on-primary-container)] tabular-nums">
+                                          {t.anexos.length} arquivos disponíveis
+                                        </span>
+                                      )}
+                                    </div>
                                     <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium shrink-0 ${
                                       stH === 'pago' || stH === 'concluido'
                                         ? 'bg-[var(--m3-success-container)] text-[var(--m3-success)]'

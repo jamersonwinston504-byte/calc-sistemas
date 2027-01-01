@@ -338,6 +338,19 @@ export interface TagObrigacao {
  cor: string;
 }
 
+export interface AnexoObrigacao {
+  id: string;
+  nome: string;
+  rotulo: string;
+  url: string;
+  path?: string;
+  tipoDocumento?: 'guia' | 'folha' | 'declaracao' | 'recibo' | 'outros';
+  tamanho?: number;
+  principal?: boolean;
+  dataUpload: string;
+  autor?: string;
+}
+
 export interface Obrigacao {
  id: string;
  userId: string;
@@ -369,7 +382,8 @@ export interface Obrigacao {
  observacaoCliente?: string;
  exibirPortalCliente?: boolean;
  geraGuiaPagamento?: boolean;
- linkDocumento?: string; // Link para download da guia
+ linkDocumento?: string; // Link para download da guia principal
+ anexos?: AnexoObrigacao[]; // Pacote completo de arquivos da obrigação (ex: DAS + Declaração + Recibo)
  valorApurado?: number;
  valorPrincipal?: number;
  valorMulta?: number;
