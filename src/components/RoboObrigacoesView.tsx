@@ -51,6 +51,7 @@ import {
   type DadosMensagemWhatsAppObrigacao,
 } from '../utils/whatsappObrigacao';
 import WhatsAppResumoModal from './WhatsAppResumoModal';
+import { processarArquivosParaIndicadores } from '../services/indicadoresEmpresaService';
 
 interface RoboObrigacoesViewProps {
   obrigacoes: Obrigacao[];
@@ -860,6 +861,15 @@ export default function RoboObrigacoesView({
       await updateDoc(doc(db, 'obrigacoes', obrigacao.id), payload);
 
       const clienteObj = clientesPorId.get(item.clienteId);
+      if (item.clienteId && obrigacao.userId) {
+        void processarArquivosParaIndicadores({
+          userId: obrigacao.userId,
+          clienteId: item.clienteId,
+          files: ordenados.map(a => a.file),
+          competenciaFallback: item.competencia || obrigacao.mesCompetencia || obrigacao.competencia,
+          regimeTributario: clienteObj?.regime_tributario || undefined,
+        });
+      }
       const valorParaWhatsApp = valorNumerico ?? obrigacao.valorApurado ?? 0;
       const gerarWhatsApp = obrigacaoTemValorAPagar({
         exibirPortalCliente: item.enviarAoPortal,

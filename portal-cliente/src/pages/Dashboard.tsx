@@ -6,7 +6,7 @@ import {
   CalendarDays, LogOut, History, ChevronLeft, ChevronRight, X,
   ExternalLink, Building2, Briefcase,
   Search, AlertCircle, Clock, CheckCircle2,
-  FileText, Download, Users, LayoutDashboard, FileUp, Landmark, Calculator, Menu, Eye,
+  FileText, Download, Users, LayoutDashboard, FileUp, Landmark, Calculator, Menu, Eye, BarChart3,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { signOut } from 'firebase/auth';
@@ -27,6 +27,7 @@ const SolicitacoesDocumentosPortal = lazy(() => import('../components/Solicitaco
 const PortalProcessos = lazy(() => import('../components/PortalProcessos'));
 const PortalDocumentos = lazy(() => import('../components/PortalDocumentos'));
 const DadosEmpresaPortal = lazy(() => import('../components/DadosEmpresaPortal'));
+const PortalIndicadores = lazy(() => import('../components/PortalIndicadores'));
 
 const MESES = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
@@ -59,7 +60,7 @@ interface DashboardProps {
   onNavigate: (page: PageName) => void;
 }
 
-type PortalActiveTab = 'inicio' | 'empresa' | 'obrigacoes' | 'processos' | 'solicitacoes' | 'calculadoras';
+type PortalActiveTab = 'inicio' | 'indicadores' | 'empresa' | 'obrigacoes' | 'processos' | 'solicitacoes' | 'calculadoras';
 
 export default function Dashboard({ onNavigate }: DashboardProps) {
   const { currentUser, activeClienteData, empresasDisponiveis, setActiveClienteId, officeData } = useAuth();
@@ -258,6 +259,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
     {
       titulo: 'Empresa',
       itens: [
+        { id: 'indicadores', label: 'Indicadores', icon: BarChart3 },
         { id: 'empresa', label: 'Minha empresa', icon: Landmark },
         { id: 'calculadoras', label: 'Cálculos', icon: Calculator },
       ],
@@ -988,6 +990,14 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
               )}
 
               <Suspense fallback={<TabLoading />}>
+                {activeTab === 'indicadores' && activeClienteData && (
+                  <PortalIndicadores
+                    clienteId={activeClienteData.clienteId}
+                    nomeEmpresa={activeClienteData.nomeEmpresa}
+                    cnpj={activeClienteData.cnpj}
+                  />
+                )}
+
                 {activeTab === 'processos' && (
                   <PortalProcessos
                     processos={processos}
