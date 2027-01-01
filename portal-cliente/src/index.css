@@ -552,3 +552,86 @@ input, button, select, textarea {
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(95, 99, 104, 0.4);
 }
+
+/* ── LIQUID GLASS & MICRO-INTERAÇÕES (PORTAL DO CLIENTE) ── */
+body {
+  background-image:
+    radial-gradient(56rem 32rem at 6% -6%, color-mix(in srgb, var(--m3-primary, #0B57D0) 6%, transparent), transparent 62%),
+    radial-gradient(46rem 28rem at 94% 4%, color-mix(in srgb, var(--m3-primary-container, #D3E3FD) 34%, transparent), transparent 58%);
+  background-attachment: fixed;
+}
+
+.m3-glass-sidebar {
+  background: color-mix(in srgb, var(--m3-surface, #F8FAFD) 76%, #FFFFFF 24%);
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.72), 1px 0 0 color-mix(in srgb, var(--m3-outline-variant, #DFE5EE) 75%, transparent);
+}
+
+.m3-glass-header {
+  background: color-mix(in srgb, var(--m3-surface, #F8FAFD) 74%, #FFFFFF 26%);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  box-shadow:
+    inset 0 -1px 0 color-mix(in srgb, var(--m3-outline-variant, #DFE5EE) 75%, transparent),
+    0 6px 24px -14px rgba(15, 23, 42, 0.14);
+}
+
+.m3-glass-popover {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 18px 44px -14px rgba(15, 23, 42, 0.18),
+    0 0 0 1px rgba(15, 23, 42, 0.05);
+}
+
+.m3-glass-pill {
+  background: rgba(255, 255, 255, 0.74);
+  backdrop-filter: blur(14px) saturate(165%);
+  -webkit-backdrop-filter: blur(14px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 2px 10px -4px rgba(15, 23, 42, 0.1),
+    0 0 0 1px color-mix(in srgb, var(--m3-outline-variant, #DFE5EE) 72%, transparent);
+}
+
+.m3-glass-active-pill {
+  background: color-mix(in srgb, var(--m3-primary-container, #D3E3FD) 82%, rgba(255, 255, 255, 0.65));
+  backdrop-filter: blur(12px) saturate(170%);
+  -webkit-backdrop-filter: blur(12px) saturate(170%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 4px 12px -6px color-mix(in srgb, var(--m3-primary, #0B57D0) 35%, transparent);
+}
+
+.m3-btn-filled,
+.m3-btn-outlined,
+.m3-btn-tonal {
+  transition:
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.m3-btn-filled:active:not(:disabled),
+.m3-btn-outlined:active:not(:disabled),
+.m3-btn-tonal:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+

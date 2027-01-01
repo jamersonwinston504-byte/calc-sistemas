@@ -281,7 +281,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
     setActiveTab(destino);
   };
 
-  const renderNavegacao = () => (
+  const renderNavegacao = (scope: 'desktop' | 'mobile') => (
     <nav className="space-y-5" aria-label="Navegação principal">
       {gruposNavegacao.map(grupo => (
         <div key={grupo.titulo}>
@@ -296,18 +296,26 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                   key={item.id}
                   type="button"
                   onClick={() => selecionarAba(item.id)}
-                  className={`flex w-full items-center gap-3 rounded-full px-3.5 py-2.5 text-left text-[13px] transition-colors ${
+                  className={`relative flex w-full items-center gap-3 rounded-full px-3.5 py-2.5 text-left text-[13px] transition-colors active:scale-[0.98] ${
                     ativo
-                      ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
-                      : 'text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-low)] hover:text-[var(--m3-on-surface)] font-medium'
+                      ? 'text-[var(--m3-on-primary-container)] font-semibold'
+                      : 'text-[var(--m3-on-surface-variant)] hover:bg-white/60 hover:text-[var(--m3-on-surface)] font-medium'
                   }`}
                 >
-                  <item.icon size={17} className="shrink-0" />
-                  <span className="truncate">{item.label}</span>
+                  {ativo && (
+                    <motion.span
+                      layoutId={`portal-cliente-nav-pill-${scope}`}
+                      transition={{ type: 'spring', stiffness: 480, damping: 36, mass: 0.78 }}
+                      className="m3-glass-active-pill absolute inset-0 rounded-full"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <item.icon size={17} className="relative z-10 shrink-0" />
+                  <span className="relative z-10 truncate">{item.label}</span>
                   {item.id === 'solicitacoes' && pendentesSolicitacoes > 0 && (
-                    <span className={`ml-auto min-w-5 rounded-full px-1.5 py-0.5 text-center text-[10px] font-semibold tabular-nums ${
+                    <span className={`relative z-10 ml-auto min-w-5 rounded-full px-1.5 py-0.5 text-center text-[10px] font-semibold tabular-nums ${
                       ativo
-                        ? 'bg-white/75 text-[var(--m3-on-primary-container)]'
+                        ? 'bg-white/80 text-[var(--m3-on-primary-container)]'
                         : 'bg-[var(--m3-warning-container)] text-[var(--m3-warning)]'
                     }`}>
                       {pendentesSolicitacoes}
@@ -327,7 +335,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
         <button
           type="button"
           onClick={() => { setMenuMobileAberto(false); onNavigate('meu-contador'); }}
-          className="flex w-full items-center gap-3 rounded-full px-3.5 py-2.5 text-left text-[13px] font-medium text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-surface-low)] hover:text-[var(--m3-on-surface)]"
+          className="flex w-full items-center gap-3 rounded-full px-3.5 py-2.5 text-left text-[13px] font-medium text-[var(--m3-on-surface-variant)] transition-colors hover:bg-white/60 hover:text-[var(--m3-on-surface)] active:scale-[0.98]"
         >
           <Users size={17} className="shrink-0" />
           <span>Meu Contador</span>
@@ -339,15 +347,15 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
   const nomeEscritorioCurto = (officeData?.companyName || 'Calc Contabilidade').replace(/\s+LTDA\.?$/i, '').trim();
 
   return (
-    <div className="min-h-screen bg-[var(--m3-surface)] font-sans text-[var(--m3-on-surface)] pb-20">
-      {/* Cabeçalho Google M3 */}
-      <header className="sticky top-0 z-50 h-16 border-b border-[#eef2f6] bg-white/90 backdrop-blur-md lg:ml-60">
+    <div className="min-h-screen font-sans text-[var(--m3-on-surface)] pb-20">
+      {/* Cabeçalho Liquid Glass */}
+      <header className="m3-glass-header sticky top-0 z-50 h-16 lg:ml-60">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-full flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMenuMobileAberto(true)}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--m3-surface-low)] text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] lg:hidden"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/75 text-[var(--m3-on-surface-variant)] hover:bg-white transition-colors lg:hidden"
               aria-label="Abrir menu"
             >
               <Menu size={18} />
@@ -394,7 +402,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
             />
             <button
               onClick={() => onNavigate('historico')}
-              className="w-10 h-10 flex items-center justify-center rounded-full bg-[var(--m3-surface-low)] text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] hover:text-[var(--m3-primary)] transition-colors"
+              className="w-10 h-10 flex items-center justify-center rounded-full bg-white/75 text-[var(--m3-on-surface-variant)] hover:bg-white hover:text-[var(--m3-primary)] transition-colors active:scale-[0.95]"
               title="Histórico de pagamentos"
             >
               <History size={18} />
@@ -425,13 +433,13 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                   </>
                 )}
               </div>
-              <div className="hidden size-9 shrink-0 items-center justify-center rounded-full bg-[var(--m3-primary-container)] text-xs font-bold text-[var(--m3-on-primary-container)] lg:flex">
+              <div className="hidden size-9 shrink-0 items-center justify-center rounded-full bg-[var(--m3-primary-container)] text-xs font-bold text-[var(--m3-on-primary-container)] lg:flex shadow-xs">
                 {(activeClienteData?.nomeEmpresa || 'E').trim().charAt(0).toUpperCase()}
               </div>
               <button
                 onClick={() => signOut(auth)}
                 title="Sair"
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--m3-surface-low)] text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-error-container)] hover:text-[var(--m3-error)] transition-colors lg:hidden"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/75 text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-error-container)] hover:text-[var(--m3-error)] transition-colors lg:hidden"
               >
                 <LogOut size={17} />
               </button>
@@ -440,9 +448,9 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
         </div>
       </header>
 
-      {/* Sidebar Desktop Google M3 */}
-      <aside className="fixed bottom-0 left-0 top-0 z-[60] hidden w-60 flex-col border-r border-[#eef2f6] bg-[var(--m3-surface)] lg:flex">
-        <div className="flex h-16 items-center gap-3 px-4 border-b border-[#eef2f6]">
+      {/* Sidebar Desktop Liquid Glass */}
+      <aside className="m3-glass-sidebar fixed bottom-0 left-0 top-0 z-[60] hidden w-60 flex-col lg:flex">
+        <div className="flex h-16 items-center gap-3 px-4 border-b border-white/60">
           {officeData?.logoUrl ? (
             <img src={officeData.logoUrl} alt="Logo do escritório" className="h-9 w-9 shrink-0 rounded-xl bg-white p-1 object-contain shadow-[0_1px_2px_rgba(15,23,42,0.06)]" />
           ) : (
@@ -460,8 +468,8 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
           </div>
         </div>
 
-        <div className="px-3 py-3 border-b border-[#eef2f6]">
-          <div className="rounded-2xl bg-white px-3.5 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <div className="px-3 py-3 border-b border-white/60">
+          <div className="rounded-2xl bg-white/80 px-3.5 py-2.5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] ring-1 ring-white/80">
             <p className="text-[10px] font-semibold text-[#747775]">Empresa ativa</p>
             <p title={activeClienteData?.nomeEmpresa} className="mt-0.5 truncate text-xs font-semibold text-[var(--m3-on-surface)]">
               {activeClienteData?.nomeEmpresa || 'Minha empresa'}
@@ -473,10 +481,10 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
         </div>
 
         <div className="flex-1 overflow-y-auto px-3 py-4 custom-scrollbar">
-          {renderNavegacao()}
+          {renderNavegacao('desktop')}
         </div>
 
-        <div className="border-t border-[#eef2f6] p-3">
+        <div className="border-t border-white/60 p-3">
           <button
             onClick={() => signOut(auth)}
             className="flex w-full items-center gap-3 rounded-full px-3.5 py-2.5 text-[13px] font-medium text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-error-container)] hover:text-[var(--m3-error)]"
@@ -486,43 +494,60 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
         </div>
       </aside>
 
-      {/* Drawer Mobile */}
-      {menuMobileAberto && (
-        <>
-          <button type="button" aria-label="Fechar menu" onClick={() => setMenuMobileAberto(false)} className="fixed inset-0 z-[60] bg-slate-900/40 backdrop-blur-sm lg:hidden" />
-          <aside className="fixed bottom-0 left-0 top-0 z-[70] flex w-[min(82vw,290px)] flex-col bg-[var(--m3-surface)] shadow-2xl lg:hidden">
-            <div className="flex items-start justify-between border-b border-[#eef2f6] p-4 bg-white">
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-[var(--m3-primary)]">Portal do Cliente</p>
-                <p className="mt-1 truncate text-sm font-bold text-[var(--m3-on-surface)]">{activeClienteData?.nomeEmpresa || 'Minha empresa'}</p>
-                <p className="mt-0.5 text-[11px] text-[#747775] tabular-nums">{activeClienteData?.cnpj || 'CNPJ não informado'}</p>
+      {/* Drawer Mobile com animação elástica */}
+      <AnimatePresence>
+        {menuMobileAberto && (
+          <>
+            <motion.button
+              type="button"
+              aria-label="Fechar menu"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              onClick={() => setMenuMobileAberto(false)}
+              className="fixed inset-0 z-[60] bg-slate-900/35 backdrop-blur-[4px] lg:hidden"
+            />
+            <motion.aside
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ type: 'spring', stiffness: 360, damping: 34, mass: 0.85 }}
+              className="m3-glass-sidebar fixed bottom-0 left-0 top-0 z-[70] flex w-[min(82vw,290px)] flex-col shadow-2xl lg:hidden"
+            >
+              <div className="flex items-start justify-between border-b border-white/60 p-4 bg-white/75">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold text-[var(--m3-primary)]">Portal do Cliente</p>
+                  <p className="mt-1 truncate text-sm font-bold text-[var(--m3-on-surface)]">{activeClienteData?.nomeEmpresa || 'Minha empresa'}</p>
+                  <p className="mt-0.5 text-[11px] text-[#747775] tabular-nums">{activeClienteData?.cnpj || 'CNPJ não informado'}</p>
+                </div>
+                <button type="button" onClick={() => setMenuMobileAberto(false)} className="rounded-full p-2 text-[#747775] hover:bg-[var(--m3-surface-low)]">
+                  <X size={18} />
+                </button>
               </div>
-              <button type="button" onClick={() => setMenuMobileAberto(false)} className="rounded-full p-2 text-[#747775] hover:bg-[var(--m3-surface-low)]">
-                <X size={18} />
-              </button>
-            </div>
-            {empresasDisponiveis.length > 1 && (
-              <div className="px-4 py-3 border-b border-[#eef2f6]">
-                <select
-                  value={activeClienteData?.clienteId || ''}
-                  onChange={e => setActiveClienteId(e.target.value)}
-                  className="m3-select-pill w-full"
-                >
-                  {empresasDisponiveis.map(empresa => (
-                    <option key={empresa.clienteId} value={empresa.clienteId}>{empresa.nomeEmpresa}</option>
-                  ))}
-                </select>
+              {empresasDisponiveis.length > 1 && (
+                <div className="px-4 py-3 border-b border-white/60">
+                  <select
+                    value={activeClienteData?.clienteId || ''}
+                    onChange={e => setActiveClienteId(e.target.value)}
+                    className="m3-select-pill w-full"
+                  >
+                    {empresasDisponiveis.map(empresa => (
+                      <option key={empresa.clienteId} value={empresa.clienteId}>{empresa.nomeEmpresa}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <div className="flex-1 overflow-y-auto px-3 py-4">{renderNavegacao('mobile')}</div>
+              <div className="border-t border-white/60 p-3">
+                <button onClick={() => signOut(auth)} className="flex w-full items-center gap-3 rounded-full px-3.5 py-2.5 text-[13px] font-medium text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-error-container)] hover:text-[var(--m3-error)]">
+                  <LogOut size={16} /> Sair
+                </button>
               </div>
-            )}
-            <div className="flex-1 overflow-y-auto px-3 py-4">{renderNavegacao()}</div>
-            <div className="border-t border-[#eef2f6] p-3">
-              <button onClick={() => signOut(auth)} className="flex w-full items-center gap-3 rounded-full px-3.5 py-2.5 text-[13px] font-medium text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-error-container)] hover:text-[var(--m3-error)]">
-                <LogOut size={16} /> Sair
-              </button>
-            </div>
-          </aside>
-        </>
-      )}
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
 
       {/* Conteúdo Principal */}
       <main className="pb-24 lg:pl-60">
@@ -530,10 +555,10 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
-              initial={{ opacity: 0, y: 8 }}
+              initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.16 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             >
               {activeTab === 'inicio' && (
                 <PortalOverview
@@ -554,34 +579,40 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                     <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Minha empresa</h2>
                     <div
                       role="tablist"
-                      className="inline-flex items-center gap-1 rounded-full bg-white p-1 shadow-[0_1px_3px_rgba(15,23,42,0.04)] self-start sm:self-auto"
+                      className="m3-glass-pill inline-flex items-center gap-1 rounded-full p-1 self-start sm:self-auto"
                     >
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={abaEmpresa === 'dados'}
-                        onClick={() => setAbaEmpresa('dados')}
-                        className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs transition-all whitespace-nowrap ${
-                          abaEmpresa === 'dados'
-                            ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
-                            : 'text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-low)] font-medium'
-                        }`}
-                      >
-                        <Landmark size={14} /> Dados cadastrais
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={abaEmpresa === 'documentos'}
-                        onClick={() => setAbaEmpresa('documentos')}
-                        className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs transition-all whitespace-nowrap ${
-                          abaEmpresa === 'documentos'
-                            ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
-                            : 'text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-low)] font-medium'
-                        }`}
-                      >
-                        <FileText size={14} /> Pasta digital
-                      </button>
+                      {([
+                        { id: 'dados', label: 'Dados cadastrais', Icon: Landmark },
+                        { id: 'documentos', label: 'Pasta digital', Icon: FileText },
+                      ] as const).map(({ id, label, Icon }) => {
+                        const isActive = abaEmpresa === id;
+                        return (
+                          <button
+                            key={id}
+                            type="button"
+                            role="tab"
+                            aria-selected={isActive}
+                            onClick={() => setAbaEmpresa(id)}
+                            className={`relative inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs transition-colors whitespace-nowrap ${
+                              isActive
+                                ? 'text-[var(--m3-on-primary-container)] font-semibold'
+                                : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] font-medium'
+                            }`}
+                          >
+                            {isActive && (
+                              <motion.span
+                                layoutId="portal-empresa-tab-pill"
+                                transition={{ type: 'spring', stiffness: 480, damping: 36, mass: 0.78 }}
+                                className="m3-glass-active-pill absolute inset-0 rounded-full"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span className="relative z-10 inline-flex items-center gap-2">
+                              <Icon size={14} /> {label}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                   <Suspense fallback={<TabLoading />}>
@@ -596,44 +627,50 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
 
               {activeTab === 'obrigacoes' && (
                 <div className="space-y-5">
-                  {/* Cabeçalho + Sub-abas em pílula */}
+                  {/* Cabeçalho + Sub-abas em pílula Liquid Glass */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Obrigações</h2>
                     <div
                       role="tablist"
-                      className="inline-flex items-center gap-1 rounded-full bg-white p-1 shadow-[0_1px_3px_rgba(15,23,42,0.04)] self-start sm:self-auto"
+                      className="m3-glass-pill inline-flex items-center gap-1 rounded-full p-1 self-start sm:self-auto"
                     >
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={abaObrigacoes === 'agenda'}
-                        onClick={() => setAbaObrigacoes('agenda')}
-                        className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs transition-all whitespace-nowrap ${
-                          abaObrigacoes === 'agenda'
-                            ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
-                            : 'text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-low)] font-medium'
-                        }`}
-                      >
-                        <CalendarDays size={14} /> Agenda
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={abaObrigacoes === 'historico'}
-                        onClick={() => setAbaObrigacoes('historico')}
-                        className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs transition-all whitespace-nowrap ${
-                          abaObrigacoes === 'historico'
-                            ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
-                            : 'text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-low)] font-medium'
-                        }`}
-                      >
-                        <History size={14} /> Histórico
-                        {qtdVencidos > 0 && (
-                          <span className="min-w-[18px] h-[18px] bg-[var(--m3-error)] text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1 tabular-nums">
-                            {qtdVencidos}
-                          </span>
-                        )}
-                      </button>
+                      {([
+                        { id: 'agenda', label: 'Agenda', Icon: CalendarDays },
+                        { id: 'historico', label: 'Histórico', Icon: History },
+                      ] as const).map(({ id, label, Icon }) => {
+                        const isActive = abaObrigacoes === id;
+                        return (
+                          <button
+                            key={id}
+                            type="button"
+                            role="tab"
+                            aria-selected={isActive}
+                            onClick={() => setAbaObrigacoes(id)}
+                            className={`relative inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs transition-colors whitespace-nowrap ${
+                              isActive
+                                ? 'text-[var(--m3-on-primary-container)] font-semibold'
+                                : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] font-medium'
+                            }`}
+                          >
+                            {isActive && (
+                              <motion.span
+                                layoutId="portal-obrigacoes-tab-pill"
+                                transition={{ type: 'spring', stiffness: 480, damping: 36, mass: 0.78 }}
+                                className="m3-glass-active-pill absolute inset-0 rounded-full"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span className="relative z-10 inline-flex items-center gap-2">
+                              <Icon size={14} /> {label}
+                              {id === 'historico' && qtdVencidos > 0 && (
+                                <span className="min-w-[18px] h-[18px] bg-[var(--m3-error)] text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1 tabular-nums">
+                                  {qtdVencidos}
+                                </span>
+                              )}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
