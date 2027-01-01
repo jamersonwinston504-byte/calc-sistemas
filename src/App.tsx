@@ -493,7 +493,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--m3-surface)] flex font-sans text-[var(--m3-on-surface)] overflow-x-hidden">
+    <div className="min-h-screen bg-transparent flex font-sans text-[var(--m3-on-surface)] overflow-x-hidden">
       {/* Sidebar Desktop */}
       <Sidebar
         currentPage={currentPage}
