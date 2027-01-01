@@ -25,10 +25,8 @@ import {
   Building,
   Plus,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
 import { Page } from '../types';
 import { useAuth } from '../contexts/AuthContext';
-import { SPRING_SNAPPY } from '../utils/motion';
 
 interface SidebarProps {
   currentPage: Page;
@@ -187,7 +185,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     return false;
   };
 
-  const renderMenuItem = (item: MenuItem, scope: 'desktop' | 'mobile', isChild = false) => {
+  const renderMenuItem = (item: MenuItem, isChild = false) => {
     const hasChildren = Boolean(item.children && item.children.length > 0);
     const isChildActive = Boolean(
       hasChildren && item.children?.some(child => isLeafItemActive(child.id)),
@@ -221,28 +219,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onNavigate(item.id as Page);
             }
           }}
-          className={`w-full flex items-center rounded-full transition-colors duration-150 group relative active:scale-[0.98]
+          className={`w-full flex items-center rounded-full transition-colors duration-100 group relative
             ${!isSidebarOpen ? 'justify-center p-2.5' : `gap-3 px-3.5 py-2 ${isChild ? 'pl-10 py-1.5' : ''}`}
             ${
               isActive && !hasChildren
-                ? 'text-[var(--m3-on-primary-container)] font-semibold'
+                ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
                 : isChildActive
                   ? 'bg-[var(--m3-surface-container)]/80 text-[var(--m3-on-surface)] font-semibold'
                   : isBlocked
                     ? 'text-slate-400 cursor-not-allowed opacity-75 font-medium'
-                    : 'text-[var(--m3-on-surface-variant)] hover:bg-white/65 hover:text-[var(--m3-on-surface)] font-medium'
+                    : 'text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)]/70 hover:text-[var(--m3-on-surface)] font-medium'
             }
           `}
         >
-          {isActive && !hasChildren && (
-            <motion.span
-              layoutId={`sidebar-active-pill-${scope}`}
-              transition={SPRING_SNAPPY}
-              className="absolute inset-0 rounded-full m3-glass-active-pill"
-            />
-          )}
-
-          <div className="relative z-10 shrink-0">
+          <div className="relative shrink-0">
             <Icon
               size={isChild ? 14 : 16}
               strokeWidth={isActive ? 2.1 : 1.75}
@@ -264,7 +254,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
 
           {isSidebarOpen && (
-            <div className="relative z-10 flex-1 flex items-center justify-between overflow-hidden">
+            <div className="flex-1 flex items-center justify-between overflow-hidden">
               <span
                 className={`truncate ${isChild ? 'text-[12.5px]' : 'text-[13px]'} ${
                   isBlocked ? 'text-slate-400 italic' : ''
@@ -284,7 +274,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )}
 
           {!isSidebarOpen && (
-            <div className="absolute left-full ml-3 px-3 py-1.5 bg-[#303030]/95 backdrop-blur-md text-white text-xs font-medium rounded-full opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 shadow-md">
+            <div className="absolute left-full ml-3 px-3 py-1.5 bg-[#303030] text-white text-xs font-medium rounded-full opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 shadow-md">
               {item.label}
             </div>
           )}
@@ -292,7 +282,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {isSidebarOpen && hasChildren && isExpanded && (
           <div className="mt-0.5 space-y-0.5">
-            {item.children?.map(child => renderMenuItem(child, scope, true))}
+            {item.children?.map(child => renderMenuItem(child, true))}
           </div>
         )}
       </div>
@@ -301,7 +291,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const isSupportActive = ['central-ajuda', 'base-juridica', 'guias-manuais'].includes(currentPage);
 
-  const renderSidebarContent = (scope: 'desktop' | 'mobile') => (
+  const sidebarContent = (
     <>
       {/* Cabeçalho da Marca / Escritório */}
       <div
@@ -314,7 +304,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             isSidebarOpen ? 'gap-2.5' : 'justify-center'
           } overflow-hidden`}
         >
-          <div className="size-9 rounded-xl flex items-center justify-center shrink-0 overflow-hidden bg-white/90 border border-white/80 p-1 shadow-[0_2px_8px_rgba(15,23,42,0.06)]">
+          <div className="size-9 rounded-xl flex items-center justify-center shrink-0 overflow-hidden bg-white border border-[var(--m3-outline-variant)] p-1 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             {officeLogo ? (
               <img
                 src={officeLogo}
@@ -351,7 +341,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           type="button"
           onClick={quickAction.onClick}
           title={quickAction.label}
-          className={`m3-btn-tonal shadow-[0_4px_14px_-6px_rgba(15,23,42,0.18)] ${
+          className={`m3-btn-tonal shadow-[0_1px_3px_rgba(15,23,42,0.08)] ${
             !isSidebarOpen ? '!p-0 size-11 rounded-2xl' : 'w-full justify-start px-4 py-2.5 text-[13px]'
           }`}
         >
@@ -360,7 +350,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </button>
       </div>
 
-      {/* Navegação Enxuta em 3 Grupos (M3 Pílulas com deslize) */}
+      {/* Navegação Enxuta em 3 Grupos (M3 Pílulas) */}
       <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-2 space-y-4 custom-scrollbar">
         {menuSections.map((section, idx) => (
           <div key={section.id}>
@@ -371,48 +361,41 @@ export const Sidebar: React.FC<SidebarProps> = ({
             ) : (
               idx > 0 && <div className="h-px bg-[var(--m3-outline-variant)] mx-2 mb-2.5" />
             )}
-            <div className="space-y-0.5">{section.items.map(item => renderMenuItem(item, scope))}</div>
+            <div className="space-y-0.5">{section.items.map(item => renderMenuItem(item))}</div>
           </div>
         ))}
       </div>
 
       {/* Rodapé mínimo: Ajuda e Suporte (Assinatura e Sair ficam no avatar do topo) */}
       <div
-        className={`px-3 py-2.5 border-t border-[var(--m3-outline-variant)]/60 shrink-0 ${
+        className={`px-3 py-2.5 border-t border-[var(--m3-outline-variant)]/70 shrink-0 ${
           !isSidebarOpen ? 'w-[72px] flex justify-center' : ''
         }`}
       >
         <button
           type="button"
           onClick={() => onNavigate('central-ajuda')}
-          className={`w-full flex items-center rounded-full transition-colors duration-150 group relative active:scale-[0.98]
+          className={`w-full flex items-center rounded-full transition-colors duration-100 group relative
             ${!isSidebarOpen ? 'justify-center p-2.5' : 'gap-3 px-3.5 py-2'}
             ${
               isSupportActive
-                ? 'text-[var(--m3-on-primary-container)] font-semibold'
-                : 'text-[var(--m3-on-surface-variant)] hover:bg-white/65 hover:text-[var(--m3-on-surface)] font-medium'
+                ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
+                : 'text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)]/70 hover:text-[var(--m3-on-surface)] font-medium'
             }
           `}
         >
-          {isSupportActive && (
-            <motion.span
-              layoutId={`sidebar-active-pill-${scope}`}
-              transition={SPRING_SNAPPY}
-              className="absolute inset-0 rounded-full m3-glass-active-pill"
-            />
-          )}
           <HelpCircle
             size={16}
             strokeWidth={1.75}
-            className={`relative z-10 ${
+            className={
               isSupportActive
                 ? 'text-[var(--m3-on-primary-container)]'
                 : 'text-[var(--m3-on-surface-variant)] group-hover:text-[var(--m3-on-surface)]'
-            }`}
+            }
           />
-          {isSidebarOpen && <span className="relative z-10 text-[13px]">Ajuda e Suporte</span>}
+          {isSidebarOpen && <span className="text-[13px]">Ajuda e Suporte</span>}
           {!isSidebarOpen && (
-            <div className="absolute left-full ml-3 px-3 py-1.5 bg-[#303030]/95 backdrop-blur-md text-white text-xs font-medium rounded-full opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 shadow-md">
+            <div className="absolute left-full ml-3 px-3 py-1.5 bg-[#303030] text-white text-xs font-medium rounded-full opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 shadow-md">
               Ajuda e Suporte
             </div>
           )}
@@ -423,36 +406,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      {/* Sidebar Desktop (md+) — Liquid Glass */}
+      {/* Sidebar Desktop (md+) */}
       <aside
-        className={`fixed left-0 top-0 h-full m3-glass-sidebar z-40 transition-all duration-200 ${
+        className={`fixed left-0 top-0 h-full bg-[var(--m3-surface)] z-40 transition-all duration-200 ${
           isSidebarOpen ? 'w-[240px] min-w-[240px]' : 'w-[72px]'
         } hidden md:flex flex-col ${className || ''}`}
       >
-        {renderSidebarContent('desktop')}
+        {sidebarContent}
       </aside>
 
-      {/* Overlay Mobile com fade suave */}
-      <AnimatePresence>
-        {isSidebarOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
-            className="fixed inset-0 bg-slate-900/30 backdrop-blur-[3px] z-40 md:hidden"
-            onClick={() => setIsSidebarOpen(false)}
-          />
-        )}
-      </AnimatePresence>
+      {/* Overlay Mobile */}
+      {isSidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/35 backdrop-blur-[1px] z-40 md:hidden"
+          onClick={() => setIsSidebarOpen(false)}
+        />
+      )}
 
-      {/* Sidebar Mobile Drawer — Liquid Glass */}
+      {/* Sidebar Mobile Drawer */}
       <aside
-        className={`fixed left-0 top-0 h-full m3-glass-sidebar z-50 flex flex-col md:hidden transition-transform duration-200 ease-out w-[264px] shadow-2xl ${
+        className={`fixed left-0 top-0 h-full bg-[var(--m3-surface)] border-r border-[var(--m3-outline-variant)] z-50 flex flex-col md:hidden transition-transform duration-200 w-[264px] shadow-xl ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         } ${className || ''}`}
       >
-        {renderSidebarContent('mobile')}
+        {sidebarContent}
       </aside>
     </>
   );

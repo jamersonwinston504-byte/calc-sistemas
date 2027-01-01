@@ -7,7 +7,6 @@ import {
   Palette, Check, CreditCard, Receipt, Building2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { PAGE_MOTION, POPOVER_MOTION } from './utils/motion';
 
 // Services & Context
 import { db, auth } from './services/firebase';
@@ -493,7 +492,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-transparent flex font-sans text-[var(--m3-on-surface)] overflow-x-hidden">
+    <div className="min-h-screen bg-[var(--m3-surface)] flex font-sans text-[var(--m3-on-surface)] overflow-x-hidden">
       {/* Sidebar Desktop */}
       <Sidebar
         currentPage={currentPage}
@@ -510,14 +509,14 @@ export default function App() {
           ? 'md:ml-[240px] md:w-[calc(100%-240px)]'
           : 'md:ml-[72px] md:w-[calc(100%-72px)]'
       }`}>
-        {/* Superior Header — Liquid Glass + Google Workspace M3 */}
-        <header className={`sticky top-0 z-30 transition-all duration-200 no-print ${isScrolled ? 'm3-glass-header' : 'm3-glass-header-idle'}`}>
+        {/* Superior Header — Google Workspace M3 */}
+        <header className={`sticky top-0 z-30 transition-all duration-150 no-print ${isScrolled ? 'bg-[var(--m3-surface)]/92 backdrop-blur-md border-b border-[var(--m3-outline-variant)]' : 'bg-[var(--m3-surface)]'}`}>
           <div className="mx-auto flex h-16 w-full max-w-[1600px] min-w-0 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                className="p-2 -ml-2 text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] hover:bg-white/70 rounded-full transition-all active:scale-95"
+                className="p-2 -ml-2 text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] rounded-full transition-colors"
                 aria-label={isSidebarOpen ? 'Recolher menu' : 'Expandir menu'}
               >
                 {isSidebarOpen ? <ChevronLeft size={19} /> : <Menu size={19} />}
@@ -535,7 +534,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleNavigate('profile')}
-                  className="hidden xl:inline-flex items-center gap-2 rounded-full m3-glass-pill px-3.5 py-1.5 text-xs font-medium text-[var(--m3-on-surface)] hover:bg-white/90 transition-all active:scale-[0.98]"
+                  className="hidden xl:inline-flex items-center gap-2 rounded-full bg-white border border-[var(--m3-outline-variant)] px-3.5 py-1.5 text-xs font-medium text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-low)] transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.02)]"
                 >
                   <Building2 size={14} className="text-[var(--m3-primary)]" />
                   <span className="max-w-[160px] truncate">
@@ -550,11 +549,11 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setAccountMenuOpen(open => !open)}
-                className="flex items-center gap-2.5 py-1 pl-1 pr-2.5 hover:bg-white/65 rounded-full transition-all active:scale-[0.98] group"
+                className="flex items-center gap-2.5 py-1 pl-1 pr-2.5 hover:bg-[var(--m3-surface-container)]/75 rounded-full transition-colors group"
                 aria-expanded={accountMenuOpen}
                 aria-haspopup="menu"
               >
-                <div className="size-9 rounded-full bg-[var(--m3-primary)] flex items-center justify-center text-white text-xs font-bold shadow-[0_2px_8px_rgba(15,23,42,0.14)]">
+                <div className="size-9 rounded-full bg-[var(--m3-primary)] flex items-center justify-center text-white text-xs font-bold shadow-[0_1px_2px_rgba(15,23,42,0.12)]">
                   {(userData?.nome || currentUser.displayName || currentUser.email || 'U')
                     .split(' ')
                     .slice(0, 2)
@@ -575,14 +574,10 @@ export default function App() {
                 </div>
               </button>
 
-              <AnimatePresence>
               {accountMenuOpen && (
-                <motion.div
-                  {...POPOVER_MOTION}
-                  className="absolute right-0 top-[calc(100%+10px)] z-50 w-[calc(100vw-24px)] overflow-hidden rounded-2xl m3-glass-popover sm:w-[310px]"
-                >
-                  <div className="flex items-start gap-3 border-b border-[var(--m3-outline-variant)]/60 px-4 py-4">
-                    <div className="size-11 rounded-full bg-[var(--m3-surface-low)] flex items-center justify-center text-slate-500 overflow-hidden border border-white/80 shadow-sm">
+                <div className="absolute right-0 top-[calc(100%+10px)] z-50 w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-[var(--m3-outline-variant)] bg-white shadow-xl sm:w-[310px]">
+                  <div className="flex items-start gap-3 border-b border-[var(--m3-outline-variant)]/70 px-4 py-4">
+                    <div className="size-11 rounded-full bg-[var(--m3-surface-low)] flex items-center justify-center text-slate-500 overflow-hidden border border-[var(--m3-outline-variant)]">
                       {userPhoto ? (
                         <img src={userPhoto} alt="Perfil" className="h-full w-full object-cover" />
                       ) : (
@@ -607,55 +602,55 @@ export default function App() {
                     </button>
                   </div>
 
-                  <div className="border-b border-slate-200/50 py-2">
+                  <div className="border-b border-slate-100 py-2">
                     <button
                       onClick={() => handleNavigate('profile')}
-                      className="flex w-full items-center gap-3 px-4 py-2 text-left text-xs font-semibold text-slate-600 transition-colors hover:bg-white/70 hover:text-slate-900"
+                      className="flex w-full items-center gap-3 px-4 py-2 text-left text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
                     >
                       <Settings size={16} className="text-slate-400" />
                       Configurações do Escritório
                     </button>
                     <button
                       onClick={() => handleNavigate('minha-assinatura')}
-                      className="flex w-full items-center gap-3 px-4 py-2 text-left text-xs font-semibold text-slate-600 transition-colors hover:bg-white/70 hover:text-slate-900"
+                      className="flex w-full items-center gap-3 px-4 py-2 text-left text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
                     >
                       <Receipt size={16} className="text-slate-400" />
                       Minha Assinatura
                     </button>
                     <button
                       onClick={() => handleNavigate('pricing')}
-                      className="flex w-full items-center gap-3 px-4 py-2 text-left text-xs font-semibold text-slate-600 transition-colors hover:bg-white/70 hover:text-slate-900"
+                      className="flex w-full items-center gap-3 px-4 py-2 text-left text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
                     >
                       <CreditCard size={16} className="text-slate-400" />
                       Planos
                     </button>
                   </div>
 
-                  <div className="border-b border-slate-200/50 py-2">
+                  <div className="border-b border-slate-100 py-2">
                     <button
                       onClick={() => handleNavigate('central-ajuda')}
-                      className="flex w-full items-center gap-3 px-4 py-2 text-left text-xs font-semibold text-slate-600 transition-colors hover:bg-white/70 hover:text-slate-900"
+                      className="flex w-full items-center gap-3 px-4 py-2 text-left text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
                     >
                       <HelpCircle size={16} className="text-slate-400" />
                       Central de Ajuda
                     </button>
                     <button
                       onClick={() => handleNavigate('base-juridica')}
-                      className="flex w-full items-center gap-3 px-4 py-2 text-left text-xs font-semibold text-slate-600 transition-colors hover:bg-white/70 hover:text-slate-900"
+                      className="flex w-full items-center gap-3 px-4 py-2 text-left text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
                     >
                       <FileText size={16} className="text-slate-400" />
                       Base Jurídica
                     </button>
                     <button
                       onClick={() => handleNavigate('guias-manuais')}
-                      className="flex w-full items-center gap-3 px-4 py-2 text-left text-xs font-semibold text-slate-600 transition-colors hover:bg-white/70 hover:text-slate-900"
+                      className="flex w-full items-center gap-3 px-4 py-2 text-left text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
                     >
                       <BookOpen size={16} className="text-slate-400" />
                       Guias e Manuais
                     </button>
                   </div>
 
-                  <div className="border-b border-slate-200/50 py-2">
+                  <div className="border-b border-slate-100 py-2">
                     <div className="px-4 py-2">
                       <div className="mb-2.5 flex items-center gap-3 text-xs font-semibold text-slate-600">
                         <Palette size={16} className="text-slate-400" />
@@ -669,7 +664,7 @@ export default function App() {
                               key={theme.id}
                               type="button"
                               onClick={() => handleThemeChange(theme.id)}
-                              className={`size-6 rounded-full border transition-all active:scale-90 ${isSelected ? 'border-white ring-2 ring-blue-600 ring-offset-2' : 'border-transparent hover:scale-110'}`}
+                              className={`size-6 rounded-full border transition-all ${isSelected ? 'border-white ring-2 ring-blue-600 ring-offset-2' : 'border-transparent hover:scale-110'}`}
                               style={{ backgroundColor: theme.color }}
                               aria-label={`Usar tema ${theme.label}`}
                               title={theme.label}
@@ -685,15 +680,14 @@ export default function App() {
                   <div className="py-2">
                     <button
                       onClick={() => auth.signOut()}
-                      className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-xs font-semibold text-slate-600 transition-colors hover:bg-red-50/80 hover:text-red-600"
+                      className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-xs font-semibold text-slate-600 transition-colors hover:bg-red-50 hover:text-red-600"
                     >
                       <LogOut size={17} />
                       Fazer logoff
                     </button>
                   </div>
-                </motion.div>
+                </div>
               )}
-              </AnimatePresence>
               </div>
             </div>
           </div>
@@ -701,7 +695,7 @@ export default function App() {
 
         {/* Trial Notice Banner - Compact Style */}
         {planStatus === 'teste' && diasRestantesTrial !== null && (
-          <div className="bg-white/80 backdrop-blur-md border-b border-blue-100/40 px-6 py-2 flex items-center justify-between shadow-[0_1px_2px_rgba(0,0,0,0.01)] no-print">
+          <div className="bg-white border-b border-blue-100/30 px-6 py-2 flex items-center justify-between shadow-[0_1px_2px_rgba(0,0,0,0.01)] no-print">
             <div className="flex items-center gap-3">
               <div className="size-7 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
                 <Sparkles size={14} />
@@ -715,7 +709,7 @@ export default function App() {
             </div>
             <button
               onClick={() => handleNavigate('pricing')}
-              className="px-3 py-1.5 bg-blue-600 text-white text-[9px] font-bold rounded-full hover:bg-blue-700 transition-all shadow-sm active:scale-95 flex items-center gap-2"
+              className="px-3 py-1.5 bg-blue-600 text-white text-[9px] font-bold rounded-lg hover:bg-blue-700 transition-all shadow-sm active:scale-95 flex items-center gap-2"
             >
               Fazer Upgrade <ArrowRight size={12} />
             </button>
@@ -724,7 +718,7 @@ export default function App() {
 
         {/* Expiration Banner */}
         {planStatus === 'expirado' && (
-          <div className="bg-white/80 backdrop-blur-md border-b border-rose-100 px-6 py-2 flex items-center justify-between shadow-sm no-print">
+          <div className="bg-white border-b border-rose-100 px-6 py-2 flex items-center justify-between shadow-sm no-print">
             <div className="flex items-center gap-3">
               <div className="size-7 rounded-full bg-rose-50 flex items-center justify-center text-rose-600">
                 <X size={14} />
@@ -738,7 +732,7 @@ export default function App() {
             </div>
             <button
               onClick={() => handleNavigate('pricing')}
-              className="px-3 py-1.5 bg-rose-600 text-white text-[9px] font-bold rounded-full hover:bg-rose-700 transition-all shadow-sm active:scale-95 flex items-center gap-2"
+              className="px-3 py-1.5 bg-rose-600 text-white text-[9px] font-bold rounded-lg hover:bg-rose-700 transition-all shadow-sm active:scale-95 flex items-center gap-2"
             >
               Renovar Agora <Zap size={12} />
             </button>
@@ -750,7 +744,10 @@ export default function App() {
           <AnimatePresence mode="wait">
             <motion.div
               key={currentPage}
-              {...PAGE_MOTION}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.2 }}
             >
               {renderPage()}
             </motion.div>
