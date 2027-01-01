@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import {
   AlertTriangle,
   Bell,
@@ -485,10 +484,10 @@ export default function PortalNotificationCenter({
       <button
         type="button"
         onClick={() => setOpen(value => !value)}
-        className={`relative flex h-10 w-10 items-center justify-center rounded-full transition active:scale-[0.95] ${
+        className={`relative flex h-10 w-10 items-center justify-center rounded-full transition ${
           open
             ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
-            : 'bg-white/75 text-[var(--m3-on-surface-variant)] hover:bg-white hover:text-[var(--m3-primary)]'
+            : 'bg-[var(--m3-surface-low)] text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] hover:text-[var(--m3-primary)]'
         }`}
         title="Notificações"
         aria-label={`Notificações${unreadCount ? `, ${unreadCount} não lidas` : ''}`}
@@ -502,219 +501,203 @@ export default function PortalNotificationCenter({
         )}
       </button>
 
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: 6, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 4, scale: 0.97 }}
-            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-            className="m3-glass-popover fixed inset-x-3 top-20 z-[120] overflow-hidden rounded-2xl sm:absolute sm:inset-auto sm:right-0 sm:top-12 sm:w-[400px]"
-          >
-            <div className="flex items-center justify-between gap-4 border-b border-[#eef2f6]/80 px-5 py-4">
-              <div>
-                <h2 className="text-[15px] font-semibold text-[var(--m3-on-surface)]">Notificações</h2>
-                <p className="mt-0.5 text-xs text-[var(--m3-on-surface-variant)] tabular-nums">
-                  {unreadCount ? `${unreadCount} não lida${unreadCount === 1 ? '' : 's'}` : 'Tudo visualizado'}
-                </p>
-                {syncError && <p className="mt-1 text-[11px] font-medium text-[var(--m3-warning)]">Sincronização pendente · salvo neste dispositivo</p>}
+      {open && (
+        <div className="fixed inset-x-3 top-20 z-[120] overflow-hidden rounded-2xl border-0 bg-white shadow-[0_8px_28px_rgba(15,23,42,0.14)] ring-1 ring-[#e5eaf2] sm:absolute sm:inset-auto sm:right-0 sm:top-12 sm:w-[400px]">
+          <div className="flex items-center justify-between gap-4 border-b border-[#eef2f6] px-5 py-4">
+            <div>
+              <h2 className="text-[15px] font-semibold text-[var(--m3-on-surface)]">Notificações</h2>
+              <p className="mt-0.5 text-xs text-[var(--m3-on-surface-variant)] tabular-nums">
+                {unreadCount ? `${unreadCount} não lida${unreadCount === 1 ? '' : 's'}` : 'Tudo visualizado'}
+              </p>
+              {syncError && <p className="mt-1 text-[11px] font-medium text-[var(--m3-warning)]">Sincronização pendente · salvo neste dispositivo</p>}
+            </div>
+            <div className="flex items-center gap-1">
+              {unreadCount > 0 && (
+                <button
+                  type="button"
+                  onClick={markAllRead}
+                  className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-[var(--m3-primary)] transition-colors hover:bg-[var(--m3-primary-container)]/50"
+                  title="Marcar todas como lidas"
+                >
+                  <CheckCheck size={15} />
+                  Ler todas
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded-full p-2 text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-surface-low)]"
+                aria-label="Fechar notificações"
+              >
+                <X size={17} />
+              </button>
+            </div>
+          </div>
+
+          {/* Alertas no PC e Celular (PWA + FCM) */}
+          <div className="border-b border-[#eef2f6] bg-[#F8FAFD] px-5 py-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                    deviceStatus.enabled
+                      ? 'bg-[var(--m3-success-container)] text-[var(--m3-success)]'
+                      : 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
+                  }`}
+                >
+                  {deviceStatus.enabled ? <BellRing size={15} /> : <Smartphone size={15} />}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-[var(--m3-on-surface)]">
+                    {deviceStatus.enabled ? 'Alertas ativos neste dispositivo' : 'Receber no computador ou celular'}
+                  </p>
+                  <p className="truncate text-[11px] text-[var(--m3-on-surface-variant)]">
+                    {deviceStatus.needsIosInstall
+                      ? 'No iPhone, toque em Compartilhar → Tela de Início.'
+                      : deviceStatus.permission === 'denied'
+                        ? 'Bloqueado nas configurações do navegador.'
+                        : deviceStatus.enabled
+                          ? deviceStatus.hasFcmToken
+                            ? 'Push ativo mesmo com o portal fechado.'
+                            : 'Avisos de guias, documentos e prazos ativos.'
+                          : 'Saiba na hora quando chegar guia ou certidão.'}
+                  </p>
+                </div>
               </div>
-              <div className="flex items-center gap-1">
-                {unreadCount > 0 && (
+
+              <div className="flex shrink-0 items-center gap-1.5">
+                {deviceStatus.enabled && (
                   <button
                     type="button"
-                    onClick={markAllRead}
-                    className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-[var(--m3-primary)] transition-colors hover:bg-[var(--m3-primary-container)]/50"
-                    title="Marcar todas como lidas"
+                    onClick={() => void handleTestNotification()}
+                    className="rounded-full bg-white p-1.5 text-[var(--m3-on-surface-variant)] ring-1 ring-[#e5eaf2] transition-colors hover:text-[var(--m3-primary)]"
+                    title="Enviar alerta de teste"
                   >
-                    <CheckCheck size={15} />
-                    Ler todas
+                    <Send size={12} />
                   </button>
                 )}
                 <button
                   type="button"
-                  onClick={() => setOpen(false)}
-                  className="rounded-full p-2 text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-surface-low)]"
-                  aria-label="Fechar notificações"
+                  disabled={togglingPush || deviceStatus.needsIosInstall}
+                  onClick={() => void handleToggleDevicePush()}
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11.5px] font-semibold transition-colors disabled:opacity-50 ${
+                    deviceStatus.enabled
+                      ? 'bg-white text-[var(--m3-on-surface-variant)] ring-1 ring-[#e5eaf2] hover:bg-slate-50'
+                      : 'bg-[var(--m3-primary)] text-white hover:opacity-95'
+                  }`}
                 >
-                  <X size={17} />
+                  {deviceStatus.enabled ? (
+                    <>
+                      <BellOff size={12} />
+                      Pausar
+                    </>
+                  ) : (
+                    'Ativar'
+                  )}
                 </button>
               </div>
             </div>
 
-            {/* Alertas no PC e Celular (PWA + FCM) */}
-            <div className="border-b border-[#eef2f6]/80 bg-white/55 px-5 py-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                      deviceStatus.enabled
-                        ? 'bg-[var(--m3-success-container)] text-[var(--m3-success)]'
-                        : 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
-                    }`}
-                  >
-                    {deviceStatus.enabled ? <BellRing size={15} /> : <Smartphone size={15} />}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-[var(--m3-on-surface)]">
-                      {deviceStatus.enabled ? 'Alertas ativos neste dispositivo' : 'Receber no computador ou celular'}
-                    </p>
-                    <p className="truncate text-[11px] text-[var(--m3-on-surface-variant)]">
-                      {deviceStatus.needsIosInstall
-                        ? 'No iPhone, toque em Compartilhar → Tela de Início.'
-                        : deviceStatus.permission === 'denied'
-                          ? 'Bloqueado nas configurações do navegador.'
-                          : deviceStatus.enabled
-                            ? deviceStatus.hasFcmToken
-                              ? 'Push ativo mesmo com o portal fechado.'
-                              : 'Avisos de guias, documentos e prazos ativos.'
-                            : 'Saiba na hora quando chegar guia ou certidão.'}
-                    </p>
-                  </div>
-                </div>
+            {deviceFeedback && (
+              <p className="mt-2 text-[11px] font-medium text-[var(--m3-primary)]">{deviceFeedback}</p>
+            )}
 
-                <div className="flex shrink-0 items-center gap-1.5">
-                  {deviceStatus.enabled && (
+            {canInstallPwa && (
+              <button
+                type="button"
+                onClick={() => void triggerPwaInstall()}
+                className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11.5px] font-semibold text-[var(--m3-primary)] ring-1 ring-[#dbe3ef] transition-colors hover:bg-[var(--m3-primary-container)]/40"
+              >
+                <Download size={13} />
+                Instalar aplicativo do Portal
+              </button>
+            )}
+          </div>
+
+          {/* Filtros em pílula */}
+          <div className="flex items-center gap-1.5 border-b border-[#eef2f6] px-4 py-2.5">
+            {(
+              [
+                { id: 'todas', label: `Todas (${notifications.length})` },
+                { id: 'nao_lidas', label: `Não lidas (${unreadCount})` },
+              ] as const
+            ).map(tab => {
+              const active = filterMode === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilterMode(tab.id)}
+                  className={`rounded-full px-3 py-1 text-[11.5px] font-medium transition-colors tabular-nums ${
+                    active
+                      ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
+                      : 'text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-low)]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="max-h-[min(56vh,430px)] overflow-y-auto custom-scrollbar">
+            {visibleNotifications.length === 0 ? (
+              <div className="px-6 py-11 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--m3-success-container)] text-[var(--m3-success)]">
+                  <CheckCheck size={22} />
+                </div>
+                <p className="mt-3.5 text-sm font-semibold text-[var(--m3-on-surface)]">
+                  {filterMode === 'nao_lidas' ? 'Nenhuma notificação não lida' : 'Nenhuma notificação'}
+                </p>
+                <p className="mt-1 text-xs text-[var(--m3-on-surface-variant)]">
+                  Novas guias, vencimentos, documentos e processos aparecerão aqui.
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-[#f1f5f9]">
+                {visibleNotifications.map(notification => {
+                  const Icon = iconFor(notification.type);
+                  const unread = !readIds.includes(notification.id);
+                  const colors = notification.type === 'danger'
+                    ? 'bg-[var(--m3-error-container)] text-[var(--m3-error)]'
+                    : notification.type === 'warning'
+                      ? 'bg-[var(--m3-warning-container)] text-[var(--m3-warning)]'
+                      : notification.type === 'new_item'
+                        ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
+                        : notification.type === 'document'
+                          ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
+                          : notification.type === 'request'
+                            ? 'bg-violet-50 text-violet-700'
+                            : 'bg-[var(--m3-success-container)] text-[var(--m3-success)]';
+                  const rel = formatRelative(notification.timestamp);
+                  return (
                     <button
                       type="button"
-                      onClick={() => void handleTestNotification()}
-                      className="rounded-full bg-white p-1.5 text-[var(--m3-on-surface-variant)] ring-1 ring-[#e5eaf2] transition-colors hover:text-[var(--m3-primary)]"
-                      title="Enviar alerta de teste"
+                      key={notification.id}
+                      onClick={() => openNotification(notification)}
+                      className={`flex w-full gap-3 px-5 py-3.5 text-left transition hover:bg-[var(--m3-surface)] ${unread ? 'bg-[var(--m3-primary-container)]/18' : 'bg-white'}`}
                     >
-                      <Send size={12} />
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    disabled={togglingPush || deviceStatus.needsIosInstall}
-                    onClick={() => void handleToggleDevicePush()}
-                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11.5px] font-semibold transition-colors disabled:opacity-50 ${
-                      deviceStatus.enabled
-                        ? 'bg-white text-[var(--m3-on-surface-variant)] ring-1 ring-[#e5eaf2] hover:bg-slate-50'
-                        : 'bg-[var(--m3-primary)] text-white hover:opacity-95'
-                    }`}
-                  >
-                    {deviceStatus.enabled ? (
-                      <>
-                        <BellOff size={12} />
-                        Pausar
-                      </>
-                    ) : (
-                      'Ativar'
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {deviceFeedback && (
-                <p className="mt-2 text-[11px] font-medium text-[var(--m3-primary)]">{deviceFeedback}</p>
-              )}
-
-              {canInstallPwa && (
-                <button
-                  type="button"
-                  onClick={() => void triggerPwaInstall()}
-                  className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11.5px] font-semibold text-[var(--m3-primary)] ring-1 ring-[#dbe3ef] transition-colors hover:bg-[var(--m3-primary-container)]/40"
-                >
-                  <Download size={13} />
-                  Instalar aplicativo do Portal
-                </button>
-              )}
-            </div>
-
-            {/* Filtros em pílula com indicador deslizante */}
-            <div className="flex items-center gap-1.5 border-b border-[#eef2f6]/80 px-4 py-2.5">
-              {(
-                [
-                  { id: 'todas', label: `Todas (${notifications.length})` },
-                  { id: 'nao_lidas', label: `Não lidas (${unreadCount})` },
-                ] as const
-              ).map(tab => {
-                const active = filterMode === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setFilterMode(tab.id)}
-                    className={`relative rounded-full px-3 py-1 text-[11.5px] transition-colors tabular-nums ${
-                      active
-                        ? 'text-[var(--m3-on-primary-container)] font-semibold'
-                        : 'text-[var(--m3-on-surface-variant)] hover:bg-white/60 font-medium'
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="portal-notif-filter-pill"
-                        transition={{ type: 'spring', stiffness: 480, damping: 36, mass: 0.78 }}
-                        className="m3-glass-active-pill absolute inset-0 rounded-full"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span className="relative z-10">{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="max-h-[min(56vh,430px)] overflow-y-auto custom-scrollbar">
-              {visibleNotifications.length === 0 ? (
-                <div className="px-6 py-11 text-center">
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--m3-success-container)] text-[var(--m3-success)]">
-                    <CheckCheck size={22} />
-                  </div>
-                  <p className="mt-3.5 text-sm font-semibold text-[var(--m3-on-surface)]">
-                    {filterMode === 'nao_lidas' ? 'Nenhuma notificação não lida' : 'Nenhuma notificação'}
-                  </p>
-                  <p className="mt-1 text-xs text-[var(--m3-on-surface-variant)]">
-                    Novas guias, vencimentos, documentos e processos aparecerão aqui.
-                  </p>
-                </div>
-              ) : (
-                <div className="divide-y divide-[#f1f5f9]/80">
-                  {visibleNotifications.map(notification => {
-                    const Icon = iconFor(notification.type);
-                    const unread = !readIds.includes(notification.id);
-                    const colors = notification.type === 'danger'
-                      ? 'bg-[var(--m3-error-container)] text-[var(--m3-error)]'
-                      : notification.type === 'warning'
-                        ? 'bg-[var(--m3-warning-container)] text-[var(--m3-warning)]'
-                        : notification.type === 'new_item'
-                          ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
-                          : notification.type === 'document'
-                            ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
-                            : notification.type === 'request'
-                              ? 'bg-violet-50 text-violet-700'
-                              : 'bg-[var(--m3-success-container)] text-[var(--m3-success)]';
-                    const rel = formatRelative(notification.timestamp);
-                    return (
-                      <button
-                        type="button"
-                        key={notification.id}
-                        onClick={() => openNotification(notification)}
-                        className={`flex w-full gap-3 px-5 py-3.5 text-left transition hover:bg-white/80 ${unread ? 'bg-[var(--m3-primary-container)]/18' : 'bg-white/40'}`}
-                      >
-                        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${colors}`}>
-                          <Icon size={17} />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-start gap-2">
-                            <p className="flex-1 text-xs font-semibold text-[var(--m3-on-surface)] leading-snug">{notification.title}</p>
-                            <div className="flex shrink-0 items-center gap-1.5">
-                              {rel && <span className="text-[10.5px] text-slate-400 tabular-nums">{rel}</span>}
-                              {unread && <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--m3-primary)]" />}
-                            </div>
+                      <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${colors}`}>
+                        <Icon size={17} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start gap-2">
+                          <p className="flex-1 text-xs font-semibold text-[var(--m3-on-surface)] leading-snug">{notification.title}</p>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            {rel && <span className="text-[10.5px] text-slate-400 tabular-nums">{rel}</span>}
+                            {unread && <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--m3-primary)]" />}
                           </div>
-                          <p className="mt-0.5 text-xs leading-relaxed text-[var(--m3-on-surface-variant)]">{notification.description}</p>
                         </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+                        <p className="mt-0.5 text-xs leading-relaxed text-[var(--m3-on-surface-variant)]">{notification.description}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

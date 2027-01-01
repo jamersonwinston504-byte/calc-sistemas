@@ -42,7 +42,6 @@ import {
   obrigacaoPertenceAoMes,
 } from '../utils/obrigacaoPeriodo';
 import { formatarDocumentoCliente, copiarDocumentoCliente } from '../utils/formatDocumento';
-import { SPRING_SNAPPY, SPRING_SMOOTH, FLOATING_BAR_MOTION, PAGE_MOTION } from '../utils/motion';
 
 function removeUndefinedFields<T extends Record<string, any>>(obj: T): Partial<T> {
   return Object.fromEntries(
@@ -1257,40 +1256,26 @@ export default function ObrigacoesPage({
           </div>
         </div>
 
-        {/* Barra de Navegação em Pílulas Liquid Glass separada das ações */}
-        <div className="m3-glass-pill inline-flex flex-wrap items-center gap-1 rounded-full p-1 self-start">
+        {/* Barra de Navegação em Pílulas separada das ações */}
+        <div className="flex flex-wrap items-center gap-2">
           {([
             { id: 'fluxo', label: 'Painel', Icon: List },
             { id: 'robo', label: 'Robô de Guias', Icon: Zap },
             { id: 'configuracoes', label: 'Configurações', Icon: Settings },
-          ] as const).map(({ id, label, Icon }) => {
-            const isActive = view === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => switchView(id)}
-                className={`relative inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-xs whitespace-nowrap transition-colors ${
-                  isActive
-                    ? 'text-[var(--m3-on-primary-container)] font-semibold'
-                    : 'text-[var(--m3-on-surface-variant)] font-medium hover:text-[var(--m3-on-surface)]'
+          ] as const).map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => switchView(id)}
+              className={`inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-xs whitespace-nowrap transition-colors ${view === id
+                ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
+                : 'bg-[var(--m3-surface-lowest)] text-[var(--m3-on-surface-variant)] font-medium hover:bg-[var(--m3-surface-low)] hover:text-[var(--m3-on-surface)] border border-[var(--m3-outline-variant)]'
                 }`}
-              >
-                {isActive && (
-                  <motion.span
-                    layoutId="obrigacoes-nav-pill"
-                    transition={SPRING_SNAPPY}
-                    className="m3-glass-active-pill absolute inset-0 rounded-full"
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="relative z-10 inline-flex items-center gap-2">
-                  <Icon size={15} />
-                  {label}
-                </span>
-              </button>
-            );
-          })}
+            >
+              <Icon size={15} />
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -1346,32 +1331,20 @@ export default function ObrigacoesPage({
               </div>
 
               <div className="flex bg-[var(--m3-surface-low)] p-1 rounded-full mb-3 border border-[var(--m3-outline-variant)]">
-                {([
-                  { id: 'vencimento', label: 'Por vencimento' },
-                  { id: 'competencia', label: 'Por competência' },
-                ] as const).map(opt => {
-                  const isActive = modoPeriodo === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => handleModoPeriodoChange(opt.id)}
-                      className={`relative flex-1 py-1.5 rounded-full text-[11.5px] font-semibold transition-colors ${
-                        isActive ? 'text-[var(--m3-primary)]' : 'text-slate-500 hover:text-[var(--m3-on-surface)]'
-                      }`}
-                    >
-                      {isActive && (
-                        <motion.span
-                          layoutId="obrigacoes-periodo-pill"
-                          transition={SPRING_SNAPPY}
-                          className="absolute inset-0 rounded-full bg-white shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
-                          aria-hidden="true"
-                        />
-                      )}
-                      <span className="relative z-10">{opt.label}</span>
-                    </button>
-                  );
-                })}
+                <button
+                  type="button"
+                  onClick={() => handleModoPeriodoChange('vencimento')}
+                  className={`flex-1 py-1.5 rounded-full text-[11.5px] font-semibold transition-colors ${modoPeriodo === 'vencimento' ? 'bg-white text-[var(--m3-primary)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]' : 'text-slate-500 hover:text-[var(--m3-on-surface)]'}`}
+                >
+                  Por vencimento
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleModoPeriodoChange('competencia')}
+                  className={`flex-1 py-1.5 rounded-full text-[11.5px] font-semibold transition-colors ${modoPeriodo === 'competencia' ? 'bg-white text-[var(--m3-primary)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]' : 'text-slate-500 hover:text-[var(--m3-on-surface)]'}`}
+                >
+                  Por competência
+                </button>
               </div>
 
               {modoPeriodo === 'competencia' && (
@@ -1581,47 +1554,44 @@ export default function ObrigacoesPage({
             )}
           </AnimatePresence>
 
-          {/* Barra de Ações em Massa (Liquid Glass flutuante) */}
+          {/* Barra de Ações em Massa */}
           <AnimatePresence>
             {selecionadas.length > 0 && (
               <motion.div
-                {...FLOATING_BAR_MOTION}
-                className="m3-glass-bar fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] text-[var(--m3-on-surface)] px-5 py-3 rounded-full flex flex-wrap items-center justify-center gap-4 sm:gap-6 max-w-[94vw]"
+                initial={{ opacity: 0, y: 50 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 50 }}
+                className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] bg-slate-900 text-white px-8 py-4 rounded-xl shadow-2xl border border-slate-700 flex items-center gap-8 min-w-[400px]"
               >
-                <div className="flex items-center gap-2.5 pr-4 sm:pr-5 border-r border-[var(--m3-outline-variant)]">
-                  <div className="w-7 h-7 bg-[var(--m3-primary)] text-white rounded-full flex items-center justify-center font-bold text-xs tabular-nums shadow-sm">
+                <div className="flex items-center gap-3 pr-8 border-r border-slate-700">
+                  <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center font-bold text-sm">
                     {selecionadas.length}
                   </div>
-                  <span className="text-xs sm:text-sm font-semibold whitespace-nowrap">
-                    {selecionadas.length === 1 ? 'Obrigação selecionada' : 'Obrigações selecionadas'}
-                  </span>
+                  <span className="text-sm font-bold ">Obrigações selecionadas</span>
                 </div>
 
-                <div className="flex items-center gap-2.5 flex-wrap">
+                <div className="flex items-center gap-4">
                   <button
-                    type="button"
-                    onClick={() => setBatchModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--m3-primary-container)] hover:brightness-95 rounded-full text-xs font-semibold text-[var(--m3-on-primary-container)] transition-all active:scale-[0.97]"
-                  >
-                    <CheckCircle size={14} className="text-[var(--m3-primary)]" />
-                    Baixa Sem Movimento
-                  </button>
-
-                  <button
-                    type="button"
                     onClick={() => setConfirmBatchDeleteOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 hover:bg-rose-100 rounded-full text-xs font-semibold text-rose-700 transition-all active:scale-[0.97]"
+                    className="flex items-center gap-2 px-4 py-2 bg-rose-500/15 hover:bg-rose-500/25 rounded-lg text-xs font-bold text-rose-100 transition-all"
                   >
-                    <Trash2 size={14} className="text-rose-600" />
-                    Excluir
+                    <Trash2 size={14} className="text-rose-300" />
+                    Excluir Selecionadas
                   </button>
 
                   <button
-                    type="button"
-                    onClick={() => setSelecionadas([])}
-                    className="px-2.5 py-1.5 text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] transition-colors"
+                    onClick={() => setBatchModalOpen(true)}
+                    className="flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 rounded-lg text-xs font-bold transition-all"
                   >
-                    Desmarcar
+                    <CheckCircle size={14} className="text-emerald-400" />
+                    Baixa Justificada (Sem Movimento)
+                  </button>
+
+                  <button
+                    onClick={() => setSelecionadas([])}
+                    className="text-xs font-bold text-slate-400 hover:text-white transition-colors"
+                  >
+                    Desmarcar Tudo
                   </button>
                 </div>
               </motion.div>
@@ -1630,7 +1600,7 @@ export default function ObrigacoesPage({
 
           {/* Conteúdo principal */}
           <AnimatePresence mode="wait">
-            <motion.div key={view} {...PAGE_MOTION}>
+            <motion.div key={view} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.2 }}>
               {loading ? (
                 <div className="flex justify-center items-center py-24">
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
@@ -4890,17 +4860,17 @@ function ModalObrigacaoDetalhes({
     'flex items-center gap-2 h-10 rounded-md bg-[var(--m3-surface-low)] border border-transparent px-3.5 transition-all focus-within:bg-white focus-within:border-[var(--m3-primary)]/40 focus-within:ring-2 focus-within:ring-[var(--m3-primary)]/15';
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}
-      className="fixed inset-0 bg-slate-900/35 backdrop-blur-[4px] z-[250] flex items-center justify-end"
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      className="fixed inset-0 bg-slate-900/45 backdrop-blur-[2px] z-[250] flex items-center justify-end"
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
 
       <motion.div initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
-        transition={SPRING_SMOOTH}
+        transition={{ type: 'spring', damping: 28, stiffness: 240 }}
         className="w-full max-w-2xl h-full bg-[var(--m3-surface)] shadow-2xl flex flex-col overflow-hidden"
         onClick={e => e.stopPropagation()}>
 
-        {/* Header Superior Liquid Glass */}
-        <div className="m3-glass-sticky sticky top-0 z-30 border-b border-[#eef2f6] px-6 py-3.5 flex items-center justify-between gap-3">
+        {/* Header Superior M3 */}
+        <div className="bg-white sticky top-0 z-30 border-b border-[#eef2f6] px-6 py-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -5884,8 +5854,8 @@ function ModalObrigacaoDetalhes({
           )}
         </div>
 
-        {/* Rodapé Externo Liquid Glass */}
-        <div className="m3-glass-sticky px-6 py-3.5 border-t border-[#eef2f6] flex items-center justify-between">
+        {/* Rodapé Externo M3 */}
+        <div className="px-6 py-3.5 bg-white border-t border-[#eef2f6] flex items-center justify-between">
           <div className="flex flex-col">
             <span className="text-[11px] font-medium text-[#5F6368]">Registrada no sistema</span>
             <p className="text-xs font-semibold text-[var(--m3-on-surface)] tabular-nums">

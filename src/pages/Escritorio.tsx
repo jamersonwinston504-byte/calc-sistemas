@@ -1,5 +1,4 @@
 import React from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import { Users, Briefcase, Settings, Lock } from 'lucide-react';
 import PageHelp from '../components/PageHelp';
 import EquipePage from './Equipe';
@@ -7,7 +6,6 @@ import DepartamentosPage from './Departamentos';
 import { ProfilePage } from './ProfilePage';
 import { useAuth } from '../contexts/AuthContext';
 import { Page, PersonalData, OfficeData } from '../types';
-import { SPRING_SNAPPY, PAGE_MOTION } from '../utils/motion';
 
 export type EscritorioTab = 'equipe' | 'departamentos' | 'profile';
 
@@ -63,11 +61,11 @@ export default function EscritorioPage({
           />
         </div>
 
-        {/* Abas em pílula Liquid Glass + indicador deslizante */}
+        {/* Abas em pílula Material Design 3 */}
         <div
           role="tablist"
           aria-label="Seções do Escritório"
-          className="m3-glass-pill inline-flex items-center gap-1 rounded-full p-1 self-start lg:self-auto overflow-x-auto max-w-full"
+          className="inline-flex items-center gap-1 rounded-full bg-white p-1 shadow-[0_1px_3px_rgba(15,23,42,0.04)] self-start lg:self-auto overflow-x-auto max-w-full"
         >
           {TABS.map(tab => {
             const Icon = tab.icon;
@@ -87,27 +85,17 @@ export default function EscritorioPage({
                   }
                   onNavigate(tab.id);
                 }}
-                className={`relative inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs transition-all whitespace-nowrap ${
                   isActive
-                    ? 'text-[var(--m3-on-primary-container)] font-semibold'
+                    ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
                     : isBlocked
                       ? 'text-slate-400 cursor-not-allowed opacity-75 font-medium'
-                      : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] font-medium'
+                      : 'text-[var(--m3-on-surface-variant)] hover:bg-[#F0F4F9] hover:text-[var(--m3-on-surface)] font-medium'
                 }`}
               >
-                {isActive && (
-                  <motion.span
-                    layoutId="escritorio-nav-pill"
-                    transition={SPRING_SNAPPY}
-                    className="m3-glass-active-pill absolute inset-0 rounded-full"
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="relative z-10 inline-flex items-center gap-2">
-                  <Icon size={15} />
-                  <span>{tab.label}</span>
-                  {isBlocked && <Lock size={12} className="text-slate-400" />}
-                </span>
+                <Icon size={15} />
+                <span>{tab.label}</span>
+                {isBlocked && <Lock size={12} className="text-slate-400" />}
               </button>
             );
           })}
@@ -115,26 +103,24 @@ export default function EscritorioPage({
       </div>
 
       {/* Conteúdo da aba ativa */}
-      <AnimatePresence mode="wait">
-        <motion.div key={activeTab} {...PAGE_MOTION}>
-          {activeTab === 'equipe' && <EquipePage onNavigate={onNavigate} embedded />}
-          {activeTab === 'departamentos' && <DepartamentosPage onNavigate={onNavigate} embedded />}
-          {activeTab === 'profile' && (
-            <ProfilePage
-              onNavigate={onNavigate}
-              userPhoto={userPhoto}
-              setUserPhoto={setUserPhoto}
-              officeLogo={officeLogo}
-              setOfficeLogo={setOfficeLogo}
-              personalData={personalData}
-              setPersonalData={setPersonalData}
-              officeData={officeData}
-              setOfficeData={setOfficeData}
-              embedded
-            />
-          )}
-        </motion.div>
-      </AnimatePresence>
+      <div>
+        {activeTab === 'equipe' && <EquipePage onNavigate={onNavigate} embedded />}
+        {activeTab === 'departamentos' && <DepartamentosPage onNavigate={onNavigate} embedded />}
+        {activeTab === 'profile' && (
+          <ProfilePage
+            onNavigate={onNavigate}
+            userPhoto={userPhoto}
+            setUserPhoto={setUserPhoto}
+            officeLogo={officeLogo}
+            setOfficeLogo={setOfficeLogo}
+            personalData={personalData}
+            setPersonalData={setPersonalData}
+            officeData={officeData}
+            setOfficeData={setOfficeData}
+            embedded
+          />
+        )}
+      </div>
     </div>
   );
 }

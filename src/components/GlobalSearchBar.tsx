@@ -15,8 +15,6 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
-import { POPOVER_MOTION } from '../utils/motion';
 import { db } from '../services/firebase';
 import type { Cliente, Obrigacao, Page, Processo, TarefaEscritorio } from '../types';
 
@@ -645,10 +643,10 @@ export default function GlobalSearchBar({ officeId, obrigacoes: obrigacoesProp, 
 
   return (
     <>
-      {/* Desktop: Barra em pílula Liquid Glass */}
+      {/* Desktop: Barra em pílula padronizada 40px */}
       <div ref={containerRef} className="hidden md:flex flex-1 max-w-xl relative">
         <div className="relative w-full group">
-          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 z-10">
+          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4">
             <Search size={16} className="text-[#747775] group-focus-within:text-[var(--m3-primary)] transition-colors" />
           </div>
           <input
@@ -662,7 +660,7 @@ export default function GlobalSearchBar({ officeId, obrigacoes: obrigacoesProp, 
             }}
             onFocus={() => setOpen(true)}
             onKeyDown={handleKeyDown}
-            className="m3-input-pill m3-glass-pill w-full pl-11 pr-16 focus:bg-white/95"
+            className="m3-input-pill w-full bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] border border-[#e5eaf2] pl-11 pr-16"
           />
           {queryText ? (
             <button
@@ -679,76 +677,62 @@ export default function GlobalSearchBar({ officeId, obrigacoes: obrigacoesProp, 
               <X size={14} />
             </button>
           ) : (
-            <kbd className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 rounded-full bg-[var(--m3-surface-low)]/90 px-2 py-0.5 text-[10.5px] font-medium text-[#5F6368]">
+            <kbd className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 rounded-full bg-[var(--m3-surface-low)] px-2 py-0.5 text-[10.5px] font-medium text-[#5F6368]">
               Ctrl K
             </kbd>
           )}
         </div>
 
-        <AnimatePresence>
-          {open && (
-            <motion.div
-              {...POPOVER_MOTION}
-              className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-2xl m3-glass-popover"
-            >
-              {renderDropdownContent()}
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {open && (
+          <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-2xl border border-[#eef2f6] bg-white shadow-[0_12px_36px_rgba(15,23,42,0.12)]">
+            {renderDropdownContent()}
+          </div>
+        )}
       </div>
 
-      {/* Mobile: Botão circular + modal de busca Liquid Glass */}
+      {/* Mobile: Botão circular + modal de busca */}
       <button
         type="button"
         onClick={() => {
           setMobileOpen(true);
           window.setTimeout(() => mobileInputRef.current?.focus(), 40);
         }}
-        className="md:hidden flex h-9 w-9 items-center justify-center rounded-full m3-glass-pill text-[var(--m3-on-surface-variant)] active:scale-95 transition-all"
+        className="md:hidden flex h-9 w-9 items-center justify-center rounded-full bg-[var(--m3-surface-low)] text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] transition-colors"
         aria-label="Pesquisar"
       >
         <Search size={17} />
       </button>
 
-      <AnimatePresence>
-        {mobileOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
-            className="fixed inset-0 z-[100] bg-slate-900/35 backdrop-blur-sm p-3 pt-16 md:hidden"
-            onClick={e => e.target === e.currentTarget && setMobileOpen(false)}
-          >
-            <motion.div
-              {...POPOVER_MOTION}
-              className="mx-auto max-w-lg overflow-hidden rounded-3xl m3-glass-popover"
-            >
-              <div className="flex items-center gap-2 border-b border-[#eef2f6]/80 px-4 py-3">
-                <Search size={17} className="shrink-0 text-[var(--m3-primary)]" />
-                <input
-                  ref={mobileInputRef}
-                  type="text"
-                  placeholder="Pesquisar cliente, CNPJ, obrigação..."
-                  value={queryText}
-                  onChange={e => setQueryText(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  className="flex-1 bg-transparent text-sm text-[var(--m3-on-surface)] placeholder:text-[#747775] outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setMobileOpen(false)}
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-[#747775] hover:bg-[var(--m3-surface-low)]"
-                  aria-label="Fechar busca"
-                >
-                  <X size={17} />
-                </button>
-              </div>
-              {renderDropdownContent()}
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-[100] bg-slate-900/45 backdrop-blur-sm p-3 pt-16 md:hidden"
+          onClick={e => e.target === e.currentTarget && setMobileOpen(false)}
+        >
+          <div className="mx-auto max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl">
+            <div className="flex items-center gap-2 border-b border-[#eef2f6] px-4 py-3">
+              <Search size={17} className="shrink-0 text-[var(--m3-primary)]" />
+              <input
+                ref={mobileInputRef}
+                type="text"
+                placeholder="Pesquisar cliente, CNPJ, obrigação..."
+                value={queryText}
+                onChange={e => setQueryText(e.target.value)}
+                onKeyDown={handleKeyDown}
+                className="flex-1 bg-transparent text-sm text-[var(--m3-on-surface)] placeholder:text-[#747775] outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-[#747775] hover:bg-[var(--m3-surface-low)]"
+                aria-label="Fechar busca"
+              >
+                <X size={17} />
+              </button>
+            </div>
+            {renderDropdownContent()}
+          </div>
+        </div>
+      )}
     </>
   );
 }

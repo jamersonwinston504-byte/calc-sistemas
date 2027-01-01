@@ -20,9 +20,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { Page, SimulationHistoryItem, Obrigacao, Cliente } from '../types';
 import { DashboardCalendar } from '../components/DashboardCalendar';
 import CentralTrabalho from './CentralTrabalho';
-import { motion } from 'motion/react';
 import { formatarDocumentoCliente, copiarDocumentoCliente } from '../utils/formatDocumento';
-import { SPRING_SNAPPY } from '../utils/motion';
 
 export type DashboardTab = 'visao_geral' | 'central_trabalho';
 
@@ -362,42 +360,35 @@ export default function Dashboard({
 
         <div className="flex items-center flex-wrap gap-2.5">
           {/* Alternador Visão Geral | Central de Trabalho */}
-          <div className="m3-glass-pill inline-flex items-center rounded-full p-1">
-            {([
-              { id: 'visao_geral', label: 'Visão Geral', Icon: LayoutGrid },
-              { id: 'central_trabalho', label: 'Central de Trabalho', Icon: CalendarRange },
-            ] as const).map(({ id, label, Icon }) => {
-              const isActive = activeTab === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setActiveTab(id)}
-                  className={`relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                    isActive
-                      ? 'text-[var(--m3-on-primary-container)]'
-                      : 'text-slate-500 hover:text-[var(--m3-on-surface)]'
-                  }`}
-                >
-                  {isActive && (
-                    <motion.span
-                      layoutId="dashboard-main-tabs"
-                      transition={SPRING_SNAPPY}
-                      className="m3-glass-active-pill absolute inset-0 rounded-full"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span className="relative z-10 inline-flex items-center gap-1.5">
-                    <Icon size={13} />
-                    {label}
-                  </span>
-                </button>
-              );
-            })}
+          <div className="inline-flex items-center rounded-full bg-[var(--m3-surface-low)] p-1 border border-[var(--m3-outline-variant)]">
+            <button
+              type="button"
+              onClick={() => setActiveTab('visao_geral')}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                activeTab === 'visao_geral'
+                  ? 'bg-white text-[var(--m3-on-surface)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
+                  : 'text-slate-500 hover:text-[var(--m3-on-surface)]'
+              }`}
+            >
+              <LayoutGrid size={13} />
+              Visão Geral
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('central_trabalho')}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                activeTab === 'central_trabalho'
+                  ? 'bg-white text-[var(--m3-on-surface)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
+                  : 'text-slate-500 hover:text-[var(--m3-on-surface)]'
+              }`}
+            >
+              <CalendarRange size={13} />
+              Central de Trabalho
+            </button>
           </div>
 
           {activeTab === 'visao_geral' ? (
-            <div className="m3-glass-pill flex items-center gap-0.5 rounded-full p-1 overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
               {([
                 { id: 'total', label: 'Tudo' },
                 { id: 'hoje', label: 'Hoje' },
@@ -411,24 +402,14 @@ export default function Dashboard({
                     key={opt.id}
                     type="button"
                     onClick={() => setPeriodo(opt.id)}
-                    className={`relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs transition-colors ${
+                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs transition-colors ${
                       active
-                        ? 'text-[var(--m3-on-primary-container)] font-semibold'
-                        : 'text-slate-600 font-medium hover:text-[var(--m3-on-surface)]'
+                        ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
+                        : 'bg-white border border-[var(--m3-outline-variant)] text-slate-600 font-medium hover:bg-[var(--m3-surface-low)]'
                     }`}
                   >
-                    {active && (
-                      <motion.span
-                        layoutId="dashboard-periodo-pill"
-                        transition={SPRING_SNAPPY}
-                        className="m3-glass-active-pill absolute inset-0 rounded-full"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span className="relative z-10 inline-flex items-center gap-1">
-                      {active && <Check size={13} strokeWidth={2.5} />}
-                      {opt.label}
-                    </span>
+                    {active && <Check size={13} strokeWidth={2.5} />}
+                    {opt.label}
                   </button>
                 );
               })}
@@ -555,36 +536,21 @@ export default function Dashboard({
                   </div>
 
                   {!selectedDayIso && (
-                    <div className="m3-glass-pill inline-flex items-center gap-0.5 rounded-full p-1 flex-wrap self-start">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       {([
                         { id: 'todas', label: 'Todas abertas' },
                         { id: 'atrasadas', label: `Atrasadas (${atrasadasCount})` },
                         { id: 'pendentes', label: 'No prazo' },
-                      ] as const).map(chip => {
-                        const isActive = filtroPrioritarias === chip.id;
-                        return (
-                          <button
-                            key={chip.id}
-                            type="button"
-                            onClick={() => setFiltroPrioritarias(chip.id)}
-                            className={`relative rounded-full px-3 py-1 text-xs transition-colors whitespace-nowrap ${
-                              isActive
-                                ? 'text-[var(--m3-on-primary-container)] font-semibold'
-                                : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] font-medium'
-                            }`}
-                          >
-                            {isActive && (
-                              <motion.span
-                                layoutId="dashboard-prioritarias-pill"
-                                transition={SPRING_SNAPPY}
-                                className="m3-glass-active-pill absolute inset-0 rounded-full"
-                                aria-hidden="true"
-                              />
-                            )}
-                            <span className="relative z-10">{chip.label}</span>
-                          </button>
-                        );
-                      })}
+                      ] as const).map(chip => (
+                        <button
+                          key={chip.id}
+                          type="button"
+                          onClick={() => setFiltroPrioritarias(chip.id)}
+                          className={`m3-pill ${filtroPrioritarias === chip.id ? 'm3-pill-active' : ''}`}
+                        >
+                          {chip.label}
+                        </button>
+                      ))}
                     </div>
                   )}
                 </div>
