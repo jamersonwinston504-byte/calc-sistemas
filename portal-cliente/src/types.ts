@@ -162,3 +162,57 @@ export interface FuncionarioPortal {
   fotoUrl?: string;
   clientesVinculados?: string[];
 }
+
+export interface TributoReceitaItem {
+  nome: string;
+  valor: number;
+}
+
+export interface SerieMensalIndicador {
+  competencia: string; // YYYY-MM
+  faturamento: number;
+  folha?: number;
+}
+
+export interface IndicadorEmpresaMensal {
+  id: string;
+  userId: string;
+  clienteId: string;
+  competencia: string; // YYYY-MM
+
+  faturamentoBruto?: number;
+  rba?: number;
+  rbaa?: number;
+  rbt12?: number;
+  limiteSimples?: number;
+  sublimiteSimples?: number;
+
+  fatorR?: number;
+  anexoSimples?: string;
+  folha12m?: number;
+  regimeTributario?: string;
+
+  impostosReceitaTotal?: number;
+  impostosReceitaItens?: TributoReceitaItem[];
+
+  folhaBruta?: number;
+  folhaLiquida?: number;
+  proLabore?: number;
+  salarios?: number;
+  inssFolha?: number;
+  fgtsFolha?: number;
+  irrfFolha?: number;
+  qtdEmpregados?: number;
+  qtdSocios?: number;
+
+  nfseQuantidade?: number;
+  nfseValor?: number;
+  nfeQuantidade?: number;
+  nfeValor?: number;
+
+  historicoMensal?: SerieMensalIndicador[];
+  fontesAtualizacao?: string[];
+  updatedAt?: any;
+  createdAt?: any;
+}
+

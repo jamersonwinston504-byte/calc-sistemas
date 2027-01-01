@@ -9,7 +9,7 @@ import { toast } from 'react-hot-toast';
 import {
   UserPlus, Search, Building2, Trash2, Edit2, X, Check,
   ChevronDown, Phone, Mail, MapPin, FileText, Users, AlertTriangle,
-  Globe, Plus, CheckCircle2, Clock, AlertCircle
+  Globe, Plus, CheckCircle2, Clock, AlertCircle, BarChart3
 } from 'lucide-react';
 import {
   collection, query, where, limit, onSnapshot,
@@ -21,6 +21,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { Cliente, Page } from '../types';
 import GedDocumentos from '../components/GedDocumentos';
 import SolicitacoesDocumentosEscritorio from '../components/SolicitacoesDocumentosEscritorio';
+import ClienteIndicadoresPanel from '../components/ClienteIndicadoresPanel';
 import {
   isValidDocumentoFiscal,
   maskCNPJ,
@@ -105,6 +106,7 @@ export default function ClientesPage({ onNavigate, initialClienteId, initialActi
   const [abaStatus, setAbaStatus] = useState<'ativos' | 'inativos'>('ativos');
   const [showModal, setShowModal] = useState(false);
   const [editando, setEditando] = useState<Cliente | null>(null);
+  const [abaInicialModal, setAbaInicialModal] = useState<'dados' | 'indicadores' | 'documentos'>('dados');
   const [confirmDelete, setConfirmDelete] = useState<Cliente | null>(null);
   const [clientePortal, setClientePortal] = useState<Cliente | null>(null);
 
@@ -169,11 +171,19 @@ export default function ClientesPage({ onNavigate, initialClienteId, initialActi
 
   const handleEditar = (c: Cliente) => {
     setEditando(c);
+    setAbaInicialModal('dados');
+    setShowModal(true);
+  };
+
+  const handleAbrirIndicadores = (c: Cliente) => {
+    setEditando(c);
+    setAbaInicialModal('indicadores');
     setShowModal(true);
   };
 
   const handleNovoCliente = () => {
     setEditando(null);
+    setAbaInicialModal('dados');
     setShowModal(true);
   };
 
@@ -373,6 +383,14 @@ export default function ClientesPage({ onNavigate, initialClienteId, initialActi
                   <div className="flex items-center gap-0.5 shrink-0">
                     <button
                       type="button"
+                      onClick={() => handleAbrirIndicadores(c)}
+                      className="p-1.5 rounded-full hover:bg-[var(--m3-primary-container)]/60 text-slate-400 hover:text-[var(--m3-primary)] transition-colors"
+                      title="Indicadores da empresa"
+                    >
+                      <BarChart3 size={14} />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setClientePortal(c)}
                       className="p-1.5 rounded-full hover:bg-[var(--m3-primary-container)]/60 text-slate-400 hover:text-[var(--m3-primary)] transition-colors"
                       title="Portal do cliente"
@@ -445,6 +463,7 @@ export default function ClientesPage({ onNavigate, initialClienteId, initialActi
         {showModal && (
           <ClienteFormModal
             cliente={editando}
+            abaInicial={abaInicialModal}
             totalClientes={clientes.length}
             onClose={() => { setShowModal(false); setEditando(null); }}
           />
@@ -844,14 +863,15 @@ function PortalClienteModal({ cliente, onClose }: PortalClienteModalProps) {
 // ── modal de formulário (criar e editar) ─────────────────────
 interface ClienteFormModalProps {
   cliente: Cliente | null; // null = criar novo
+  abaInicial?: 'dados' | 'indicadores' | 'documentos';
   totalClientes: number;
   onClose: () => void;
 }
 
-function ClienteFormModal({ cliente, totalClientes, onClose }: ClienteFormModalProps) {
+function ClienteFormModal({ cliente, abaInicial = 'dados', totalClientes, onClose }: ClienteFormModalProps) {
   const isEditing = !!cliente;
-  const { planLimiteClientes, planStatus, userData } = useAuth();
-  const [abaAtiva, setAbaAtiva] = useState<'dados' | 'documentos'>('dados');
+  const { planLimiteClientes, planStatus, userData, currentUser } = useAuth();
+  const [abaAtiva, setAbaAtiva] = useState<'dados' | 'indicadores' | 'documentos'>(isEditing ? abaInicial : 'dados');
   const [form, setForm] = useState<ReturnType<typeof clienteVazio>>(
     cliente
       ? {
@@ -964,36 +984,50 @@ function ClienteFormModal({ cliente, totalClientes, onClose }: ClienteFormModalP
         initial={{ scale: 0.95, y: 20 }}
         animate={{ scale: 1, y: 0 }}
         exit={{ scale: 0.95, y: 20 }}
-        className="bg-white rounded-lg shadow-2xl w-full max-w-xl overflow-hidden"
+        className={`bg-white rounded-2xl shadow-2xl w-full overflow-hidden transition-all ${
+          abaAtiva === 'indicadores' ? 'max-w-6xl' : 'max-w-xl'
+        }`}
       >
         {/* header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
-              {isEditing ? <Edit2 size={15} className="text-blue-600" /> : <UserPlus size={15} className="text-blue-600" />}
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-8 h-8 bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] rounded-xl flex items-center justify-center shrink-0">
+              {abaAtiva === 'indicadores'
+                ? <BarChart3 size={15} />
+                : isEditing
+                  ? <Edit2 size={15} />
+                  : <UserPlus size={15} />}
             </div>
-            <h2 className="text-base font-bold text-slate-900">
-              {cliente ? 'Editar cliente' : 'Novo cliente'}
-            </h2>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-slate-900 truncate">
+                {cliente ? cliente.nome_empresa : 'Novo cliente'}
+              </h2>
+              {cliente && (cliente.cnpj || cliente.cpf) && (
+                <p className="text-[11px] text-slate-500 tabular-nums">
+                  {cliente.cpf || cliente.cnpj}{cliente.regime_tributario ? ` · ${cliente.regime_tributario}` : ''}
+                </p>
+              )}
+            </div>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 transition-colors">
+          <button onClick={onClose} className="p-1.5 rounded-full hover:bg-slate-100 text-slate-400 transition-colors shrink-0">
             <X size={18} />
           </button>
         </div>
 
         {/* tabs — só aparece ao editar */}
         {isEditing && (
-          <div className="flex border-b border-slate-100 px-6">
-            {(['dados', 'documentos'] as const).map(aba => (
+          <div className="flex border-b border-slate-100 px-6 gap-1">
+            {(['dados', 'indicadores', 'documentos'] as const).map(aba => (
               <button
                 key={aba}
+                type="button"
                 onClick={() => setAbaAtiva(aba)}
                 className={`py-3 px-4 text-xs font-bold border-b-2 transition-colors -mb-px ${abaAtiva === aba
-                  ? 'border-blue-600 text-blue-600'
+                  ? 'border-[var(--m3-primary)] text-[var(--m3-primary)]'
                   : 'border-transparent text-slate-400 hover:text-slate-700'
                   }`}
               >
-                {aba === 'dados' ? 'Dados gerais' : 'Documentos / GED'}
+                {aba === 'dados' ? 'Dados gerais' : aba === 'indicadores' ? 'Indicadores' : 'Documentos / GED'}
               </button>
             ))}
           </div>
@@ -1217,6 +1251,16 @@ function ClienteFormModal({ cliente, totalClientes, onClose }: ClienteFormModalP
               </button>
             </div>
           </>
+        )}
+
+        {/* Conteúdo da aba Indicadores */}
+        {abaAtiva === 'indicadores' && cliente && (
+          <div className="p-6 max-h-[80vh] overflow-y-auto bg-[var(--m3-surface)]">
+            <ClienteIndicadoresPanel
+              cliente={cliente}
+              officeUserId={cliente.userId || userData?.officeId || currentUser?.uid || ''}
+            />
+          </div>
         )}
 
         {/* Conteúdo da aba Documentos */}

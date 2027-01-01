@@ -55,6 +55,7 @@ import {
   obterNomeCurtoCliente,
   type DadosMensagemWhatsAppObrigacao,
 } from '../utils/whatsappObrigacao';
+import { processarArquivosParaIndicadores } from '../services/indicadoresEmpresaService';
 
 async function uploadMultiplosAnexosObrigacao(params: {
   uid: string;
@@ -4836,6 +4837,16 @@ function ModalObrigacaoDetalhes({
         ],
       });
 
+      if (obrigacao.clienteId && obrigacao.userId) {
+        void processarArquivosParaIndicadores({
+          userId: obrigacao.userId,
+          clienteId: obrigacao.clienteId,
+          files: pendentes.map(p => p.file),
+          competenciaFallback: obrigacao.competencia || obrigacao.mesCompetencia,
+          regimeTributario: cliente?.regime_tributario || undefined,
+        });
+      }
+
       toast.success(`${novos.length} arquivo(s) adicionado(s) à obrigação!`);
     } catch (err) {
       console.error('Erro ao adicionar anexo extra:', err);
@@ -4884,6 +4895,15 @@ function ModalObrigacaoDetalhes({
           competencia,
           exibirPortalCliente: exibirPortal,
           infoAdicionalPortal: infoAdicional || undefined
+        });
+      }
+      if (opcao === 'movimento' && arquivosPendentes.length > 0 && obrigacao.clienteId && obrigacao.userId) {
+        void processarArquivosParaIndicadores({
+          userId: obrigacao.userId,
+          clienteId: obrigacao.clienteId,
+          files: arquivosPendentes.map(p => p.file),
+          competenciaFallback: competencia || obrigacao.mesCompetencia || obrigacao.competencia,
+          regimeTributario: cliente?.regime_tributario || undefined,
         });
       }
       onClose();
@@ -5033,6 +5053,16 @@ function ModalObrigacaoDetalhes({
           }
         ]
       });
+
+      if (obrigacao.clienteId && obrigacao.userId) {
+        void processarArquivosParaIndicadores({
+          userId: obrigacao.userId,
+          clienteId: obrigacao.clienteId,
+          files: arquivosPendentes.map(p => p.file),
+          competenciaFallback: obrigacao.competencia || obrigacao.mesCompetencia,
+          regimeTributario: cliente?.regime_tributario || undefined,
+        });
+      }
 
       toast.success(`${tipoLabel} enviada ao Portal do Cliente.`);
       if (onAbrirWhatsApp && valNum > 0) {
@@ -6294,6 +6324,14 @@ function ModalConclusaoObrigacao({
         exibirPortalCliente: exibirPortal,
         infoAdicionalPortal: infoAdicional || undefined
       });
+      if (opcao === 'movimento' && arquivosPendentes.length > 0 && obrigacao.clienteId && obrigacao.userId) {
+        void processarArquivosParaIndicadores({
+          userId: obrigacao.userId,
+          clienteId: obrigacao.clienteId,
+          files: arquivosPendentes.map(p => p.file),
+          competenciaFallback: competencia || obrigacao.mesCompetencia || obrigacao.competencia,
+        });
+      }
     } catch (err: any) {
       console.error('Erro ao processar conclusão:', err);
       setErro(getProtocolErrorMessage(err));
