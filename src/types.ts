@@ -786,6 +786,24 @@ export interface SerieMensalIndicador {
  folha?: number;
 }
 
+export type NaturezaDreLancamento = 'receita_extra' | 'deducao' | 'custo' | 'despesa';
+
+export type OrigemDreLancamento = 'nfe_entrada' | 'nfse_entrada' | 'planilha' | 'pdf' | 'manual';
+
+export interface LancamentoDreItem {
+ id: string;
+ chaveNota?: string;
+ descricao: string;
+ categoria: string;
+ natureza: NaturezaDreLancamento;
+ valor: number;
+ origem: OrigemDreLancamento;
+ numeroNota?: string;
+ cfop?: string;
+ dataEmissao?: string; // YYYY-MM-DD
+ editadoManualmente?: boolean;
+}
+
 export interface IndicadorEmpresaMensal {
  id: string; // `${clienteId}_${competencia}`
  userId: string;
@@ -821,11 +839,24 @@ export interface IndicadorEmpresaMensal {
  qtdEmpregados?: number;
  qtdSocios?: number;
 
- // Notas fiscais emitidas
+ // Notas fiscais emitidas (saídas e serviços prestados)
  nfseQuantidade?: number;
  nfseValor?: number;
  nfeQuantidade?: number;
  nfeValor?: number;
+
+ // Notas fiscais recebidas (entradas e serviços tomados)
+ nfeEntradaQuantidade?: number;
+ nfeEntradaValor?: number;
+ nfseEntradaQuantidade?: number;
+ nfseEntradaValor?: number;
+
+ // Mini DRE gerencial (conciliação de entradas + ajustes manuais)
+ custosDiretosTotal?: number;
+ despesasOperacionaisTotal?: number;
+ outrasReceitasTotal?: number;
+ outrasDeducoesTotal?: number;
+ lancamentosDre?: LancamentoDreItem[];
 
  // Histórico mensal extraído (ex: PGDAS-D)
  historicoMensal?: SerieMensalIndicador[];
@@ -835,4 +866,5 @@ export interface IndicadorEmpresaMensal {
  updatedAt?: any;
  createdAt?: any;
 }
+
 

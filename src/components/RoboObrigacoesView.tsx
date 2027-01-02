@@ -868,6 +868,7 @@ export default function RoboObrigacoesView({
           files: ordenados.map(a => a.file),
           competenciaFallback: item.competencia || obrigacao.mesCompetencia || obrigacao.competencia,
           regimeTributario: clienteObj?.regime_tributario || undefined,
+          cnpjEmpresa: clienteObj?.cnpj || clienteObj?.cpf || undefined,
         });
       }
       const valorParaWhatsApp = valorNumerico ?? obrigacao.valorApurado ?? 0;

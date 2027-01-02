@@ -1,7 +1,13 @@
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from './firebase';
-import type { IndicadorEmpresaMensal, SerieMensalIndicador, TributoReceitaItem } from '../types';
+import type {
+  IndicadorEmpresaMensal,
+  LancamentoDreItem,
+  SerieMensalIndicador,
+  TributoReceitaItem,
+} from '../types';
 import {
+  calcularTotaisLancamentosDre,
   extrairIndicadoresDeArquivos,
   type ExtracaoIndicadorParcial,
 } from './indicadoresEmpresaParser';
@@ -54,6 +60,28 @@ function mesclarTributoAvulso(
   return { itens: lista, total };
 }
 
+function mesclarLancamentosDre(
+  atuais: LancamentoDreItem[] | undefined,
+  novos: LancamentoDreItem[] | undefined,
+): LancamentoDreItem[] {
+  const lista = [...(atuais || [])];
+  for (const novo of novos || []) {
+    const idx = lista.findIndex(
+      item =>
+        (novo.chaveNota && item.chaveNota && item.chaveNota === novo.chaveNota) ||
+        item.id === novo.id,
+    );
+    if (idx >= 0) {
+      // Preserva reclassificação ou ajuste manual feito pelo contador
+      if (lista[idx].editadoManualmente) continue;
+      lista[idx] = { ...lista[idx], ...novo };
+    } else {
+      lista.push(novo);
+    }
+  }
+  return lista.sort((a, b) => b.valor - a.valor);
+}
+
 function limparUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
   const limpo: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(obj)) {
@@ -62,6 +90,10 @@ function limparUndefined<T extends Record<string, unknown>>(obj: T): Record<stri
     }
   }
   return limpo;
+}
+
+function limparLancamento(item: LancamentoDreItem): LancamentoDreItem {
+  return limparUndefined(item as unknown as Record<string, unknown>) as unknown as LancamentoDreItem;
 }
 
 export async function aplicarExtracoesIndicadores(params: {
@@ -75,7 +107,6 @@ export async function aplicarExtracoesIndicadores(params: {
     return { competenciasAtualizadas: [], fontes: [] };
   }
 
-  // Agrupa extrações por competência
   const porCompetencia = new Map<string, ExtracaoIndicadorParcial[]>();
   for (const ext of extracoes) {
     if (!ext.competencia) continue;
@@ -105,6 +136,7 @@ export async function aplicarExtracoesIndicadores(params: {
     }
 
     const fontes = new Set<string>(Array.isArray(existente.fontesAtualizacao) ? existente.fontesAtualizacao : []);
+    let lancamentosAtualizados = false;
 
     for (const ext of lista) {
       fontes.add(ext.fonte);
@@ -148,12 +180,29 @@ export async function aplicarExtracoesIndicadores(params: {
       if (ext.nfeQuantidade !== undefined) merged.nfeQuantidade = ext.nfeQuantidade;
       if (ext.nfeValor !== undefined) merged.nfeValor = ext.nfeValor;
 
+      if (ext.nfeEntradaQuantidade !== undefined) merged.nfeEntradaQuantidade = ext.nfeEntradaQuantidade;
+      if (ext.nfeEntradaValor !== undefined) merged.nfeEntradaValor = ext.nfeEntradaValor;
+      if (ext.nfseEntradaQuantidade !== undefined) merged.nfseEntradaQuantidade = ext.nfseEntradaQuantidade;
+      if (ext.nfseEntradaValor !== undefined) merged.nfseEntradaValor = ext.nfseEntradaValor;
+
+      if (ext.lancamentosDre && ext.lancamentosDre.length > 0) {
+        merged.lancamentosDre = mesclarLancamentosDre(merged.lancamentosDre, ext.lancamentosDre).map(limparLancamento);
+        lancamentosAtualizados = true;
+      }
+
       if (ext.historicoMensal && ext.historicoMensal.length > 0) {
         merged.historicoMensal = mesclarHistoricoMensal(merged.historicoMensal, ext.historicoMensal);
       }
     }
 
-    // Se faturamento ainda não veio de PGDAS-D mas temos valor total de notas emitidas, usa como fallback
+    if (lancamentosAtualizados && merged.lancamentosDre) {
+      const totaisDre = calcularTotaisLancamentosDre(merged.lancamentosDre);
+      merged.custosDiretosTotal = totaisDre.custosDiretosTotal;
+      merged.despesasOperacionaisTotal = totaisDre.despesasOperacionaisTotal;
+      merged.outrasReceitasTotal = totaisDre.outrasReceitasTotal;
+      merged.outrasDeducoesTotal = totaisDre.outrasDeducoesTotal;
+    }
+
     if (merged.faturamentoBruto === undefined) {
       const somaNotas = (merged.nfseValor || 0) + (merged.nfeValor || 0);
       if (somaNotas > 0) {
@@ -161,7 +210,6 @@ export async function aplicarExtracoesIndicadores(params: {
       }
     }
 
-    // Atualiza o ponto da competência atual no historicoMensal se houver faturamento ou folha
     if (merged.faturamentoBruto !== undefined || merged.folhaBruta !== undefined) {
       const pontoAtual: SerieMensalIndicador = {
         competencia,
@@ -189,21 +237,19 @@ export async function aplicarExtracoesIndicadores(params: {
   };
 }
 
-/**
- * Executa a leitura automática de arquivos (obrigações, folha, NF-e/NFS-e) e atualiza `indicadores_empresa`.
- * Não lança erro em fluxos secundários (silencioso no envio de obrigações se falhar), mas retorna detalhes quando bem-sucedido.
- */
 export async function processarArquivosParaIndicadores(params: {
   userId: string;
   clienteId: string;
   files: File[];
   competenciaFallback?: string;
   regimeTributario?: string;
+  cnpjEmpresa?: string | null;
   lancarErro?: boolean;
 }): Promise<{ competenciasAtualizadas: string[]; fontes: string[] }> {
   try {
     const extracoes = await extrairIndicadoresDeArquivos(params.files, {
       competenciaFallback: params.competenciaFallback,
+      cnpjEmpresa: params.cnpjEmpresa,
     });
     if (extracoes.length === 0) {
       return { competenciasAtualizadas: [], fontes: [] };
@@ -221,9 +267,6 @@ export async function processarArquivosParaIndicadores(params: {
   }
 }
 
-/**
- * Salva ou atualiza manualmente os indicadores de uma competência a partir do Portal do Contador.
- */
 export async function salvarIndicadorManual(params: {
   userId: string;
   clienteId: string;
@@ -244,6 +287,47 @@ export async function salvarIndicadorManual(params: {
     userId,
     clienteId,
     competencia,
+    fontesAtualizacao: Array.from(fontes),
+    updatedAt: serverTimestamp(),
+    ...(snap.exists() ? {} : { createdAt: serverTimestamp() }),
+  });
+
+  await setDoc(ref, payload, { merge: true });
+}
+
+/**
+ * Salva a lista conciliada de lançamentos da Mini DRE e recalcula os totais de Custos, Despesas, Outras Receitas e Deduções.
+ */
+export async function salvarLancamentosDre(params: {
+  userId: string;
+  clienteId: string;
+  competencia: string;
+  lancamentos: LancamentoDreItem[];
+  regimeTributario?: string;
+}): Promise<void> {
+  const { userId, clienteId, competencia, lancamentos, regimeTributario } = params;
+  const docId = gerarDocIdIndicador(clienteId, competencia);
+  const ref = doc(db, 'indicadores_empresa', docId);
+  const snap = await getDoc(ref);
+  const existente = snap.exists() ? (snap.data() as Partial<IndicadorEmpresaMensal>) : {};
+
+  const limpos = lancamentos.map(limparLancamento).sort((a, b) => b.valor - a.valor);
+  const totais = calcularTotaisLancamentosDre(limpos);
+  const fontes = new Set<string>(Array.isArray(existente.fontesAtualizacao) ? existente.fontesAtualizacao : []);
+  fontes.add('Conciliação Mini DRE');
+
+  const payload = limparUndefined({
+    userId,
+    clienteId,
+    competencia,
+    ...(existente.regimeTributario || regimeTributario
+      ? { regimeTributario: existente.regimeTributario || regimeTributario }
+      : {}),
+    lancamentosDre: limpos,
+    custosDiretosTotal: totais.custosDiretosTotal,
+    despesasOperacionaisTotal: totais.despesasOperacionaisTotal,
+    outrasReceitasTotal: totais.outrasReceitasTotal,
+    outrasDeducoesTotal: totais.outrasDeducoesTotal,
     fontesAtualizacao: Array.from(fontes),
     updatedAt: serverTimestamp(),
     ...(snap.exists() ? {} : { createdAt: serverTimestamp() }),

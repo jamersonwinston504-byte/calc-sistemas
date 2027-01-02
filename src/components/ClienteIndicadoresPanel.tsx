@@ -1,12 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import {
+  ArrowLeftRight,
   BarChart3,
   Check,
+  ChevronDown,
+  ChevronRight,
   Edit3,
   FileText,
+  ListChecks,
   Loader2,
+  Plus,
   Receipt,
+  Trash2,
   TrendingUp,
   Upload,
   X,
@@ -16,12 +22,15 @@ import { db } from '../services/firebase';
 import type {
   Cliente,
   IndicadorEmpresaMensal,
+  LancamentoDreItem,
+  NaturezaDreLancamento,
   SerieMensalIndicador,
   TributoReceitaItem,
 } from '../types';
 import {
   processarArquivosParaIndicadores,
   salvarIndicadorManual,
+  salvarLancamentosDre,
 } from '../services/indicadoresEmpresaService';
 
 interface ClienteIndicadoresPanelProps {
@@ -43,6 +52,53 @@ const CORES_GRAFICO = [
   '#007B83',
   '#C5221F',
 ];
+
+const CATEGORIAS_SUGERIDAS: Record<NaturezaDreLancamento, string[]> = {
+  custo: [
+    'Mercadorias e insumos',
+    'Serviços terceirizados (CSP)',
+    'Frete sobre compras',
+    'Embalagens e materiais diretos',
+    'Outros custos diretos',
+  ],
+  despesa: [
+    'Aluguel e ocupação',
+    'Energia e telecomunicações',
+    'Software e tecnologia',
+    'Honorários e consultoria',
+    'Marketing e publicidade',
+    'Material de uso e consumo',
+    'Manutenção e serviços gerais',
+    'Despesas financeiras e taxas',
+    'Despesas com veículos',
+    'Serviços administrativos',
+  ],
+  receita_extra: [
+    'Rendimentos financeiros',
+    'Outras receitas operacionais',
+    'Recuperação de despesas',
+  ],
+  deducao: [
+    'Devoluções de vendas',
+    'Descontos e abatimentos',
+    'Taxas de cartão / intermediação',
+  ],
+};
+
+const LABEL_NATUREZA: Record<NaturezaDreLancamento, string> = {
+  custo: 'Custo direto',
+  despesa: 'Despesa operacional',
+  receita_extra: 'Outra receita',
+  deducao: 'Dedução / Devolução',
+};
+
+const LABEL_ORIGEM: Record<LancamentoDreItem['origem'], string> = {
+  nfe_entrada: 'NF-e entrada',
+  nfse_entrada: 'NFS-e tomada',
+  planilha: 'Planilha',
+  pdf: 'Relatório PDF',
+  manual: 'Manual',
+};
 
 function fmtBRL(v: number | undefined | null): string {
   if (v === undefined || v === null || !Number.isFinite(v)) return 'R$ 0,00';
@@ -100,6 +156,19 @@ function textoInputParaInt(raw: string): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
+function agruparPorCategoria(itens: LancamentoDreItem[]): Array<{ categoria: string; valor: number; qtd: number }> {
+  const mapa = new Map<string, { valor: number; qtd: number }>();
+  for (const it of itens) {
+    const atual = mapa.get(it.categoria) || { valor: 0, qtd: 0 };
+    atual.valor = Math.round((atual.valor + (it.valor || 0)) * 100) / 100;
+    atual.qtd += 1;
+    mapa.set(it.categoria, atual);
+  }
+  return Array.from(mapa.entries())
+    .map(([categoria, d]) => ({ categoria, ...d }))
+    .sort((a, b) => b.valor - a.valor);
+}
+
 interface FormManualState {
   competencia: string;
   faturamentoBruto: string;
@@ -116,6 +185,10 @@ interface FormManualState {
   nfseValor: string;
   nfeQuantidade: string;
   nfeValor: string;
+  nfeEntradaQuantidade: string;
+  nfeEntradaValor: string;
+  nfseEntradaQuantidade: string;
+  nfseEntradaValor: string;
   fatorR: string;
   rbt12: string;
   rba: string;
@@ -138,6 +211,10 @@ function criarFormDeRegistro(reg: IndicadorEmpresaMensal | undefined, compPadrao
     nfseValor: numParaTextoInput(reg?.nfseValor),
     nfeQuantidade: reg?.nfeQuantidade !== undefined ? String(reg.nfeQuantidade) : '',
     nfeValor: numParaTextoInput(reg?.nfeValor),
+    nfeEntradaQuantidade: reg?.nfeEntradaQuantidade !== undefined ? String(reg.nfeEntradaQuantidade) : '',
+    nfeEntradaValor: numParaTextoInput(reg?.nfeEntradaValor),
+    nfseEntradaQuantidade: reg?.nfseEntradaQuantidade !== undefined ? String(reg.nfseEntradaQuantidade) : '',
+    nfseEntradaValor: numParaTextoInput(reg?.nfseEntradaValor),
     fatorR: numParaTextoInput(reg?.fatorR),
     rbt12: numParaTextoInput(reg?.rbt12),
     rba: numParaTextoInput(reg?.rba),
@@ -149,7 +226,9 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
   const [carregando, setCarregando] = useState(true);
   const [erroPermissao, setErroPermissao] = useState(false);
   const [periodoAtivo, setPeriodoAtivo] = useState<string>('');
+  const [subAba, setSubAba] = useState<'visao' | 'conciliacao'>('visao');
   const [mesFocado, setMesFocado] = useState<string>('');
+  const [dreExpandido, setDreExpandido] = useState<Record<string, boolean>>({});
   const [importando, setImportando] = useState(false);
   const [arrastando, setArrastando] = useState(false);
   const [editandoManual, setEditandoManual] = useState(false);
@@ -157,6 +236,32 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
   const [formManual, setFormManual] = useState<FormManualState>(() =>
     criarFormDeRegistro(undefined, new Date().toISOString().slice(0, 7)),
   );
+
+  // Estado da Conciliação & Mini DRE
+  const [filtroNatureza, setFiltroNatureza] = useState<'todos' | NaturezaDreLancamento>('todos');
+  const [salvandoDre, setSalvandoDre] = useState(false);
+  const [editandoItemId, setEditandoItemId] = useState<string | null>(null);
+  const [itemEditForm, setItemEditForm] = useState<{
+    descricao: string;
+    categoria: string;
+    natureza: NaturezaDreLancamento;
+    valor: string;
+  }>({ descricao: '', categoria: '', natureza: 'despesa', valor: '' });
+
+  const [novoItemForm, setNovoItemForm] = useState<{
+    competencia: string;
+    natureza: NaturezaDreLancamento;
+    categoria: string;
+    descricao: string;
+    valor: string;
+  }>({
+    competencia: new Date().toISOString().slice(0, 7),
+    natureza: 'despesa',
+    categoria: 'Aluguel e ocupação',
+    descricao: '',
+    valor: '',
+  });
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -205,6 +310,14 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
     });
   }, [registros]);
 
+  // Mantém a competência do formulário de novo lançamento sincronizada com o mês selecionado
+  useEffect(() => {
+    const comp = periodoAtivo && periodoAtivo !== '12m'
+      ? periodoAtivo
+      : registros[0]?.competencia || new Date().toISOString().slice(0, 7);
+    setNovoItemForm(prev => (prev.competencia === comp ? prev : { ...prev, competencia: comp }));
+  }, [periodoAtivo, registros]);
+
   const serieMensal = useMemo<SerieMensalIndicador[]>(() => {
     const mapa = new Map<string, SerieMensalIndicador>();
     const asc = [...registros].sort((a, b) => a.competencia.localeCompare(b.competencia));
@@ -246,11 +359,13 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
     }
   }, [serieMensal, periodoAtivo, mesFocado]);
 
+  const competenciaEditavel = (periodoAtivo && periodoAtivo !== '12m' ? periodoAtivo : registros[0]?.competencia)
+    || new Date().toISOString().slice(0, 7);
+  const registroEditavel = registros.find(r => r.competencia === competenciaEditavel);
+  const lancamentosEditaveis = registroEditavel?.lancamentosDre || [];
+
   const abrirEdicaoManual = () => {
-    const compRef = (periodoAtivo && periodoAtivo !== '12m' ? periodoAtivo : registros[0]?.competencia)
-      || new Date().toISOString().slice(0, 7);
-    const regRef = registros.find(r => r.competencia === compRef);
-    setFormManual(criarFormDeRegistro(regRef, compRef));
+    setFormManual(criarFormDeRegistro(registroEditavel, competenciaEditavel));
     setEditandoManual(true);
   };
 
@@ -268,20 +383,21 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
         files,
         competenciaFallback: compFallback,
         regimeTributario: cliente.regime_tributario || undefined,
+        cnpjEmpresa: cliente.cnpj || cliente.cpf || undefined,
         lancarErro: true,
       });
 
       if (res.competenciasAtualizadas.length === 0) {
-        toast.error('Nenhum dado reconhecido nesses arquivos. Envie PGDAS-D, DAS, Resumo da Folha ou XML/ZIP/planilha/PDF de NF-e e NFS-e.');
+        toast.error('Nenhum dado reconhecido. Envie PGDAS-D, DAS, Resumo da Folha ou XML/ZIP/Excel/PDF de NF-e e NFS-e (entrada ou saída).');
       } else {
         const compLabel = res.competenciasAtualizadas.map(fmtCompCurta).join(', ');
-        toast.success(`Indicadores atualizados (${compLabel}) via ${res.fontes.join(', ')}.`);
+        toast.success(`Indicadores e conciliação atualizados (${compLabel}) via ${res.fontes.join(', ')}.`);
         setPeriodoAtivo(res.competenciasAtualizadas[res.competenciasAtualizadas.length - 1]);
       }
     } catch (err: any) {
       console.error('Erro ao importar arquivos de indicadores:', err);
       if (err?.code === 'permission-denied') {
-        toast.error('Permissão pendente no Firestore. Publique as regras (firestore.rules) para gravar indicadores.');
+        toast.error('Permissão pendente no Firestore. Publique firestore.rules para gravar indicadores.');
       } else {
         toast.error('Não foi possível processar os arquivos selecionados.');
       }
@@ -327,6 +443,10 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
           nfseValor: textoInputParaNum(formManual.nfseValor),
           nfeQuantidade: textoInputParaInt(formManual.nfeQuantidade),
           nfeValor: textoInputParaNum(formManual.nfeValor),
+          nfeEntradaQuantidade: textoInputParaInt(formManual.nfeEntradaQuantidade),
+          nfeEntradaValor: textoInputParaNum(formManual.nfeEntradaValor),
+          nfseEntradaQuantidade: textoInputParaInt(formManual.nfseEntradaQuantidade),
+          nfseEntradaValor: textoInputParaNum(formManual.nfseEntradaValor),
           fatorR: textoInputParaNum(formManual.fatorR),
           rbt12: textoInputParaNum(formManual.rbt12),
           rba: textoInputParaNum(formManual.rba),
@@ -343,6 +463,107 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
     } finally {
       setSalvandoManual(false);
     }
+  };
+
+  // ── Ações da Conciliação & Mini DRE ──
+  const persistirLancamentos = async (comp: string, novaLista: LancamentoDreItem[], msgSucesso?: string) => {
+    setSalvandoDre(true);
+    try {
+      await salvarLancamentosDre({
+        userId: officeUserId,
+        clienteId: cliente.id,
+        competencia: comp,
+        lancamentos: novaLista,
+        regimeTributario: cliente.regime_tributario || undefined,
+      });
+      if (msgSucesso) toast.success(msgSucesso);
+    } catch (err: any) {
+      console.error('Erro ao salvar conciliação Mini DRE:', err);
+      toast.error('Não foi possível salvar o ajuste na Mini DRE.');
+    } finally {
+      setSalvandoDre(false);
+    }
+  };
+
+  const handleAdicionarLancamentoManual = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const valor = textoInputParaNum(novoItemForm.valor);
+    if (!novoItemForm.descricao.trim() || !valor || valor <= 0) {
+      toast.error('Informe a descrição e um valor maior que zero.');
+      return;
+    }
+    const compAlvo = novoItemForm.competencia || competenciaEditavel;
+    const regAlvo = registros.find(r => r.competencia === compAlvo);
+    const atuais = regAlvo?.lancamentosDre || [];
+
+    const novo: LancamentoDreItem = {
+      id: `manual_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      descricao: novoItemForm.descricao.trim(),
+      categoria: novoItemForm.categoria.trim() || CATEGORIAS_SUGERIDAS[novoItemForm.natureza][0],
+      natureza: novoItemForm.natureza,
+      valor,
+      origem: 'manual',
+      editadoManualmente: true,
+    };
+
+    await persistirLancamentos(compAlvo, [...atuais, novo], 'Lançamento adicionado à Mini DRE!');
+    setPeriodoAtivo(compAlvo);
+    setNovoItemForm(prev => ({ ...prev, descricao: '', valor: '' }));
+  };
+
+  const handleAlternarCustoDespesa = async (item: LancamentoDreItem) => {
+    const novaNatureza: NaturezaDreLancamento = item.natureza === 'custo' ? 'despesa' : 'custo';
+    const novaCategoria = novaNatureza === 'custo'
+      ? (item.origem === 'nfse_entrada' ? 'Serviços terceirizados (CSP)' : 'Mercadorias e insumos')
+      : (item.origem === 'nfse_entrada' ? 'Serviços administrativos' : 'Material de uso e consumo');
+
+    const atualizados = lancamentosEditaveis.map(it =>
+      it.id === item.id
+        ? { ...it, natureza: novaNatureza, categoria: novaCategoria, editadoManualmente: true }
+        : it,
+    );
+    await persistirLancamentos(
+      competenciaEditavel,
+      atualizados,
+      `Reclassificado para ${LABEL_NATUREZA[novaNatureza]}.`,
+    );
+  };
+
+  const handleExcluirLancamento = async (id: string) => {
+    const atualizados = lancamentosEditaveis.filter(it => it.id !== id);
+    await persistirLancamentos(competenciaEditavel, atualizados, 'Lançamento removido da Mini DRE.');
+  };
+
+  const iniciarEdicaoItem = (item: LancamentoDreItem) => {
+    setEditandoItemId(item.id);
+    setItemEditForm({
+      descricao: item.descricao,
+      categoria: item.categoria,
+      natureza: item.natureza,
+      valor: numParaTextoInput(item.valor),
+    });
+  };
+
+  const salvarEdicaoItem = async (id: string) => {
+    const valor = textoInputParaNum(itemEditForm.valor);
+    if (!itemEditForm.descricao.trim() || !valor || valor <= 0) {
+      toast.error('Informe descrição e valor válido.');
+      return;
+    }
+    const atualizados = lancamentosEditaveis.map(it =>
+      it.id === id
+        ? {
+            ...it,
+            descricao: itemEditForm.descricao.trim(),
+            categoria: itemEditForm.categoria.trim() || it.categoria,
+            natureza: itemEditForm.natureza,
+            valor,
+            editadoManualmente: true,
+          }
+        : it,
+    );
+    await persistirLancamentos(competenciaEditavel, atualizados, 'Lançamento atualizado!');
+    setEditandoItemId(null);
   };
 
   const dadosPeriodo = useMemo(() => {
@@ -378,6 +599,15 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
       const nfseValor = ultimos12.reduce((acc, r) => acc + (r.nfseValor || 0), 0);
       const nfeQuantidade = ultimos12.reduce((acc, r) => acc + (r.nfeQuantidade || 0), 0);
       const nfeValor = ultimos12.reduce((acc, r) => acc + (r.nfeValor || 0), 0);
+      const nfeEntradaQuantidade = ultimos12.reduce((acc, r) => acc + (r.nfeEntradaQuantidade || 0), 0);
+      const nfeEntradaValor = ultimos12.reduce((acc, r) => acc + (r.nfeEntradaValor || 0), 0);
+      const nfseEntradaQuantidade = ultimos12.reduce((acc, r) => acc + (r.nfseEntradaQuantidade || 0), 0);
+      const nfseEntradaValor = ultimos12.reduce((acc, r) => acc + (r.nfseEntradaValor || 0), 0);
+      const custosDiretosTotal = ultimos12.reduce((acc, r) => acc + (r.custosDiretosTotal || 0), 0);
+      const despesasOperacionaisTotal = ultimos12.reduce((acc, r) => acc + (r.despesasOperacionaisTotal || 0), 0);
+      const outrasReceitas = ultimos12.reduce((acc, r) => acc + (r.outrasReceitasTotal || 0), 0);
+      const outrasDeducoes = ultimos12.reduce((acc, r) => acc + (r.outrasDeducoesTotal || 0), 0);
+      const lancamentosDre = ultimos12.flatMap(r => r.lancamentosDre || []);
 
       let deltaLabel: string | null = null;
       let deltaPositivo = true;
@@ -390,6 +620,8 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
       return {
         label: 'Acumulado 12 meses',
         faturamento,
+        outrasReceitas: Math.round(outrasReceitas * 100) / 100,
+        outrasDeducoes: Math.round(outrasDeducoes * 100) / 100,
         deltaLabel,
         deltaPositivo,
         rba: maisRecente.rba,
@@ -416,7 +648,15 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
         nfseValor: Math.round(nfseValor * 100) / 100,
         nfeQuantidade,
         nfeValor: Math.round(nfeValor * 100) / 100,
-        temDadosNotas: nfseQuantidade > 0 || nfeQuantidade > 0 || nfseValor > 0 || nfeValor > 0,
+        nfeEntradaQuantidade,
+        nfeEntradaValor: Math.round(nfeEntradaValor * 100) / 100,
+        nfseEntradaQuantidade,
+        nfseEntradaValor: Math.round(nfseEntradaValor * 100) / 100,
+        custosDiretosTotal: Math.round(custosDiretosTotal * 100) / 100,
+        despesasOperacionaisTotal: Math.round(despesasOperacionaisTotal * 100) / 100,
+        lancamentosDre,
+        temDadosNotasEmitidas: nfseQuantidade > 0 || nfeQuantidade > 0 || nfseValor > 0 || nfeValor > 0,
+        temDadosNotasEntrada: nfeEntradaQuantidade > 0 || nfseEntradaQuantidade > 0 || nfeEntradaValor > 0 || nfseEntradaValor > 0,
         temDadosFolha: folhaBruta > 0 || inssFolha > 0 || fgtsFolha > 0,
       };
     }
@@ -440,6 +680,10 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
     const nfseVal = reg.nfseValor || 0;
     const nfeQtd = reg.nfeQuantidade || 0;
     const nfeVal = reg.nfeValor || 0;
+    const nfeEntQtd = reg.nfeEntradaQuantidade || 0;
+    const nfeEntVal = reg.nfeEntradaValor || 0;
+    const nfseEntQtd = reg.nfseEntradaQuantidade || 0;
+    const nfseEntVal = reg.nfseEntradaValor || 0;
     const folhaBruta = reg.folhaBruta || 0;
     const inssFolha = reg.inssFolha || 0;
     const fgtsFolha = reg.fgtsFolha || 0;
@@ -447,6 +691,8 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
     return {
       label: fmtCompLonga(reg.competencia),
       faturamento,
+      outrasReceitas: reg.outrasReceitasTotal || 0,
+      outrasDeducoes: reg.outrasDeducoesTotal || 0,
       deltaLabel,
       deltaPositivo,
       rba: reg.rba,
@@ -473,7 +719,15 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
       nfseValor: nfseVal,
       nfeQuantidade: nfeQtd,
       nfeValor: nfeVal,
-      temDadosNotas: nfseQtd > 0 || nfeQtd > 0 || nfseVal > 0 || nfeVal > 0,
+      nfeEntradaQuantidade: nfeEntQtd,
+      nfeEntradaValor: nfeEntVal,
+      nfseEntradaQuantidade: nfseEntQtd,
+      nfseEntradaValor: nfseEntVal,
+      custosDiretosTotal: reg.custosDiretosTotal || 0,
+      despesasOperacionaisTotal: reg.despesasOperacionaisTotal || 0,
+      lancamentosDre: reg.lancamentosDre || [],
+      temDadosNotasEmitidas: nfseQtd > 0 || nfeQtd > 0 || nfseVal > 0 || nfeVal > 0,
+      temDadosNotasEntrada: nfeEntQtd > 0 || nfseEntQtd > 0 || nfeEntVal > 0 || nfseEntVal > 0,
       temDadosFolha: folhaBruta > 0 || inssFolha > 0 || fgtsFolha > 0,
     };
   }, [registros, periodoAtivo, serieMensal, cliente.regime_tributario]);
@@ -481,7 +735,14 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
   const competenciasPills = useMemo(() => registros.slice(0, 3).map(r => r.competencia).reverse(), [registros]);
   const competenciasExtras = useMemo(() => registros.slice(3).map(r => r.competencia), [registros]);
 
+  const lancamentosFiltrados = useMemo(() => {
+    if (filtroNatureza === 'todos') return lancamentosEditaveis;
+    return lancamentosEditaveis.filter(l => l.natureza === filtroNatureza);
+  }, [lancamentosEditaveis, filtroNatureza]);
+
   const inputCls = 'w-full rounded-xl bg-[var(--m3-surface-low)] border border-transparent px-3 py-2 text-xs font-medium text-[var(--m3-on-surface)] tabular-nums outline-none focus:bg-white focus:border-[var(--m3-primary)]/40 focus:ring-2 focus:ring-[var(--m3-primary)]/15 transition-all';
+
+  const toggleDre = (key: string) => setDreExpandido(prev => ({ ...prev, [key]: !prev[key] }));
 
   return (
     <div
@@ -503,99 +764,132 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
         onChange={e => void handleImportarArquivos(e.target.files)}
       />
 
-      {/* Barra superior: períodos + ações do contador */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {registros.length > 0 && (
-            <div
-              role="tablist"
-              className="inline-flex items-center gap-1 rounded-full bg-[var(--m3-surface-low)] p-1 overflow-x-auto max-w-full"
-            >
-              {competenciasPills.map(comp => {
-                const ativo = periodoAtivo === comp;
-                return (
+      {/* Barra superior: sub-abas + períodos + ações do contador */}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* Sub-abas Visão Geral vs Conciliação Mini DRE */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-1 rounded-full bg-white p-1 shadow-[0_1px_2px_rgba(15,23,42,0.05)] ring-1 ring-[#eef2f6]">
+              <button
+                type="button"
+                onClick={() => setSubAba('visao')}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs transition-all cursor-pointer ${
+                  subAba === 'visao'
+                    ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
+                    : 'text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-low)] font-medium'
+                }`}
+              >
+                <BarChart3 size={13} /> Visão geral & Mini DRE
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubAba('conciliacao')}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs transition-all cursor-pointer ${
+                  subAba === 'conciliacao'
+                    ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
+                    : 'text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-low)] font-medium'
+                }`}
+              >
+                <ListChecks size={13} /> Conciliação e lançamentos
+                {lancamentosEditaveis.length > 0 && (
+                  <span className="rounded-full bg-white/80 px-1.5 py-0.2 text-[10px] font-bold tabular-nums">
+                    {lancamentosEditaveis.length}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {registros.length > 0 && (
+              <div
+                role="tablist"
+                className="inline-flex items-center gap-1 rounded-full bg-[var(--m3-surface-low)] p-1 overflow-x-auto max-w-full"
+              >
+                {competenciasPills.map(comp => {
+                  const ativo = periodoAtivo === comp;
+                  return (
+                    <button
+                      key={comp}
+                      type="button"
+                      role="tab"
+                      aria-selected={ativo}
+                      onClick={() => setPeriodoAtivo(comp)}
+                      className={`rounded-full px-3 py-1.5 text-xs transition-all whitespace-nowrap tabular-nums cursor-pointer ${
+                        ativo
+                          ? 'bg-white text-[var(--m3-primary)] font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
+                          : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] font-medium'
+                      }`}
+                    >
+                      {fmtCompCurta(comp)}
+                    </button>
+                  );
+                })}
+                {subAba === 'visao' && (
                   <button
-                    key={comp}
                     type="button"
                     role="tab"
-                    aria-selected={ativo}
-                    onClick={() => setPeriodoAtivo(comp)}
-                    className={`rounded-full px-3.5 py-1.5 text-xs transition-all whitespace-nowrap tabular-nums ${
-                      ativo
+                    aria-selected={periodoAtivo === '12m'}
+                    onClick={() => setPeriodoAtivo('12m')}
+                    className={`rounded-full px-3 py-1.5 text-xs transition-all whitespace-nowrap cursor-pointer ${
+                      periodoAtivo === '12m'
                         ? 'bg-white text-[var(--m3-primary)] font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
                         : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] font-medium'
                     }`}
                   >
-                    {fmtCompCurta(comp)}
+                    12m
                   </button>
-                );
-              })}
-              <button
-                type="button"
-                role="tab"
-                aria-selected={periodoAtivo === '12m'}
-                onClick={() => setPeriodoAtivo('12m')}
-                className={`rounded-full px-3.5 py-1.5 text-xs transition-all whitespace-nowrap ${
-                  periodoAtivo === '12m'
-                    ? 'bg-white text-[var(--m3-primary)] font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
-                    : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] font-medium'
-                }`}
+                )}
+              </div>
+            )}
+
+            {competenciasExtras.length > 0 && (
+              <select
+                value={competenciasExtras.includes(periodoAtivo) ? periodoAtivo : ''}
+                onChange={e => { if (e.target.value) setPeriodoAtivo(e.target.value); }}
+                className="rounded-full bg-[var(--m3-surface-low)] px-3 py-1.5 text-xs font-medium text-[var(--m3-on-surface-variant)] outline-none cursor-pointer"
               >
-                Acumulado 12m
-              </button>
-            </div>
-          )}
+                <option value="">Outros meses</option>
+                {competenciasExtras.map(c => (
+                  <option key={c} value={c}>{fmtCompCurta(c)}</option>
+                ))}
+              </select>
+            )}
+          </div>
 
-          {competenciasExtras.length > 0 && (
-            <select
-              value={competenciasExtras.includes(periodoAtivo) ? periodoAtivo : ''}
-              onChange={e => { if (e.target.value) setPeriodoAtivo(e.target.value); }}
-              className="rounded-full bg-[var(--m3-surface-low)] px-3.5 py-1.5 text-xs font-medium text-[var(--m3-on-surface-variant)] outline-none cursor-pointer"
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={importando}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--m3-primary-container)] hover:brightness-95 text-[var(--m3-on-primary-container)] px-4 py-2 text-xs font-semibold transition-all disabled:opacity-60 cursor-pointer"
             >
-              <option value="">Outros meses</option>
-              {competenciasExtras.map(c => (
-                <option key={c} value={c}>{fmtCompCurta(c)}</option>
-              ))}
-            </select>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={importando}
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--m3-primary-container)] hover:brightness-95 text-[var(--m3-on-primary-container)] px-4 py-2 text-xs font-semibold transition-all disabled:opacity-60 cursor-pointer"
-          >
-            {importando ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
-            {importando ? 'Lendo arquivos...' : 'Importar arquivos (PDF, XML, ZIP, Excel)'}
-          </button>
-          <button
-            type="button"
-            onClick={() => (editandoManual ? setEditandoManual(false) : abrirEdicaoManual())}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--m3-surface-low)] hover:bg-[#e5eaf2] text-[var(--m3-on-surface)] px-4 py-2 text-xs font-semibold transition-all cursor-pointer"
-          >
-            {editandoManual ? <X size={14} /> : <Edit3 size={14} />}
-            {editandoManual ? 'Fechar edição' : 'Editar / lançar manual'}
-          </button>
+              {importando ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+              {importando ? 'Conciliando arquivos...' : 'Importar arquivos (PDF, XML, ZIP, Excel)'}
+            </button>
+            <button
+              type="button"
+              onClick={() => (editandoManual ? setEditandoManual(false) : abrirEdicaoManual())}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--m3-surface-low)] hover:bg-[#e5eaf2] text-[var(--m3-on-surface)] px-4 py-2 text-xs font-semibold transition-all cursor-pointer"
+            >
+              {editandoManual ? <X size={14} /> : <Edit3 size={14} />}
+              {editandoManual ? 'Fechar edição' : 'Editar totais'}
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Formulário de edição manual inline */}
+      {/* Formulário de edição manual dos totais */}
       {editandoManual && (
         <form
           onSubmit={handleSalvarManual}
           className="rounded-2xl bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.06)] ring-1 ring-[#eef2f6] space-y-4"
         >
-          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#eef2f6]">
-            <div>
-              <h4 className="text-sm font-semibold text-[var(--m3-on-surface)]">
-                Lançar ou ajustar indicadores manualmente
-              </h4>
-              <p className="text-xs text-[#747775]">
-                Os valores salvos ficam imediatamente visíveis na aba Indicadores do Portal do Cliente.
-              </p>
-            </div>
+          <div className="pb-2 border-b border-[#eef2f6]">
+            <h4 className="text-sm font-semibold text-[var(--m3-on-surface)]">
+              Ajustar totais da competência
+            </h4>
+            <p className="text-xs text-[#747775]">
+              Para adicionar custos, despesas, aluguéis ou reclassificar notas de entrada, use a aba <strong>Conciliação e lançamentos</strong>.
+            </p>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -607,11 +901,8 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
                 onChange={e => {
                   const novaComp = e.target.value;
                   const regExistente = registros.find(r => r.competencia === novaComp);
-                  if (regExistente) {
-                    setFormManual(criarFormDeRegistro(regExistente, novaComp));
-                  } else {
-                    setFormManual(prev => ({ ...prev, competencia: novaComp }));
-                  }
+                  if (regExistente) setFormManual(criarFormDeRegistro(regExistente, novaComp));
+                  else setFormManual(prev => ({ ...prev, competencia: novaComp }));
                 }}
                 className={inputCls}
                 required
@@ -619,176 +910,95 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
             </div>
             <div>
               <label className="block text-[11px] font-medium text-[#5F6368] mb-1">Faturamento bruto (R$)</label>
-              <input
-                type="text"
-                value={formManual.faturamentoBruto}
-                onChange={e => setFormManual(p => ({ ...p, faturamentoBruto: e.target.value }))}
-                placeholder="0,00"
-                className={inputCls}
-              />
+              <input type="text" value={formManual.faturamentoBruto} onChange={e => setFormManual(p => ({ ...p, faturamentoBruto: e.target.value }))} placeholder="0,00" className={inputCls} />
             </div>
             <div>
               <label className="block text-[11px] font-medium text-[#5F6368] mb-1">Impostos s/ receita (R$)</label>
-              <input
-                type="text"
-                value={formManual.impostosReceitaTotal}
-                onChange={e => setFormManual(p => ({ ...p, impostosReceitaTotal: e.target.value }))}
-                placeholder="0,00"
-                className={inputCls}
-              />
+              <input type="text" value={formManual.impostosReceitaTotal} onChange={e => setFormManual(p => ({ ...p, impostosReceitaTotal: e.target.value }))} placeholder="0,00" className={inputCls} />
             </div>
             <div>
               <label className="block text-[11px] font-medium text-[#5F6368] mb-1">Fator R (%)</label>
-              <input
-                type="text"
-                value={formManual.fatorR}
-                onChange={e => setFormManual(p => ({ ...p, fatorR: e.target.value }))}
-                placeholder="Ex.: 31,0"
-                className={inputCls}
-              />
+              <input type="text" value={formManual.fatorR} onChange={e => setFormManual(p => ({ ...p, fatorR: e.target.value }))} placeholder="Ex.: 31,0" className={inputCls} />
             </div>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
               <label className="block text-[11px] font-medium text-[#5F6368] mb-1">NFS-e Serviços (qtd)</label>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={formManual.nfseQuantidade}
-                onChange={e => setFormManual(p => ({ ...p, nfseQuantidade: e.target.value }))}
-                placeholder="0"
-                className={inputCls}
-              />
+              <input type="text" inputMode="numeric" value={formManual.nfseQuantidade} onChange={e => setFormManual(p => ({ ...p, nfseQuantidade: e.target.value }))} placeholder="0" className={inputCls} />
             </div>
             <div>
               <label className="block text-[11px] font-medium text-[#5F6368] mb-1">NFS-e Serviços (R$)</label>
-              <input
-                type="text"
-                value={formManual.nfseValor}
-                onChange={e => setFormManual(p => ({ ...p, nfseValor: e.target.value }))}
-                placeholder="0,00"
-                className={inputCls}
-              />
+              <input type="text" value={formManual.nfseValor} onChange={e => setFormManual(p => ({ ...p, nfseValor: e.target.value }))} placeholder="0,00" className={inputCls} />
             </div>
             <div>
               <label className="block text-[11px] font-medium text-[#5F6368] mb-1">NF-e Saídas (qtd)</label>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={formManual.nfeQuantidade}
-                onChange={e => setFormManual(p => ({ ...p, nfeQuantidade: e.target.value }))}
-                placeholder="0"
-                className={inputCls}
-              />
+              <input type="text" inputMode="numeric" value={formManual.nfeQuantidade} onChange={e => setFormManual(p => ({ ...p, nfeQuantidade: e.target.value }))} placeholder="0" className={inputCls} />
             </div>
             <div>
               <label className="block text-[11px] font-medium text-[#5F6368] mb-1">NF-e Saídas (R$)</label>
-              <input
-                type="text"
-                value={formManual.nfeValor}
-                onChange={e => setFormManual(p => ({ ...p, nfeValor: e.target.value }))}
-                placeholder="0,00"
-                className={inputCls}
-              />
+              <input type="text" value={formManual.nfeValor} onChange={e => setFormManual(p => ({ ...p, nfeValor: e.target.value }))} placeholder="0,00" className={inputCls} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-[11px] font-medium text-[#5F6368] mb-1">NF-e Entradas (qtd)</label>
+              <input type="text" inputMode="numeric" value={formManual.nfeEntradaQuantidade} onChange={e => setFormManual(p => ({ ...p, nfeEntradaQuantidade: e.target.value }))} placeholder="0" className={inputCls} />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[#5F6368] mb-1">NF-e Entradas (R$)</label>
+              <input type="text" value={formManual.nfeEntradaValor} onChange={e => setFormManual(p => ({ ...p, nfeEntradaValor: e.target.value }))} placeholder="0,00" className={inputCls} />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[#5F6368] mb-1">NFS-e Tomadas (qtd)</label>
+              <input type="text" inputMode="numeric" value={formManual.nfseEntradaQuantidade} onChange={e => setFormManual(p => ({ ...p, nfseEntradaQuantidade: e.target.value }))} placeholder="0" className={inputCls} />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[#5F6368] mb-1">NFS-e Tomadas (R$)</label>
+              <input type="text" value={formManual.nfseEntradaValor} onChange={e => setFormManual(p => ({ ...p, nfseEntradaValor: e.target.value }))} placeholder="0,00" className={inputCls} />
             </div>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             <div>
               <label className="block text-[11px] font-medium text-[#5F6368] mb-1">Folha bruta (R$)</label>
-              <input
-                type="text"
-                value={formManual.folhaBruta}
-                onChange={e => setFormManual(p => ({ ...p, folhaBruta: e.target.value }))}
-                placeholder="0,00"
-                className={inputCls}
-              />
+              <input type="text" value={formManual.folhaBruta} onChange={e => setFormManual(p => ({ ...p, folhaBruta: e.target.value }))} placeholder="0,00" className={inputCls} />
             </div>
             <div>
               <label className="block text-[11px] font-medium text-[#5F6368] mb-1">Folha líquida (R$)</label>
-              <input
-                type="text"
-                value={formManual.folhaLiquida}
-                onChange={e => setFormManual(p => ({ ...p, folhaLiquida: e.target.value }))}
-                placeholder="0,00"
-                className={inputCls}
-              />
+              <input type="text" value={formManual.folhaLiquida} onChange={e => setFormManual(p => ({ ...p, folhaLiquida: e.target.value }))} placeholder="0,00" className={inputCls} />
             </div>
             <div>
               <label className="block text-[11px] font-medium text-[#5F6368] mb-1">Pró-labore (R$)</label>
-              <input
-                type="text"
-                value={formManual.proLabore}
-                onChange={e => setFormManual(p => ({ ...p, proLabore: e.target.value }))}
-                placeholder="0,00"
-                className={inputCls}
-              />
+              <input type="text" value={formManual.proLabore} onChange={e => setFormManual(p => ({ ...p, proLabore: e.target.value }))} placeholder="0,00" className={inputCls} />
             </div>
             <div>
               <label className="block text-[11px] font-medium text-[#5F6368] mb-1">INSS folha (R$)</label>
-              <input
-                type="text"
-                value={formManual.inssFolha}
-                onChange={e => setFormManual(p => ({ ...p, inssFolha: e.target.value }))}
-                placeholder="0,00"
-                className={inputCls}
-              />
+              <input type="text" value={formManual.inssFolha} onChange={e => setFormManual(p => ({ ...p, inssFolha: e.target.value }))} placeholder="0,00" className={inputCls} />
             </div>
             <div>
               <label className="block text-[11px] font-medium text-[#5F6368] mb-1">FGTS (R$)</label>
-              <input
-                type="text"
-                value={formManual.fgtsFolha}
-                onChange={e => setFormManual(p => ({ ...p, fgtsFolha: e.target.value }))}
-                placeholder="0,00"
-                className={inputCls}
-              />
+              <input type="text" value={formManual.fgtsFolha} onChange={e => setFormManual(p => ({ ...p, fgtsFolha: e.target.value }))} placeholder="0,00" className={inputCls} />
             </div>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
               <label className="block text-[11px] font-medium text-[#5F6368] mb-1">Empregados (qtd)</label>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={formManual.qtdEmpregados}
-                onChange={e => setFormManual(p => ({ ...p, qtdEmpregados: e.target.value }))}
-                placeholder="0"
-                className={inputCls}
-              />
+              <input type="text" inputMode="numeric" value={formManual.qtdEmpregados} onChange={e => setFormManual(p => ({ ...p, qtdEmpregados: e.target.value }))} placeholder="0" className={inputCls} />
             </div>
             <div>
               <label className="block text-[11px] font-medium text-[#5F6368] mb-1">Sócios (qtd)</label>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={formManual.qtdSocios}
-                onChange={e => setFormManual(p => ({ ...p, qtdSocios: e.target.value }))}
-                placeholder="0"
-                className={inputCls}
-              />
+              <input type="text" inputMode="numeric" value={formManual.qtdSocios} onChange={e => setFormManual(p => ({ ...p, qtdSocios: e.target.value }))} placeholder="0" className={inputCls} />
             </div>
             <div>
               <label className="block text-[11px] font-medium text-[#5F6368] mb-1">RBT12 acumulado (R$)</label>
-              <input
-                type="text"
-                value={formManual.rbt12}
-                onChange={e => setFormManual(p => ({ ...p, rbt12: e.target.value }))}
-                placeholder="0,00"
-                className={inputCls}
-              />
+              <input type="text" value={formManual.rbt12} onChange={e => setFormManual(p => ({ ...p, rbt12: e.target.value }))} placeholder="0,00" className={inputCls} />
             </div>
             <div>
               <label className="block text-[11px] font-medium text-[#5F6368] mb-1">Acumulado ano RBA (R$)</label>
-              <input
-                type="text"
-                value={formManual.rba}
-                onChange={e => setFormManual(p => ({ ...p, rba: e.target.value }))}
-                placeholder="0,00"
-                className={inputCls}
-              />
+              <input type="text" value={formManual.rba} onChange={e => setFormManual(p => ({ ...p, rba: e.target.value }))} placeholder="0,00" className={inputCls} />
             </div>
           </div>
 
@@ -823,6 +1033,284 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
             Execute <code className="px-1.5 py-0.5 rounded bg-white/70 font-mono">firebase deploy --only firestore:rules</code> para ativar a coleção de indicadores.
           </p>
         </div>
+      ) : subAba === 'conciliacao' ? (
+        /* ── ABA CONCILIAÇÃO E LANÇAMENTOS DA MINI DRE ── */
+        <div className="space-y-4">
+          {/* Formulário rápido para adicionar lançamento manual */}
+          <form
+            onSubmit={handleAdicionarLancamentoManual}
+            className="rounded-2xl bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] ring-1 ring-[#eef2f6] space-y-3"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h4 className="text-sm font-semibold text-[var(--m3-on-surface)]">
+                  Adicionar lançamento manual na Mini DRE
+                </h4>
+                <p className="text-xs text-[#747775]">
+                  Inclua despesas sem nota (aluguel, energia, tarifas bancárias, pró-labore extra), custos ou outras receitas.
+                </p>
+              </div>
+              <span className="text-xs font-semibold text-[var(--m3-primary)] tabular-nums">
+                Competência: {fmtCompCurta(novoItemForm.competencia)}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-medium text-[#5F6368] mb-1">Competência</label>
+                <input
+                  type="month"
+                  value={novoItemForm.competencia}
+                  onChange={e => setNovoItemForm(p => ({ ...p, competencia: e.target.value }))}
+                  className={inputCls}
+                  required
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-medium text-[#5F6368] mb-1">Classificação</label>
+                <select
+                  value={novoItemForm.natureza}
+                  onChange={e => {
+                    const nat = e.target.value as NaturezaDreLancamento;
+                    setNovoItemForm(p => ({
+                      ...p,
+                      natureza: nat,
+                      categoria: CATEGORIAS_SUGERIDAS[nat][0],
+                    }));
+                  }}
+                  className={inputCls}
+                >
+                  <option value="custo">Custo direto</option>
+                  <option value="despesa">Despesa operacional</option>
+                  <option value="receita_extra">Outra receita</option>
+                  <option value="deducao">Dedução / Devolução</option>
+                </select>
+              </div>
+              <div className="sm:col-span-3">
+                <label className="block text-[11px] font-medium text-[#5F6368] mb-1">Categoria</label>
+                <input
+                  type="text"
+                  list={`cats-${novoItemForm.natureza}`}
+                  value={novoItemForm.categoria}
+                  onChange={e => setNovoItemForm(p => ({ ...p, categoria: e.target.value }))}
+                  placeholder="Ex.: Aluguel e ocupação"
+                  className={inputCls}
+                />
+                <datalist id={`cats-${novoItemForm.natureza}`}>
+                  {CATEGORIAS_SUGERIDAS[novoItemForm.natureza].map(cat => (
+                    <option key={cat} value={cat} />
+                  ))}
+                </datalist>
+              </div>
+              <div className="sm:col-span-3">
+                <label className="block text-[11px] font-medium text-[#5F6368] mb-1">Descrição / Fornecedor</label>
+                <input
+                  type="text"
+                  value={novoItemForm.descricao}
+                  onChange={e => setNovoItemForm(p => ({ ...p, descricao: e.target.value }))}
+                  placeholder="Ex.: Aluguel sala comercial"
+                  className={inputCls}
+                  required
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-medium text-[#5F6368] mb-1">Valor (R$)</label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={novoItemForm.valor}
+                    onChange={e => setNovoItemForm(p => ({ ...p, valor: e.target.value }))}
+                    placeholder="0,00"
+                    className={inputCls}
+                    required
+                  />
+                  <button
+                    type="submit"
+                    disabled={salvandoDre}
+                    title="Adicionar lançamento"
+                    className="h-9 w-9 shrink-0 rounded-full bg-[var(--m3-primary)] hover:bg-[var(--m3-primary-hover)] text-white flex items-center justify-center transition-colors disabled:opacity-60 cursor-pointer"
+                  >
+                    {salvandoDre ? <Loader2 size={14} className="animate-spin" /> : <Plus size={16} />}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </form>
+
+          {/* Lista de lançamentos conciliados */}
+          <section className="rounded-2xl bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] ring-1 ring-[#eef2f6] overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#eef2f6] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h4 className="text-sm font-semibold text-[var(--m3-on-surface)]">
+                  Itens conciliados — {fmtCompLonga(competenciaEditavel)}
+                </h4>
+                <p className="text-xs text-[#747775]">
+                  Notas de entrada (NF-e e NFS-e) são separadas automaticamente em Custos ou Despesas. Reclassifique com 1 clique se necessário.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                {([
+                  { id: 'todos', label: 'Todos' },
+                  { id: 'custo', label: 'Custos' },
+                  { id: 'despesa', label: 'Despesas' },
+                  { id: 'receita_extra', label: 'Receitas' },
+                  { id: 'deducao', label: 'Deduções' },
+                ] as const).map(f => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setFiltroNatureza(f.id)}
+                    className={`rounded-full px-3 py-1 text-xs transition-colors cursor-pointer ${
+                      filtroNatureza === f.id
+                        ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
+                        : 'text-[#5F6368] hover:bg-[var(--m3-surface-low)] font-medium'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {lancamentosFiltrados.length === 0 ? (
+              <div className="p-8 text-center space-y-2">
+                <Receipt size={20} className="mx-auto text-[#747775]" />
+                <p className="text-xs font-medium text-[var(--m3-on-surface)]">
+                  Nenhum lançamento conciliado neste filtro
+                </p>
+                <p className="text-[11px] text-[#747775]">
+                  Importe XMLs/ZIP/Excel de notas de entrada (NF-e ou NFS-e tomadas) ou adicione um lançamento manual acima.
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-[#eef2f6]">
+                {lancamentosFiltrados.map(item => {
+                  const estaEditando = editandoItemId === item.id;
+                  return (
+                    <div key={item.id} className="px-5 py-3 hover:bg-[var(--m3-surface)]/50 transition-colors">
+                      {estaEditando ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                          <input
+                            type="text"
+                            value={itemEditForm.descricao}
+                            onChange={e => setItemEditForm(p => ({ ...p, descricao: e.target.value }))}
+                            className={`${inputCls} sm:col-span-4`}
+                          />
+                          <input
+                            type="text"
+                            value={itemEditForm.categoria}
+                            onChange={e => setItemEditForm(p => ({ ...p, categoria: e.target.value }))}
+                            className={`${inputCls} sm:col-span-3`}
+                          />
+                          <select
+                            value={itemEditForm.natureza}
+                            onChange={e => setItemEditForm(p => ({ ...p, natureza: e.target.value as NaturezaDreLancamento }))}
+                            className={`${inputCls} sm:col-span-2`}
+                          >
+                            <option value="custo">Custo direto</option>
+                            <option value="despesa">Despesa</option>
+                            <option value="receita_extra">Outra receita</option>
+                            <option value="deducao">Dedução</option>
+                          </select>
+                          <input
+                            type="text"
+                            value={itemEditForm.valor}
+                            onChange={e => setItemEditForm(p => ({ ...p, valor: e.target.value }))}
+                            className={`${inputCls} sm:col-span-2`}
+                          />
+                          <div className="sm:col-span-1 flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              disabled={salvandoDre}
+                              onClick={() => void salvarEdicaoItem(item.id)}
+                              className="p-1.5 rounded-full bg-[#E6F4EA] text-[#137333] hover:brightness-95 cursor-pointer"
+                              title="Salvar"
+                            >
+                              <Check size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditandoItemId(null)}
+                              className="p-1.5 rounded-full bg-[var(--m3-surface-low)] text-[#5F6368] hover:brightness-95 cursor-pointer"
+                              title="Cancelar"
+                            >
+                              <X size={14} />
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-xs font-semibold text-[var(--m3-on-surface)] truncate">
+                                {item.descricao}
+                              </span>
+                              <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                item.natureza === 'custo'
+                                  ? 'bg-[#FEF7E0] text-[#B06000]'
+                                  : item.natureza === 'despesa'
+                                    ? 'bg-[#FCE8E6] text-[#B3261E]'
+                                    : item.natureza === 'receita_extra'
+                                      ? 'bg-[#E6F4EA] text-[#137333]'
+                                      : 'bg-[var(--m3-surface-low)] text-[#5F6368]'
+                              }`}>
+                                {LABEL_NATUREZA[item.natureza]}
+                              </span>
+                              <span className="rounded-full bg-[var(--m3-surface-low)] px-2 py-0.5 text-[10px] font-medium text-[#5F6368]">
+                                {LABEL_ORIGEM[item.origem]}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-[#747775] tabular-nums">
+                              {item.categoria}
+                              {item.numeroNota ? ` · NF ${item.numeroNota}` : ''}
+                              {item.cfop ? ` · CFOP ${item.cfop}` : ''}
+                              {item.dataEmissao ? ` · ${item.dataEmissao.split('-').reverse().join('/')}` : ''}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <strong className="text-xs font-bold text-[var(--m3-on-surface)] tabular-nums mr-1">
+                              {fmtBRL(item.valor)}
+                            </strong>
+                            {(item.natureza === 'custo' || item.natureza === 'despesa') && (
+                              <button
+                                type="button"
+                                disabled={salvandoDre}
+                                onClick={() => void handleAlternarCustoDespesa(item)}
+                                title={item.natureza === 'custo' ? 'Mover para Despesa operacional' : 'Mover para Custo direto'}
+                                className="inline-flex items-center gap-1 rounded-full bg-[var(--m3-surface-low)] hover:bg-[var(--m3-primary-container)] text-[#5F6368] hover:text-[var(--m3-on-primary-container)] px-2.5 py-1 text-[10.5px] font-semibold transition-colors cursor-pointer"
+                              >
+                                <ArrowLeftRight size={11} />
+                                {item.natureza === 'custo' ? 'Despesa' : 'Custo'}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => iniciarEdicaoItem(item)}
+                              title="Editar lançamento"
+                              className="p-1.5 rounded-full hover:bg-[var(--m3-surface-low)] text-[#5F6368] hover:text-[var(--m3-primary)] transition-colors cursor-pointer"
+                            >
+                              <Edit3 size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={salvandoDre}
+                              onClick={() => void handleExcluirLancamento(item.id)}
+                              title="Remover lançamento"
+                              className="p-1.5 rounded-full hover:bg-[#FCE8E6] text-[#5F6368] hover:text-[#B3261E] transition-colors cursor-pointer"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
       ) : !dadosPeriodo ? (
         <div
           onClick={() => fileInputRef.current?.click()}
@@ -836,7 +1324,7 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
               Ainda sem indicadores para {cliente.nome_empresa}
             </h3>
             <p className="text-xs text-[#747775] max-w-lg mx-auto leading-relaxed">
-              Arraste aqui ou clique para importar PGDAS-D, DAS, Resumo da Folha ou arquivos XML / ZIP / Excel / PDF de NF-e e NFS-e. Os indicadores também são atualizados ao anexar obrigações no sistema.
+              Arraste aqui ou clique para importar PGDAS-D, DAS, Resumo da Folha ou arquivos XML / ZIP / Excel / PDF de NF-e e NFS-e (saídas e entradas). O sistema concilia tudo automaticamente e monta a Mini DRE.
             </p>
           </div>
         </div>
@@ -849,11 +1337,26 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
           const pctFolhaSobreFat = dadosPeriodo.faturamento > 0 ? (impFolhaTotal / dadosPeriodo.faturamento) * 100 : 0;
           const pctCargaTotal = dadosPeriodo.faturamento > 0 ? (cargaTotal / dadosPeriodo.faturamento) * 100 : 0;
 
-          const totalNotas = dadosPeriodo.nfseQuantidade + dadosPeriodo.nfeQuantidade;
-          const totalValorNotas = dadosPeriodo.nfseValor + dadosPeriodo.nfeValor;
-          const ticketMedio = totalNotas > 0 ? totalValorNotas / totalNotas : 0;
-          const pctServNotas = totalNotas > 0 ? Math.round((dadosPeriodo.nfseQuantidade / totalNotas) * 100) : 0;
-          const pctProdNotas = totalNotas > 0 ? 100 - pctServNotas : 0;
+          // Mini DRE
+          const receitaBrutaDre = Math.round((dadosPeriodo.faturamento + dadosPeriodo.outrasReceitas) * 100) / 100;
+          const deducoesDre = Math.round((dadosPeriodo.impostosReceitaTotal + dadosPeriodo.outrasDeducoes) * 100) / 100;
+          const receitaLiquidaDre = Math.round((receitaBrutaDre - deducoesDre) * 100) / 100;
+          const custosDiretosDre = dadosPeriodo.custosDiretosTotal;
+          const lucroBrutoDre = Math.round((receitaLiquidaDre - custosDiretosDre) * 100) / 100;
+          const folhaTotalDre = Math.round((dadosPeriodo.folhaBruta + impFolhaTotal) * 100) / 100;
+          const despesasOpDre = dadosPeriodo.despesasOperacionaisTotal;
+          const resultadoLiquidoDre = Math.round((lucroBrutoDre - folhaTotalDre - despesasOpDre) * 100) / 100;
+          const pctSobreReceita = (v: number) => (receitaBrutaDre > 0 ? (v / receitaBrutaDre) * 100 : 0);
+
+          const custosPorCat = agruparPorCategoria(dadosPeriodo.lancamentosDre.filter(l => l.natureza === 'custo'));
+          const despesasPorCat = agruparPorCategoria(dadosPeriodo.lancamentosDre.filter(l => l.natureza === 'despesa'));
+
+          const totalNotasEmitidas = dadosPeriodo.nfseQuantidade + dadosPeriodo.nfeQuantidade;
+          const totalValorEmitidas = dadosPeriodo.nfseValor + dadosPeriodo.nfeValor;
+          const ticketMedio = totalNotasEmitidas > 0 ? totalValorEmitidas / totalNotasEmitidas : 0;
+          const pctServNotas = totalNotasEmitidas > 0 ? Math.round((dadosPeriodo.nfseQuantidade / totalNotasEmitidas) * 100) : 0;
+          const pctProdNotas = totalNotasEmitidas > 0 ? 100 - pctServNotas : 0;
+          const totalNotasEntrada = dadosPeriodo.nfeEntradaQuantidade + dadosPeriodo.nfseEntradaQuantidade;
 
           const maxSerie = Math.max(...serieMensal.map(s => Math.max(s.faturamento || 0, s.folha || 0)), 1);
           const pontoFocado = serieMensal.find(s => s.competencia === mesFocado) || serieMensal[serieMensal.length - 1];
@@ -891,7 +1394,7 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
           ].filter((x): x is { nome: string; valor: number; cor: string } => Boolean(x));
 
           return (
-            <div className="space-y-5">
+            <div className="space-y-4">
               {/* Faixa Unificada de KPIs */}
               <section className="rounded-2xl bg-white shadow-[0_1px_3px_rgba(15,23,42,0.05)] ring-1 ring-[#eef2f6] overflow-hidden">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#eef2f6]">
@@ -955,6 +1458,149 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
                     <p className="mt-1 text-[11px] text-[#747775] tabular-nums">
                       Receita ({fmtPct(pctRec)}) + Folha ({fmtPct(pctFolhaSobreFat)})
                     </p>
+                  </div>
+                </div>
+              </section>
+
+              {/* Mini DRE Gerencial */}
+              <section className="rounded-2xl bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] ring-1 ring-[#eef2f6] overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-[#eef2f6] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold text-[var(--m3-on-surface)]">Mini DRE gerencial</h3>
+                    <p className="text-[11px] text-[#747775]">
+                      Conciliação de receitas, impostos, custos diretos, folha e despesas operacionais ({dadosPeriodo.label})
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold tabular-nums ${
+                      resultadoLiquidoDre >= 0 ? 'bg-[#E6F4EA] text-[#137333]' : 'bg-[#FCE8E6] text-[#B3261E]'
+                    }`}>
+                      Resultado: {fmtBRL(resultadoLiquidoDre)}
+                      {receitaBrutaDre > 0 && ` (${fmtPct(pctSobreReceita(resultadoLiquidoDre), 1)})`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSubAba('conciliacao')}
+                      className="rounded-full bg-[var(--m3-surface-low)] hover:bg-[var(--m3-primary-container)] text-[var(--m3-on-surface)] hover:text-[var(--m3-on-primary-container)] px-3 py-1 text-[11px] font-semibold transition-colors cursor-pointer"
+                    >
+                      Gerenciar itens
+                    </button>
+                  </div>
+                </div>
+
+                <div className="divide-y divide-[#eef2f6] text-xs">
+                  <div className="px-5 py-2.5 flex items-center justify-between gap-4">
+                    <span className="font-semibold text-[var(--m3-on-surface)]">(+) Receita bruta</span>
+                    <div className="flex items-center gap-4 shrink-0 tabular-nums">
+                      <span className="text-[#747775] w-14 text-right">100,0%</span>
+                      <span className="font-semibold text-[var(--m3-on-surface)] w-28 text-right">{fmtBRL(receitaBrutaDre)}</span>
+                    </div>
+                  </div>
+
+                  <div className="px-5 py-2.5 flex items-center justify-between gap-4">
+                    <span className="text-[var(--m3-on-surface-variant)]">(-) Impostos sobre receita e deduções</span>
+                    <div className="flex items-center gap-4 shrink-0 tabular-nums">
+                      <span className="text-[#747775] w-14 text-right">{fmtPct(pctSobreReceita(deducoesDre), 1)}</span>
+                      <span className="font-medium text-[#B3261E] w-28 text-right">- {fmtBRL(deducoesDre)}</span>
+                    </div>
+                  </div>
+
+                  <div className="px-5 py-2.5 bg-[var(--m3-surface)] flex items-center justify-between gap-4">
+                    <span className="font-semibold text-[var(--m3-on-surface)]">(=) Receita líquida</span>
+                    <div className="flex items-center gap-4 shrink-0 tabular-nums">
+                      <span className="text-[#747775] font-medium w-14 text-right">{fmtPct(pctSobreReceita(receitaLiquidaDre), 1)}</span>
+                      <span className="font-bold text-[var(--m3-on-surface)] w-28 text-right">{fmtBRL(receitaLiquidaDre)}</span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => custosPorCat.length > 0 && toggleDre('custos')}
+                      className={`w-full px-5 py-2.5 flex items-center justify-between gap-4 text-left ${
+                        custosPorCat.length > 0 ? 'hover:bg-[var(--m3-surface)]/70 cursor-pointer' : 'cursor-default'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5 text-[var(--m3-on-surface-variant)]">
+                        {custosPorCat.length > 0 ? (dreExpandido.custos ? <ChevronDown size={13} /> : <ChevronRight size={13} />) : <span className="w-3.5" />}
+                        <span>(-) Custos diretos (CMV / CSP)</span>
+                        {custosPorCat.length > 0 && <span className="text-[11px] text-[#747775]">({custosPorCat.length} cat.)</span>}
+                      </span>
+                      <div className="flex items-center gap-4 shrink-0 tabular-nums">
+                        <span className="text-[#747775] w-14 text-right">{fmtPct(pctSobreReceita(custosDiretosDre), 1)}</span>
+                        <span className="font-medium text-[#B3261E] w-28 text-right">- {fmtBRL(custosDiretosDre)}</span>
+                      </div>
+                    </button>
+                    {dreExpandido.custos && custosPorCat.length > 0 && (
+                      <div className="bg-[var(--m3-surface)]/60 px-10 py-2 space-y-1 border-t border-[#eef2f6]">
+                        {custosPorCat.map(cat => (
+                          <div key={cat.categoria} className="flex items-center justify-between text-[11px] tabular-nums">
+                            <span className="text-[#5F6368]">{cat.categoria} ({cat.qtd})</span>
+                            <span className="font-medium text-[var(--m3-on-surface)]">{fmtBRL(cat.valor)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="px-5 py-2.5 bg-[var(--m3-surface)] flex items-center justify-between gap-4">
+                    <span className="font-semibold text-[var(--m3-on-surface)]">(=) Lucro bruto</span>
+                    <div className="flex items-center gap-4 shrink-0 tabular-nums">
+                      <span className="text-[#747775] font-medium w-14 text-right">{fmtPct(pctSobreReceita(lucroBrutoDre), 1)}</span>
+                      <span className="font-bold text-[var(--m3-on-surface)] w-28 text-right">{fmtBRL(lucroBrutoDre)}</span>
+                    </div>
+                  </div>
+
+                  <div className="px-5 py-2.5 flex items-center justify-between gap-4">
+                    <span className="pl-5 text-[var(--m3-on-surface-variant)]">(-) Folha de pagamento e encargos</span>
+                    <div className="flex items-center gap-4 shrink-0 tabular-nums">
+                      <span className="text-[#747775] w-14 text-right">{fmtPct(pctSobreReceita(folhaTotalDre), 1)}</span>
+                      <span className="font-medium text-[#B3261E] w-28 text-right">- {fmtBRL(folhaTotalDre)}</span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => despesasPorCat.length > 0 && toggleDre('despesas')}
+                      className={`w-full px-5 py-2.5 flex items-center justify-between gap-4 text-left ${
+                        despesasPorCat.length > 0 ? 'hover:bg-[var(--m3-surface)]/70 cursor-pointer' : 'cursor-default'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5 text-[var(--m3-on-surface-variant)]">
+                        {despesasPorCat.length > 0 ? (dreExpandido.despesas ? <ChevronDown size={13} /> : <ChevronRight size={13} />) : <span className="w-3.5" />}
+                        <span>(-) Despesas operacionais</span>
+                        {despesasPorCat.length > 0 && <span className="text-[11px] text-[#747775]">({despesasPorCat.length} cat.)</span>}
+                      </span>
+                      <div className="flex items-center gap-4 shrink-0 tabular-nums">
+                        <span className="text-[#747775] w-14 text-right">{fmtPct(pctSobreReceita(despesasOpDre), 1)}</span>
+                        <span className="font-medium text-[#B3261E] w-28 text-right">- {fmtBRL(despesasOpDre)}</span>
+                      </div>
+                    </button>
+                    {dreExpandido.despesas && despesasPorCat.length > 0 && (
+                      <div className="bg-[var(--m3-surface)]/60 px-10 py-2 space-y-1 border-t border-[#eef2f6]">
+                        {despesasPorCat.map(cat => (
+                          <div key={cat.categoria} className="flex items-center justify-between text-[11px] tabular-nums">
+                            <span className="text-[#5F6368]">{cat.categoria} ({cat.qtd})</span>
+                            <span className="font-medium text-[var(--m3-on-surface)]">{fmtBRL(cat.valor)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className={`px-5 py-3 flex items-center justify-between gap-4 ${
+                    resultadoLiquidoDre >= 0 ? 'bg-[#E6F4EA]/55' : 'bg-[#FCE8E6]/55'
+                  }`}>
+                    <span className="text-sm font-bold text-[var(--m3-on-surface)]">(=) Resultado operacional líquido</span>
+                    <div className="flex items-center gap-4 shrink-0 tabular-nums">
+                      <span className={`text-xs font-bold w-14 text-right ${resultadoLiquidoDre >= 0 ? 'text-[#137333]' : 'text-[#B3261E]'}`}>
+                        {fmtPct(pctSobreReceita(resultadoLiquidoDre), 1)}
+                      </span>
+                      <span className={`text-base font-bold w-28 text-right ${resultadoLiquidoDre >= 0 ? 'text-[#137333]' : 'text-[#B3261E]'}`}>
+                        {fmtBRL(resultadoLiquidoDre)}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </section>
@@ -1065,19 +1711,19 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
                 </section>
 
                 <div className="lg:col-span-4 space-y-4">
-                  {/* Notas Fiscais */}
+                  {/* Notas Fiscais (Emitidas + Entradas) */}
                   <section className="rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] ring-1 ring-[#eef2f6] space-y-3.5">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h3 className="text-sm font-semibold text-[var(--m3-on-surface)]">Notas fiscais emitidas</h3>
-                        <p className="text-[11px] text-[#747775]">NF-e de saída e NFS-e de serviço prestado</p>
+                        <h3 className="text-sm font-semibold text-[var(--m3-on-surface)]">Notas fiscais do período</h3>
+                        <p className="text-[11px] text-[#747775]">Emitidas (saídas/serviços) e entradas</p>
                       </div>
                       <span className="rounded-full bg-[var(--m3-primary-container)] px-2.5 py-0.5 text-xs font-bold tabular-nums text-[var(--m3-on-primary-container)] shrink-0">
-                        {totalNotas.toLocaleString('pt-BR')} {totalNotas === 1 ? 'nota' : 'notas'}
+                        {totalNotasEmitidas.toLocaleString('pt-BR')} {totalNotasEmitidas === 1 ? 'emitida' : 'emitidas'}
                       </span>
                     </div>
 
-                    {dadosPeriodo.temDadosNotas ? (
+                    {dadosPeriodo.temDadosNotasEmitidas ? (
                       <>
                         <div className="grid grid-cols-2 divide-x divide-[#eef2f6] rounded-xl bg-[var(--m3-surface-low)] p-3 text-xs">
                           <div className="pr-3 space-y-0.5">
@@ -1111,12 +1757,39 @@ export default function ClienteIndicadoresPanel({ cliente, officeUserId }: Clien
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="w-full rounded-xl bg-[var(--m3-surface-low)] hover:bg-[var(--m3-primary-container)]/35 px-3 py-4 text-center space-y-1 transition-colors cursor-pointer"
+                        className="w-full rounded-xl bg-[var(--m3-surface-low)] hover:bg-[var(--m3-primary-container)]/35 px-3 py-3.5 text-center space-y-1 transition-colors cursor-pointer"
                       >
                         <Receipt size={16} className="mx-auto text-[var(--m3-primary)]" />
-                        <p className="text-xs font-medium text-[var(--m3-on-surface)]">Importar notas desta competência</p>
+                        <p className="text-xs font-medium text-[var(--m3-on-surface)]">Importar notas de saída / entrada</p>
                         <p className="text-[11px] text-[#747775]">XML, ZIP, Excel/CSV ou relatório PDF</p>
                       </button>
+                    )}
+
+                    {dadosPeriodo.temDadosNotasEntrada && (
+                      <div className="pt-3 border-t border-[#eef2f6] space-y-2">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-semibold text-[var(--m3-on-surface)]">Notas de entrada</span>
+                          <span className="text-[#747775] tabular-nums font-medium">
+                            {totalNotasEntrada.toLocaleString('pt-BR')} {totalNotasEntrada === 1 ? 'nota' : 'notas'}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 divide-x divide-[#eef2f6] rounded-xl bg-[var(--m3-surface-low)] p-2.5 text-xs">
+                          <div className="pr-2 space-y-0.5">
+                            <span className="text-[#747775] block">NF-e (Entradas)</span>
+                            <p className="text-base font-bold text-[var(--m3-on-surface)] tabular-nums">
+                              {dadosPeriodo.nfeEntradaQuantidade.toLocaleString('pt-BR')}
+                            </p>
+                            <span className="text-[#747775] tabular-nums block text-[11px]">{fmtBRL(dadosPeriodo.nfeEntradaValor)}</span>
+                          </div>
+                          <div className="pl-2 space-y-0.5">
+                            <span className="text-[#747775] block">NFS-e (Tomadas)</span>
+                            <p className="text-base font-bold text-[var(--m3-on-surface)] tabular-nums">
+                              {dadosPeriodo.nfseEntradaQuantidade.toLocaleString('pt-BR')}
+                            </p>
+                            <span className="text-[#747775] tabular-nums block text-[11px]">{fmtBRL(dadosPeriodo.nfseEntradaValor)}</span>
+                          </div>
+                        </div>
+                      </div>
                     )}
                   </section>
 

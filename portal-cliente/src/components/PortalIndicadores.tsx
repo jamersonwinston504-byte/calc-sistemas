@@ -1,8 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
-import { BarChart3, Receipt, FileText, TrendingUp } from 'lucide-react';
+import { BarChart3, ChevronDown, ChevronRight, FileText, Receipt, TrendingUp } from 'lucide-react';
 import { db } from '../services/firebase';
-import type { IndicadorEmpresaMensal, SerieMensalIndicador, TributoReceitaItem } from '../types';
+import type {
+  IndicadorEmpresaMensal,
+  LancamentoDreItem,
+  SerieMensalIndicador,
+  TributoReceitaItem,
+} from '../types';
 
 interface PortalIndicadoresProps {
   clienteId: string;
@@ -61,9 +66,24 @@ function fmtCompAnterior(comp: string): string {
   return `${ano}-${String(mes).padStart(2, '0')}`;
 }
 
+function agruparPorCategoria(itens: LancamentoDreItem[]): Array<{ categoria: string; valor: number; qtd: number }> {
+  const mapa = new Map<string, { valor: number; qtd: number }>();
+  for (const it of itens) {
+    const atual = mapa.get(it.categoria) || { valor: 0, qtd: 0 };
+    atual.valor = Math.round((atual.valor + (it.valor || 0)) * 100) / 100;
+    atual.qtd += 1;
+    mapa.set(it.categoria, atual);
+  }
+  return Array.from(mapa.entries())
+    .map(([categoria, d]) => ({ categoria, ...d }))
+    .sort((a, b) => b.valor - a.valor);
+}
+
 interface PeriodoCalculado {
   label: string;
   faturamento: number;
+  outrasReceitas: number;
+  outrasDeducoes: number;
   deltaLabel: string | null;
   deltaPositivo: boolean;
   rba?: number;
@@ -90,9 +110,16 @@ interface PeriodoCalculado {
   nfseValor: number;
   nfeQuantidade: number;
   nfeValor: number;
-  temDadosNotas: boolean;
+  nfeEntradaQuantidade: number;
+  nfeEntradaValor: number;
+  nfseEntradaQuantidade: number;
+  nfseEntradaValor: number;
+  custosDiretosTotal: number;
+  despesasOperacionaisTotal: number;
+  lancamentosDre: LancamentoDreItem[];
+  temDadosNotasEmitidas: boolean;
+  temDadosNotasEntrada: boolean;
   temDadosFolha: boolean;
-  temDadosReceita: boolean;
 }
 
 export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: PortalIndicadoresProps) {
@@ -101,6 +128,7 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
   const [erroPermissao, setErroPermissao] = useState(false);
   const [periodoAtivo, setPeriodoAtivo] = useState<string>('');
   const [mesFocado, setMesFocado] = useState<string>('');
+  const [dreExpandido, setDreExpandido] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (!clienteId) {
@@ -138,7 +166,6 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
     return () => unsub();
   }, [clienteId]);
 
-  // Define competência padrão (mais recente) ao carregar registros
   useEffect(() => {
     if (registros.length === 0) return;
     setPeriodoAtivo(prev => {
@@ -148,11 +175,8 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
     });
   }, [registros]);
 
-  // Série histórica consolidada dos últimos 12 meses (união dos documentos + historicoMensal do PGDAS-D)
   const serieMensal = useMemo<SerieMensalIndicador[]>(() => {
     const mapa = new Map<string, SerieMensalIndicador>();
-
-    // Primeiro carrega histórico extraído (do mais antigo para o mais recente)
     const asc = [...registros].sort((a, b) => a.competencia.localeCompare(b.competencia));
     for (const reg of asc) {
       for (const p of reg.historicoMensal || []) {
@@ -164,8 +188,6 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
         });
       }
     }
-
-    // Sobrescreve com os documentos mensais salvos quando houver valor explícito
     for (const reg of asc) {
       const atual = mapa.get(reg.competencia);
       if (reg.faturamentoBruto !== undefined || reg.folhaBruta !== undefined) {
@@ -180,7 +202,6 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
         });
       }
     }
-
     return Array.from(mapa.values())
       .sort((a, b) => a.competencia.localeCompare(b.competencia))
       .slice(-12);
@@ -228,6 +249,15 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
       const nfseValor = ultimos12.reduce((acc, r) => acc + (r.nfseValor || 0), 0);
       const nfeQuantidade = ultimos12.reduce((acc, r) => acc + (r.nfeQuantidade || 0), 0);
       const nfeValor = ultimos12.reduce((acc, r) => acc + (r.nfeValor || 0), 0);
+      const nfeEntradaQuantidade = ultimos12.reduce((acc, r) => acc + (r.nfeEntradaQuantidade || 0), 0);
+      const nfeEntradaValor = ultimos12.reduce((acc, r) => acc + (r.nfeEntradaValor || 0), 0);
+      const nfseEntradaQuantidade = ultimos12.reduce((acc, r) => acc + (r.nfseEntradaQuantidade || 0), 0);
+      const nfseEntradaValor = ultimos12.reduce((acc, r) => acc + (r.nfseEntradaValor || 0), 0);
+      const custosDiretosTotal = ultimos12.reduce((acc, r) => acc + (r.custosDiretosTotal || 0), 0);
+      const despesasOperacionaisTotal = ultimos12.reduce((acc, r) => acc + (r.despesasOperacionaisTotal || 0), 0);
+      const outrasReceitas = ultimos12.reduce((acc, r) => acc + (r.outrasReceitasTotal || 0), 0);
+      const outrasDeducoes = ultimos12.reduce((acc, r) => acc + (r.outrasDeducoesTotal || 0), 0);
+      const lancamentosDre = ultimos12.flatMap(r => r.lancamentosDre || []);
 
       let deltaLabel: string | null = null;
       let deltaPositivo = true;
@@ -240,6 +270,8 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
       return {
         label: 'Acumulado 12 meses',
         faturamento,
+        outrasReceitas: Math.round(outrasReceitas * 100) / 100,
+        outrasDeducoes: Math.round(outrasDeducoes * 100) / 100,
         deltaLabel,
         deltaPositivo,
         rba: maisRecente.rba,
@@ -266,9 +298,16 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
         nfseValor: Math.round(nfseValor * 100) / 100,
         nfeQuantidade,
         nfeValor: Math.round(nfeValor * 100) / 100,
-        temDadosNotas: nfseQuantidade > 0 || nfeQuantidade > 0 || nfseValor > 0 || nfeValor > 0,
+        nfeEntradaQuantidade,
+        nfeEntradaValor: Math.round(nfeEntradaValor * 100) / 100,
+        nfseEntradaQuantidade,
+        nfseEntradaValor: Math.round(nfseEntradaValor * 100) / 100,
+        custosDiretosTotal: Math.round(custosDiretosTotal * 100) / 100,
+        despesasOperacionaisTotal: Math.round(despesasOperacionaisTotal * 100) / 100,
+        lancamentosDre,
+        temDadosNotasEmitidas: nfseQuantidade > 0 || nfeQuantidade > 0 || nfseValor > 0 || nfeValor > 0,
+        temDadosNotasEntrada: nfeEntradaQuantidade > 0 || nfseEntradaQuantidade > 0 || nfeEntradaValor > 0 || nfseEntradaValor > 0,
         temDadosFolha: folhaBruta > 0 || inssFolha > 0 || fgtsFolha > 0,
-        temDadosReceita: impRecTotal > 0 || itens.length > 0,
       };
     }
 
@@ -291,15 +330,19 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
     const nfseVal = reg.nfseValor || 0;
     const nfeQtd = reg.nfeQuantidade || 0;
     const nfeVal = reg.nfeValor || 0;
+    const nfeEntQtd = reg.nfeEntradaQuantidade || 0;
+    const nfeEntVal = reg.nfeEntradaValor || 0;
+    const nfseEntQtd = reg.nfseEntradaQuantidade || 0;
+    const nfseEntVal = reg.nfseEntradaValor || 0;
     const folhaBruta = reg.folhaBruta || 0;
     const inssFolha = reg.inssFolha || 0;
     const fgtsFolha = reg.fgtsFolha || 0;
-    const impostosReceitaTotal = reg.impostosReceitaTotal || 0;
-    const impostosReceitaItens = reg.impostosReceitaItens || [];
 
     return {
       label: fmtCompLonga(reg.competencia),
       faturamento,
+      outrasReceitas: reg.outrasReceitasTotal || 0,
+      outrasDeducoes: reg.outrasDeducoesTotal || 0,
       deltaLabel,
       deltaPositivo,
       rba: reg.rba,
@@ -311,8 +354,8 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
       anexoSimples: reg.anexoSimples,
       folha12m: reg.folha12m,
       regimeTributario: reg.regimeTributario,
-      impostosReceitaTotal,
-      impostosReceitaItens,
+      impostosReceitaTotal: reg.impostosReceitaTotal || 0,
+      impostosReceitaItens: reg.impostosReceitaItens || [],
       folhaBruta,
       folhaLiquida: reg.folhaLiquida || 0,
       proLabore: reg.proLabore || 0,
@@ -326,9 +369,16 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
       nfseValor: nfseVal,
       nfeQuantidade: nfeQtd,
       nfeValor: nfeVal,
-      temDadosNotas: nfseQtd > 0 || nfeQtd > 0 || nfseVal > 0 || nfeVal > 0,
+      nfeEntradaQuantidade: nfeEntQtd,
+      nfeEntradaValor: nfeEntVal,
+      nfseEntradaQuantidade: nfseEntQtd,
+      nfseEntradaValor: nfseEntVal,
+      custosDiretosTotal: reg.custosDiretosTotal || 0,
+      despesasOperacionaisTotal: reg.despesasOperacionaisTotal || 0,
+      lancamentosDre: reg.lancamentosDre || [],
+      temDadosNotasEmitidas: nfseQtd > 0 || nfeQtd > 0 || nfseVal > 0 || nfeVal > 0,
+      temDadosNotasEntrada: nfeEntQtd > 0 || nfseEntQtd > 0 || nfeEntVal > 0 || nfseEntVal > 0,
       temDadosFolha: folhaBruta > 0 || inssFolha > 0 || fgtsFolha > 0,
-      temDadosReceita: impostosReceitaTotal > 0 || impostosReceitaItens.length > 0,
     };
   }, [registros, periodoAtivo, serieMensal]);
 
@@ -360,15 +410,13 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
   if (!dadosPeriodo) {
     return (
       <div className="space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Indicadores</h2>
-            {(nomeEmpresa || cnpj) && (
-              <p className="text-xs text-[#747775] tabular-nums mt-0.5">
-                {[nomeEmpresa, cnpj ? `CNPJ ${cnpj}` : null].filter(Boolean).join(' · ')}
-              </p>
-            )}
-          </div>
+        <div>
+          <h2 className="text-[22px] font-bold tracking-tight text-[var(--m3-on-surface)]">Indicadores</h2>
+          {(nomeEmpresa || cnpj) && (
+            <p className="text-xs text-[#747775] tabular-nums mt-0.5">
+              {[nomeEmpresa, cnpj ? `CNPJ ${cnpj}` : null].filter(Boolean).join(' · ')}
+            </p>
+          )}
         </div>
         <div className="rounded-2xl bg-white p-10 text-center shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-3">
           <div className="w-12 h-12 rounded-full bg-[var(--m3-surface-low)] text-[var(--m3-primary)] flex items-center justify-center mx-auto">
@@ -377,7 +425,7 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
           <div className="space-y-1">
             <h3 className="text-sm font-semibold text-[var(--m3-on-surface)]">Nenhum indicador disponível ainda</h3>
             <p className="text-xs text-[var(--m3-on-surface-variant)] max-w-md mx-auto leading-relaxed">
-              Assim que o escritório anexar as declarações do Simples Nacional, resumos da folha ou notas fiscais da empresa, os dados de faturamento, impostos e evolução mensal aparecerão aqui.
+              Assim que o escritório anexar as declarações do Simples Nacional, resumos da folha ou notas fiscais da empresa, os dados de faturamento, impostos, evolução mensal e Mini DRE aparecerão aqui.
             </p>
           </div>
         </div>
@@ -392,11 +440,26 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
   const pctFolhaSobreFat = dadosPeriodo.faturamento > 0 ? (impFolhaTotal / dadosPeriodo.faturamento) * 100 : 0;
   const pctCargaTotal = dadosPeriodo.faturamento > 0 ? (cargaTotal / dadosPeriodo.faturamento) * 100 : 0;
 
-  const totalNotas = dadosPeriodo.nfseQuantidade + dadosPeriodo.nfeQuantidade;
-  const totalValorNotas = dadosPeriodo.nfseValor + dadosPeriodo.nfeValor;
-  const ticketMedio = totalNotas > 0 ? totalValorNotas / totalNotas : 0;
-  const pctServNotas = totalNotas > 0 ? Math.round((dadosPeriodo.nfseQuantidade / totalNotas) * 100) : 0;
-  const pctProdNotas = totalNotas > 0 ? 100 - pctServNotas : 0;
+  // ── Cálculo da Mini DRE Gerencial ──
+  const receitaBrutaDre = Math.round((dadosPeriodo.faturamento + dadosPeriodo.outrasReceitas) * 100) / 100;
+  const deducoesDre = Math.round((dadosPeriodo.impostosReceitaTotal + dadosPeriodo.outrasDeducoes) * 100) / 100;
+  const receitaLiquidaDre = Math.round((receitaBrutaDre - deducoesDre) * 100) / 100;
+  const custosDiretosDre = dadosPeriodo.custosDiretosTotal;
+  const lucroBrutoDre = Math.round((receitaLiquidaDre - custosDiretosDre) * 100) / 100;
+  const folhaTotalDre = Math.round((dadosPeriodo.folhaBruta + impFolhaTotal) * 100) / 100;
+  const despesasOpDre = dadosPeriodo.despesasOperacionaisTotal;
+  const resultadoLiquidoDre = Math.round((lucroBrutoDre - folhaTotalDre - despesasOpDre) * 100) / 100;
+  const pctSobreReceita = (v: number) => (receitaBrutaDre > 0 ? (v / receitaBrutaDre) * 100 : 0);
+
+  const custosPorCat = agruparPorCategoria(dadosPeriodo.lancamentosDre.filter(l => l.natureza === 'custo'));
+  const despesasPorCat = agruparPorCategoria(dadosPeriodo.lancamentosDre.filter(l => l.natureza === 'despesa'));
+
+  const totalNotasEmitidas = dadosPeriodo.nfseQuantidade + dadosPeriodo.nfeQuantidade;
+  const totalValorEmitidas = dadosPeriodo.nfseValor + dadosPeriodo.nfeValor;
+  const ticketMedio = totalNotasEmitidas > 0 ? totalValorEmitidas / totalNotasEmitidas : 0;
+  const pctServNotas = totalNotasEmitidas > 0 ? Math.round((dadosPeriodo.nfseQuantidade / totalNotasEmitidas) * 100) : 0;
+  const pctProdNotas = totalNotasEmitidas > 0 ? 100 - pctServNotas : 0;
+  const totalNotasEntrada = dadosPeriodo.nfeEntradaQuantidade + dadosPeriodo.nfseEntradaQuantidade;
 
   const maxSerie = Math.max(...serieMensal.map(s => Math.max(s.faturamento || 0, s.folha || 0)), 1);
   const pontoFocado = serieMensal.find(s => s.competencia === mesFocado) || serieMensal[serieMensal.length - 1];
@@ -432,6 +495,8 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
     dadosPeriodo.fgtsFolha > 0 ? { nome: 'FGTS', valor: dadosPeriodo.fgtsFolha, cor: '#7B1FA2' } : null,
     dadosPeriodo.irrfFolha > 0 ? { nome: 'IRRF sobre folha', valor: dadosPeriodo.irrfFolha, cor: '#C5221F' } : null,
   ].filter((x): x is { nome: string; valor: number; cor: string } => Boolean(x));
+
+  const toggleDre = (key: string) => setDreExpandido(prev => ({ ...prev, [key]: !prev[key] }));
 
   return (
     <div className="space-y-5 pb-6">
@@ -514,9 +579,7 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
               <span className="text-xs font-medium text-[#747775]">Faturamento bruto</span>
               {dadosPeriodo.deltaLabel && (
                 <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
-                  dadosPeriodo.deltaPositivo
-                    ? 'bg-[#E6F4EA] text-[#137333]'
-                    : 'bg-[#FEF7E0] text-[#B06000]'
+                  dadosPeriodo.deltaPositivo ? 'bg-[#E6F4EA] text-[#137333]' : 'bg-[#FEF7E0] text-[#B06000]'
                 }`}>
                   {dadosPeriodo.deltaLabel}
                 </span>
@@ -526,9 +589,7 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
               {fmtBRL(dadosPeriodo.faturamento)}
             </p>
             <p className="mt-1 text-xs text-[#747775] tabular-nums">
-              {dadosPeriodo.rba !== undefined
-                ? `Acumulado no ano: ${fmtBRL(dadosPeriodo.rba)}`
-                : dadosPeriodo.label}
+              {dadosPeriodo.rba !== undefined ? `Acumulado no ano: ${fmtBRL(dadosPeriodo.rba)}` : dadosPeriodo.label}
             </p>
           </div>
 
@@ -577,9 +638,213 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
         </div>
       </section>
 
+      {/* Mini DRE Gerencial */}
+      <section className="rounded-2xl bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#eef2f6] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-[var(--m3-on-surface)]">Mini DRE gerencial</h3>
+            <p className="text-xs text-[#747775]">
+              Demonstração consolidada de receitas, impostos, custos, folha e despesas ({dadosPeriodo.label})
+            </p>
+          </div>
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold tabular-nums self-start sm:self-auto ${
+            resultadoLiquidoDre >= 0
+              ? 'bg-[#E6F4EA] text-[#137333]'
+              : 'bg-[#FCE8E6] text-[#B3261E]'
+          }`}>
+            {resultadoLiquidoDre >= 0 ? 'Resultado positivo' : 'Resultado negativo'}: {fmtBRL(resultadoLiquidoDre)}
+            {receitaBrutaDre > 0 && ` (${fmtPct(pctSobreReceita(resultadoLiquidoDre), 1)})`}
+          </span>
+        </div>
+
+        <div className="divide-y divide-[#eef2f6] text-xs">
+          {/* (+) Receita Bruta */}
+          <div className="px-5 py-3 flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <span className="font-semibold text-[var(--m3-on-surface)]">(+) Receita bruta</span>
+              {dadosPeriodo.outrasReceitas > 0 && (
+                <span className="ml-2 text-[11px] text-[#747775] tabular-nums">
+                  (Faturamento {fmtBRL(dadosPeriodo.faturamento)} + Outras {fmtBRL(dadosPeriodo.outrasReceitas)})
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-4 shrink-0 tabular-nums">
+              <span className="text-[#747775] w-14 text-right">100,0%</span>
+              <span className="font-semibold text-[var(--m3-on-surface)] w-28 text-right">{fmtBRL(receitaBrutaDre)}</span>
+            </div>
+          </div>
+
+          {/* (-) Impostos sobre receita e deduções */}
+          <div className="px-5 py-3 flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <span className="text-[var(--m3-on-surface-variant)]">(-) Impostos sobre receita e deduções</span>
+              {dadosPeriodo.outrasDeducoes > 0 && (
+                <span className="ml-2 text-[11px] text-[#747775] tabular-nums">
+                  (Inclui {fmtBRL(dadosPeriodo.outrasDeducoes)} em devoluções/deduções)
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-4 shrink-0 tabular-nums">
+              <span className="text-[#747775] w-14 text-right">{fmtPct(pctSobreReceita(deducoesDre), 1)}</span>
+              <span className="font-medium text-[#B3261E] w-28 text-right">- {fmtBRL(deducoesDre)}</span>
+            </div>
+          </div>
+
+          {/* (=) Receita Líquida */}
+          <div className="px-5 py-3 bg-[var(--m3-surface)] flex items-center justify-between gap-4">
+            <span className="font-semibold text-[var(--m3-on-surface)]">(=) Receita líquida</span>
+            <div className="flex items-center gap-4 shrink-0 tabular-nums">
+              <span className="text-[#747775] font-medium w-14 text-right">{fmtPct(pctSobreReceita(receitaLiquidaDre), 1)}</span>
+              <span className="font-bold text-[var(--m3-on-surface)] w-28 text-right">{fmtBRL(receitaLiquidaDre)}</span>
+            </div>
+          </div>
+
+          {/* (-) Custos Diretos (expansível) */}
+          <div>
+            <button
+              type="button"
+              onClick={() => custosPorCat.length > 0 && toggleDre('custos')}
+              className={`w-full px-5 py-3 flex items-center justify-between gap-4 text-left ${
+                custosPorCat.length > 0 ? 'hover:bg-[var(--m3-surface)]/70 cursor-pointer' : 'cursor-default'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5 text-[var(--m3-on-surface-variant)]">
+                {custosPorCat.length > 0 ? (
+                  dreExpandido.custos ? <ChevronDown size={14} /> : <ChevronRight size={14} />
+                ) : (
+                  <span className="w-3.5" />
+                )}
+                <span>(-) Custos diretos (CMV / CSP)</span>
+                {custosPorCat.length > 0 && (
+                  <span className="text-[11px] text-[#747775]">({custosPorCat.length} {custosPorCat.length === 1 ? 'categoria' : 'categorias'})</span>
+                )}
+              </span>
+              <div className="flex items-center gap-4 shrink-0 tabular-nums">
+                <span className="text-[#747775] w-14 text-right">{fmtPct(pctSobreReceita(custosDiretosDre), 1)}</span>
+                <span className="font-medium text-[#B3261E] w-28 text-right">- {fmtBRL(custosDiretosDre)}</span>
+              </div>
+            </button>
+            {dreExpandido.custos && custosPorCat.length > 0 && (
+              <div className="bg-[var(--m3-surface)]/60 px-10 py-2 space-y-1.5 border-t border-[#eef2f6]">
+                {custosPorCat.map(cat => (
+                  <div key={cat.categoria} className="flex items-center justify-between gap-3 text-[11.5px] tabular-nums">
+                    <span className="text-[#5F6368]">
+                      {cat.categoria} <span className="text-[#8E9196]">({cat.qtd} {cat.qtd === 1 ? 'item' : 'itens'})</span>
+                    </span>
+                    <span className="font-medium text-[var(--m3-on-surface)]">{fmtBRL(cat.valor)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* (=) Lucro Bruto */}
+          <div className="px-5 py-3 bg-[var(--m3-surface)] flex items-center justify-between gap-4">
+            <span className="font-semibold text-[var(--m3-on-surface)]">(=) Lucro bruto</span>
+            <div className="flex items-center gap-4 shrink-0 tabular-nums">
+              <span className="text-[#747775] font-medium w-14 text-right">{fmtPct(pctSobreReceita(lucroBrutoDre), 1)}</span>
+              <span className="font-bold text-[var(--m3-on-surface)] w-28 text-right">{fmtBRL(lucroBrutoDre)}</span>
+            </div>
+          </div>
+
+          {/* (-) Folha de Pagamento e Encargos */}
+          <div>
+            <button
+              type="button"
+              onClick={() => folhaTotalDre > 0 && toggleDre('folha')}
+              className={`w-full px-5 py-3 flex items-center justify-between gap-4 text-left ${
+                folhaTotalDre > 0 ? 'hover:bg-[var(--m3-surface)]/70 cursor-pointer' : 'cursor-default'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5 text-[var(--m3-on-surface-variant)]">
+                {folhaTotalDre > 0 ? (
+                  dreExpandido.folha ? <ChevronDown size={14} /> : <ChevronRight size={14} />
+                ) : (
+                  <span className="w-3.5" />
+                )}
+                <span>(-) Folha de pagamento e encargos</span>
+              </span>
+              <div className="flex items-center gap-4 shrink-0 tabular-nums">
+                <span className="text-[#747775] w-14 text-right">{fmtPct(pctSobreReceita(folhaTotalDre), 1)}</span>
+                <span className="font-medium text-[#B3261E] w-28 text-right">- {fmtBRL(folhaTotalDre)}</span>
+              </div>
+            </button>
+            {dreExpandido.folha && folhaTotalDre > 0 && (
+              <div className="bg-[var(--m3-surface)]/60 px-10 py-2 space-y-1.5 border-t border-[#eef2f6] text-[11.5px] tabular-nums">
+                <div className="flex items-center justify-between">
+                  <span className="text-[#5F6368]">Folha bruta (salários + pró-labore)</span>
+                  <span className="font-medium text-[var(--m3-on-surface)]">{fmtBRL(dadosPeriodo.folhaBruta)}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[#5F6368]">Encargos sobre folha (INSS + FGTS{dadosPeriodo.irrfFolha > 0 ? ' + IRRF' : ''})</span>
+                  <span className="font-medium text-[var(--m3-on-surface)]">{fmtBRL(impFolhaTotal)}</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* (-) Despesas Operacionais (expansível) */}
+          <div>
+            <button
+              type="button"
+              onClick={() => despesasPorCat.length > 0 && toggleDre('despesas')}
+              className={`w-full px-5 py-3 flex items-center justify-between gap-4 text-left ${
+                despesasPorCat.length > 0 ? 'hover:bg-[var(--m3-surface)]/70 cursor-pointer' : 'cursor-default'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5 text-[var(--m3-on-surface-variant)]">
+                {despesasPorCat.length > 0 ? (
+                  dreExpandido.despesas ? <ChevronDown size={14} /> : <ChevronRight size={14} />
+                ) : (
+                  <span className="w-3.5" />
+                )}
+                <span>(-) Despesas operacionais</span>
+                {despesasPorCat.length > 0 && (
+                  <span className="text-[11px] text-[#747775]">({despesasPorCat.length} {despesasPorCat.length === 1 ? 'categoria' : 'categorias'})</span>
+                )}
+              </span>
+              <div className="flex items-center gap-4 shrink-0 tabular-nums">
+                <span className="text-[#747775] w-14 text-right">{fmtPct(pctSobreReceita(despesasOpDre), 1)}</span>
+                <span className="font-medium text-[#B3261E] w-28 text-right">- {fmtBRL(despesasOpDre)}</span>
+              </div>
+            </button>
+            {dreExpandido.despesas && despesasPorCat.length > 0 && (
+              <div className="bg-[var(--m3-surface)]/60 px-10 py-2 space-y-1.5 border-t border-[#eef2f6]">
+                {despesasPorCat.map(cat => (
+                  <div key={cat.categoria} className="flex items-center justify-between gap-3 text-[11.5px] tabular-nums">
+                    <span className="text-[#5F6368]">
+                      {cat.categoria} <span className="text-[#8E9196]">({cat.qtd} {cat.qtd === 1 ? 'item' : 'itens'})</span>
+                    </span>
+                    <span className="font-medium text-[var(--m3-on-surface)]">{fmtBRL(cat.valor)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* (=) Resultado Operacional Líquido */}
+          <div className={`px-5 py-3.5 flex items-center justify-between gap-4 ${
+            resultadoLiquidoDre >= 0 ? 'bg-[#E6F4EA]/55' : 'bg-[#FCE8E6]/55'
+          }`}>
+            <span className="text-sm font-bold text-[var(--m3-on-surface)]">(=) Resultado operacional líquido</span>
+            <div className="flex items-center gap-4 shrink-0 tabular-nums">
+              <span className={`text-xs font-bold w-14 text-right ${
+                resultadoLiquidoDre >= 0 ? 'text-[#137333]' : 'text-[#B3261E]'
+              }`}>
+                {fmtPct(pctSobreReceita(resultadoLiquidoDre), 1)}
+              </span>
+              <span className={`text-base font-bold w-28 text-right ${
+                resultadoLiquidoDre >= 0 ? 'text-[#137333]' : 'text-[#B3261E]'
+              }`}>
+                {fmtBRL(resultadoLiquidoDre)}
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Grid Principal: Evolução 12 Meses + Notas Fiscais & Termômetros */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Gráfico Evolução Mensal */}
         <section className="lg:col-span-8 rounded-2xl bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
@@ -705,21 +970,20 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
           )}
         </section>
 
-        {/* Coluna Direita: Notas Fiscais Emitidas + Termômetros Fiscais */}
+        {/* Coluna Direita: Notas Fiscais (Emitidas + Entradas) + Termômetros */}
         <div className="lg:col-span-4 space-y-5">
-          {/* Notas Fiscais Emitidas */}
           <section className="rounded-2xl bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-4">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h3 className="text-sm font-semibold text-[var(--m3-on-surface)]">Notas fiscais emitidas</h3>
-                <p className="text-xs text-[#747775]">NF-e de saída e NFS-e de serviço prestado</p>
+                <h3 className="text-sm font-semibold text-[var(--m3-on-surface)]">Notas fiscais do período</h3>
+                <p className="text-xs text-[#747775]">NF-e de saída, NFS-e prestadas e entradas</p>
               </div>
               <span className="rounded-full bg-[var(--m3-primary-container)] px-2.5 py-0.5 text-xs font-bold tabular-nums text-[var(--m3-on-primary-container)] shrink-0">
-                {totalNotas.toLocaleString('pt-BR')} {totalNotas === 1 ? 'nota' : 'notas'}
+                {totalNotasEmitidas.toLocaleString('pt-BR')} {totalNotasEmitidas === 1 ? 'emitida' : 'emitidas'}
               </span>
             </div>
 
-            {dadosPeriodo.temDadosNotas ? (
+            {dadosPeriodo.temDadosNotasEmitidas ? (
               <>
                 <div className="grid grid-cols-2 divide-x divide-[#eef2f6] rounded-xl bg-[var(--m3-surface-low)] p-3 text-xs">
                   <div className="pr-3 space-y-0.5">
@@ -740,14 +1004,8 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
 
                 <div className="space-y-1.5">
                   <div className="h-2 rounded-full overflow-hidden flex bg-[var(--m3-surface-low)]">
-                    <div
-                      className="h-full bg-[var(--m3-primary)] transition-all duration-300"
-                      style={{ width: `${pctServNotas}%` }}
-                    />
-                    <div
-                      className="h-full bg-[#137333] transition-all duration-300"
-                      style={{ width: `${pctProdNotas}%` }}
-                    />
+                    <div className="h-full bg-[var(--m3-primary)] transition-all duration-300" style={{ width: `${pctServNotas}%` }} />
+                    <div className="h-full bg-[#137333] transition-all duration-300" style={{ width: `${pctProdNotas}%` }} />
                   </div>
                   <div className="flex items-center justify-between text-xs text-[#747775] tabular-nums">
                     <span>
@@ -758,12 +1016,36 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
                 </div>
               </>
             ) : (
-              <div className="rounded-xl bg-[var(--m3-surface-low)] px-4 py-5 text-center space-y-1">
-                <Receipt size={18} className="mx-auto text-[#747775]" />
-                <p className="text-xs font-medium text-[var(--m3-on-surface)]">Sem notas importadas neste período</p>
-                <p className="text-[11px] text-[#747775]">
-                  Os quantitativos de NF-e e NFS-e aparecem aqui assim que anexados.
-                </p>
+              <div className="rounded-xl bg-[var(--m3-surface-low)] px-4 py-4 text-center space-y-1">
+                <Receipt size={16} className="mx-auto text-[#747775]" />
+                <p className="text-xs font-medium text-[var(--m3-on-surface)]">Sem notas emitidas importadas</p>
+              </div>
+            )}
+
+            {dadosPeriodo.temDadosNotasEntrada && (
+              <div className="pt-3 border-t border-[#eef2f6] space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-[var(--m3-on-surface)]">Notas de entrada (compras / tomadas)</span>
+                  <span className="text-[#747775] tabular-nums font-medium">
+                    {totalNotasEntrada.toLocaleString('pt-BR')} {totalNotasEntrada === 1 ? 'nota' : 'notas'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 divide-x divide-[#eef2f6] rounded-xl bg-[var(--m3-surface-low)] p-3 text-xs">
+                  <div className="pr-3 space-y-0.5">
+                    <span className="text-[#747775] block">NF-e (Entradas)</span>
+                    <p className="text-base font-bold text-[var(--m3-on-surface)] tabular-nums">
+                      {dadosPeriodo.nfeEntradaQuantidade.toLocaleString('pt-BR')}
+                    </p>
+                    <span className="text-[#747775] tabular-nums block">{fmtBRL(dadosPeriodo.nfeEntradaValor)}</span>
+                  </div>
+                  <div className="pl-3 space-y-0.5">
+                    <span className="text-[#747775] block">NFS-e (Tomadas)</span>
+                    <p className="text-base font-bold text-[var(--m3-on-surface)] tabular-nums">
+                      {dadosPeriodo.nfseEntradaQuantidade.toLocaleString('pt-BR')}
+                    </p>
+                    <span className="text-[#747775] tabular-nums block">{fmtBRL(dadosPeriodo.nfseEntradaValor)}</span>
+                  </div>
+                </div>
               </div>
             )}
           </section>
@@ -781,9 +1063,7 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[var(--m3-on-surface)]">Fator R (Simples Nacional)</span>
                     <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${
-                      dadosPeriodo.fatorR >= 28
-                        ? 'bg-[#E6F4EA] text-[#137333]'
-                        : 'bg-[#FEF7E0] text-[#B06000]'
+                      dadosPeriodo.fatorR >= 28 ? 'bg-[#E6F4EA] text-[#137333]' : 'bg-[#FEF7E0] text-[#B06000]'
                     }`}>
                       {fmtPct(dadosPeriodo.fatorR, 1)}
                       {dadosPeriodo.anexoSimples ? ` · ${dadosPeriodo.anexoSimples}` : ''}
@@ -856,7 +1136,6 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
 
       {/* Grid Inferior: Composição dos Impostos sobre Receita + Resumo da Folha */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Impostos sobre Receita */}
         <section className="rounded-2xl bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div>
@@ -914,7 +1193,6 @@ export default function PortalIndicadores({ clienteId, nomeEmpresa, cnpj }: Port
           )}
         </section>
 
-        {/* Resumo da Folha e Impostos sobre Folha */}
         <section className="rounded-2xl bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div>
