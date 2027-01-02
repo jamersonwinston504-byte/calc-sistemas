@@ -174,6 +174,24 @@ export interface SerieMensalIndicador {
   folha?: number;
 }
 
+export type NaturezaDreLancamento = 'receita_extra' | 'deducao' | 'custo' | 'despesa';
+
+export type OrigemDreLancamento = 'nfe_entrada' | 'nfse_entrada' | 'planilha' | 'pdf' | 'manual';
+
+export interface LancamentoDreItem {
+  id: string;
+  chaveNota?: string;
+  descricao: string;
+  categoria: string;
+  natureza: NaturezaDreLancamento;
+  valor: number;
+  origem: OrigemDreLancamento;
+  numeroNota?: string;
+  cfop?: string;
+  dataEmissao?: string;
+  editadoManualmente?: boolean;
+}
+
 export interface IndicadorEmpresaMensal {
   id: string;
   userId: string;
@@ -210,9 +228,21 @@ export interface IndicadorEmpresaMensal {
   nfeQuantidade?: number;
   nfeValor?: number;
 
+  nfeEntradaQuantidade?: number;
+  nfeEntradaValor?: number;
+  nfseEntradaQuantidade?: number;
+  nfseEntradaValor?: number;
+
+  custosDiretosTotal?: number;
+  despesasOperacionaisTotal?: number;
+  outrasReceitasTotal?: number;
+  outrasDeducoesTotal?: number;
+  lancamentosDre?: LancamentoDreItem[];
+
   historicoMensal?: SerieMensalIndicador[];
   fontesAtualizacao?: string[];
   updatedAt?: any;
   createdAt?: any;
 }
+
 

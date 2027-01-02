@@ -4844,6 +4844,7 @@ function ModalObrigacaoDetalhes({
           files: pendentes.map(p => p.file),
           competenciaFallback: obrigacao.competencia || obrigacao.mesCompetencia,
           regimeTributario: cliente?.regime_tributario || undefined,
+          cnpjEmpresa: cliente?.cnpj || cliente?.cpf || undefined,
         });
       }
 
@@ -4904,6 +4905,7 @@ function ModalObrigacaoDetalhes({
           files: arquivosPendentes.map(p => p.file),
           competenciaFallback: competencia || obrigacao.mesCompetencia || obrigacao.competencia,
           regimeTributario: cliente?.regime_tributario || undefined,
+          cnpjEmpresa: cliente?.cnpj || cliente?.cpf || undefined,
         });
       }
       onClose();
@@ -5061,6 +5063,7 @@ function ModalObrigacaoDetalhes({
           files: arquivosPendentes.map(p => p.file),
           competenciaFallback: obrigacao.competencia || obrigacao.mesCompetencia,
           regimeTributario: cliente?.regime_tributario || undefined,
+          cnpjEmpresa: cliente?.cnpj || cliente?.cpf || undefined,
         });
       }
 
